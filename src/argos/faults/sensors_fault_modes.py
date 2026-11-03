@@ -1,5 +1,6 @@
+import copy
 import numpy as np
-from argos.faults.fault_manager import FaultMode
+from argos.faults.fault_base import FaultMode
 
 class SensorStuck(FaultMode):
     """
@@ -18,12 +19,14 @@ class SensorStuck(FaultMode):
         Reset the stored sensor value when the fault is activated.
         """
         self.stuck_value = None
+        self.active = True
 
     def on_deactivate(self):
         """
         Clear the stored sensor value when the fault is deactivated.
         """
         self.stuck_value = None
+        self.active = False
 
     def apply(self, value, context=None):
         """
@@ -46,9 +49,7 @@ class SensorStuck(FaultMode):
             Copy of the stored sensor value.
         """
 
-        if self.stuck_value is None:
-            self.stuck_value = np.copy(value)
+        if self.stuck_value is None:            
+            self.stuck_value = copy.deepcopy(value)        
 
-        return np.copy(self.stuck_value)
-
-    
+        return copy.deepcopy(self.stuck_value)

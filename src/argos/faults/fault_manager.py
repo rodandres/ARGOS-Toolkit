@@ -1,153 +1,10 @@
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import Optional
+from argos.faults.fault_base import FaultMode, FaultEvent
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from argos.general.dataclasses import SimulationData
+    from argos.core.spacecraft import Spacecraft
 
-class FaultMode(ABC):
-    """
-    Abstract base class for spacecraft fault modes.
-
-    A fault mode defines how a fault is activated, deactivated, and applied
-    to a component value.
-    """
-    def __init__(self):
-        self.active = False
-
-    def activate(self):
-        """
-        Activate the fault mode.
-
-        Sets the fault mode to active and calls the subclass-specific activation
-        hook.
-        """
-        self.active = True
-        self.on_activate()
-
-    def deactivate(self):
-        """
-        Deactivate the fault mode.
-
-        Calls the subclass-specific deactivation hook and sets the fault mode
-        to inactive.
-        """
-        self.on_deactivate()
-        self.active = False
-
-    @abstractmethod
-    def on_activate(self):
-        """
-        Perform subclass-specific actions when the fault is activated.
-        """
-        pass
-
-    @abstractmethod
-    def on_deactivate(self):
-        """
-        Perform subclass-specific actions when the fault is deactivated.
-        """
-        pass
-
-    @abstractmethod
-    def apply(self, value, context=None):
-        """
-        Apply the fault behavior to a component value.
-
-        Parameters
-        ----------
-        value
-            Value received from the affected component.
-        context, optional
-            Additional context available to the fault mode.
-
-        Returns
-        -------
-        object
-            Fault-modified value.
-        """
-        return value
-
-class FaultInjector:
-    """
-    Manage and apply multiple fault modes to a component value.
-
-    Faults are applied sequentially in the order in which they were added.
-    """
-    def __init__(self):
-        self.faults = []
-
-    def add_fault(self, fault: FaultMode):
-        """
-        Add a fault mode to the injector.
-
-        Parameters
-        ----------
-        fault : FaultMode
-            Fault mode to add to the injector.
-        """        
-        self.faults.append(fault)
-
-    def remove_fault(self, fault: FaultMode):
-        """
-        Remove a fault mode from the injector.
-
-        Parameters
-        ----------
-        fault : FaultMode
-            Fault mode to remove.
-        """
-        self.faults.remove(fault)
-
-    def apply(self, value, context=None):
-        """
-        Apply all registered fault modes sequentially.
-
-        Parameters
-        ----------
-        value
-            Original component value to which the faults are applied.
-        context, optional
-            Additional context passed to each fault mode.
-
-        Returns
-        -------
-        object
-            Value after all registered fault modes have been applied.
-        """
-        for fault in self.faults:
-            value = fault.apply(value, context)
-
-        return value
-
-@dataclass 
-class FaultEvent:
-    """
-    Define the conditions and fault mode associated with a fault event.
-
-    Attributes
-    ----------
-    event_name : str
-        Unique name identifying the fault event.
-    component_name : str
-        Name of the spacecraft component affected by the fault.
-    fault_mode : FaultMode
-        Fault mode applied when the event is activated.
-    activation_condition : callable
-        Function that receives the simulation data and returns whether the
-        fault event should be activated.
-    deactivation_condition : callable, optional
-        Function that receives the simulation data and returns whether the
-        fault event should be deactivated.
-    active : bool
-        Current activation state of the fault event.
-    """
-    event_name: str
-    component_name: str
-    fault_mode: FaultMode
-    activation_condition: callable
-    deactivation_condition: Optional[callable] = None
-
-    active: bool = False
-    
 class FaultManager:
     """
     Manage fault events associated with a spacecraft.
@@ -156,9 +13,9 @@ class FaultManager:
     conditions during the simulation and applies the corresponding fault
     modes to spacecraft sensors and actuators.
     """
-    def __init__(self, spacecraft):
-        self.fault_events = []
-        self.spacecraft = spacecraft
+    def __init__(self, spacecraft: Spacecraft):
+        self.fault_events: list[FaultEvent] = []
+        self.spacecraft: Spacecraft = spacecraft
 
     def _check_event(self, fault_event: FaultEvent):
         if not callable(fault_event.activation_condition):
@@ -208,7 +65,7 @@ class FaultManager:
 
         raise ValueError(f"Component '{component_name}' not found.")
 
-    def add_fault_event(self, fault_event: FaultEvent | list[FaultEvent]):
+    def add_fault_events(self, fault_event: FaultEvent | list[FaultEvent]):
         """
         Add one or more fault events to the fault manager.
 
@@ -254,7 +111,12 @@ class FaultManager:
         
         self.fault_events.remove(fault_event)
 
-    def update(self, simulation_data):
+    def set_faults(self):
+        for event in self.fault_events:
+            component = self._get_component(event.component_name)
+            component.fault_injector.add_fault(event.fault_mode)
+
+    def update(self, simulation_data: SimulationData):
         """
         Evaluate and update all registered fault events.
 
@@ -268,28 +130,23 @@ class FaultManager:
         simulation_data : SimulationData
             Current simulation data used to evaluate fault event conditions.
         """
-        for fault_event in self.fault_events:
+        for fault_event in self.fault_events:            
 
             if (
-                not fault_event.active
+                not fault_event.fault_mode.active
                 and fault_event.activation_condition(simulation_data)
-            ):
-                component = self._get_component(fault_event.component_name)
-
-                component.fault_injector.add_fault(fault_event.fault_mode)
-
-                fault_event.active = True
+            ):                
+                component = self._get_component(fault_event.component_name)                
+                component.fault_injector.activate_fault(fault_event.fault_mode)
 
             elif (
-                fault_event.active
+                fault_event.fault_mode.active
                 and fault_event.deactivation_condition is not None
                 and fault_event.deactivation_condition(simulation_data)):
 
                 component = self._get_component(fault_event.component_name)
-
-                component.fault_injector.remove_fault(fault_event.fault_mode)
-
-                fault_event.active = False
+                component.fault_injector.deactivate_fault(fault_event.fault_mode)
+                
 
     def show_faults_info(self):
         """
