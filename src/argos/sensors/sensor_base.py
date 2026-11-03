@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 import numpy as np
 from argos.math import quaternion_from_euler
 from argos.general_tools import _as_3d_array
-from argos.faults.fault_manager import FaultInjector
+from argos.faults.fault_injector import FaultInjector
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -146,7 +146,7 @@ class SensorBase(ABC):
         
 
     @abstractmethod
-    def get_ideal_measurement(self) -> np.ndarray:
+    def get_ideal_measurement(self) -> tuple:
         """
         Compute the ideal sensor measurement before error and fault injection.        
 
