@@ -377,7 +377,7 @@ class Simulation:
 
             # 4. Sensores -> navegación -> guidance -> control -> actuación
             for sc in stepping:
-                timed_call("sensors", sc.update_sensors)
+                timed_call("sensors", sc.update_sensors, self.simulation_data)
             for sc in stepping:
                 timed_call("navigation", sc.update_navigation, self.simulation_data)
             for sc in stepping:

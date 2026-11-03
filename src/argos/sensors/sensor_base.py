@@ -118,9 +118,11 @@ class SensorBase(ABC):
             if self.verbose: print("Sensor Sampling: ", self.type, " at time: ", self.spacecraft_data.t)
 
             measurement = self.get_ideal_measurement()
-            if self.type != "AbsoluteSensor":
+            if self.type != "AbsoluteSensor":                
                 for error_model in self.error_models:
                     measurement = error_model.apply(measurement, dt=self.spacecraft_data.current_propagation_dt)
+            else:
+                measurement = self.apply_error_models(measurement)
 
 
             context = {

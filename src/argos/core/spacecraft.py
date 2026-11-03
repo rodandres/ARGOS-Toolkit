@@ -467,12 +467,13 @@ class Spacecraft():
 
         return
     
-    def update_sensors(self):
+    def update_sensors(self, simulation_data):
         if self.has_sensors is False:
             return
     
-        for sensor in self.sensors:            
-            sensor.update()
+        for sensor in self.sensors:
+            if self._should_compute(simulation_data, sensor.sample_rate_sec):
+                sensor.update()
     
     def update_navigation(self, simulation_data):
         if self.has_navigation_law is False:
