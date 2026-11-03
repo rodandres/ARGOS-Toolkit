@@ -146,6 +146,7 @@ class FaultManager:
 
                 component = self._get_component(fault_event.component_name)
                 component.fault_injector.deactivate_fault(fault_event.fault_mode)
+                self.remove_fault_event(fault_event)
                 
 
     def show_faults_info(self):

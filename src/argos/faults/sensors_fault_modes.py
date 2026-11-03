@@ -1,5 +1,4 @@
 import copy
-import numpy as np
 from argos.faults.fault_base import FaultMode
 
 class SensorStuck(FaultMode):
@@ -19,14 +18,12 @@ class SensorStuck(FaultMode):
         Reset the stored sensor value when the fault is activated.
         """
         self.stuck_value = None
-        self.active = True
 
     def on_deactivate(self):
         """
         Clear the stored sensor value when the fault is deactivated.
         """
         self.stuck_value = None
-        self.active = False
 
     def apply(self, value, context=None):
         """

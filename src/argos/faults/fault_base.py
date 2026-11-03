@@ -29,8 +29,8 @@ class FaultMode(ABC):
         Calls the subclass-specific deactivation hook and sets the fault mode
         to inactive.
         """
-        self.on_deactivate()
         self.active = False
+        self.on_deactivate()
 
     @abstractmethod
     def on_activate(self):
