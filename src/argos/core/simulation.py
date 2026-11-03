@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from argos.actuators.actuators_base import ActuatorBase 
     from argos.core.mission_manager import MissionManager
     from argos.general.data_save import TransitionEventInfo
+    from argos.faults.fault_base import FaultEvent
 
 class Simulation:
     """
@@ -210,6 +211,26 @@ class Simulation:
                     print(f"Target '{target_name}' assigned to spacecraft '{spacecraft_name}'.")
                 return
 
+    def add_faults(self, spacecraft_name: str, fault_event: FaultEvent | list[FaultEvent]):
+        """
+        Add one or more fault events to a spacecraft's fault manager.
+
+        Parameters
+        ----------
+        spacecraft_name : str
+            Name of the spacecraft to which the fault events are added.
+        fault_event : FaultEvent or list of FaultEvent
+            Fault event or events to add.
+        """
+        for spacecraft in self.simulation_data.spacecrafts:
+            if spacecraft.name == spacecraft_name:
+                spacecraft.add_faults(fault_event)
+                if self.verbose:
+                    print(f"Fault event(s) added to spacecraft '{spacecraft_name}'.")
+                return
+
+        raise ValueError(f"Spacecraft '{spacecraft_name}' not found.")
+
     def _set_dt_master(self): # POSSIBLE BUG: dts must be with a minimum common multiple
         dts = []
         for spacecraft in self.simulation_data.spacecrafts:
@@ -245,448 +266,16 @@ class Simulation:
         
         self._set_dt_master()        
 
-        # Record initial states of all spacecrafts in the simulation history
         for spacecraft in self.simulation_data.spacecrafts:        
+            # Record initial states of all spacecrafts in the simulation history
             spacecraft.init_sensors_parameters(self.simulation_data)
-            #self.simulation_data.simulation_history.record_spacecraft(spacecraft.name, spacecraft.spacecraft_data)
+
+            # Register faults in injectors
+            spacecraft.fault_manager.set_faults()        
 
         if self.verbose:
             print("Simulation initialized.")
 
-    # def simulate(self):
-    #     """
-    #     Execute the spacecraft simulation.
-
-    #     The simulation is initialized before execution and advances each
-    #     spacecraft according to its configured mission, GNC components,
-    #     actuators, and dynamics models. Simulation states and events are
-    #     recorded in the configured simulation history.
-
-    #     Returns
-    #     -------
-    #     dict
-    #         Metadata generated when the simulation history is finalized.
-    #     """
-    #     if not self.simulation_data.spacecrafts:
-    #         raise ValueError("No spacecrafts have been added to the simulation. Please add at least one spacecraft before running the simulation.")
-        
-    #     self._init_simulation()
-
-
-    #     if self.verbose:
-    #         print("Starting simulation...")
-
-
-    #     t = 0.0
-    #     current_ts = []
-    #     self.simulation_data.t = np.nan
-    #     self.simulation_data.tick = np.nan
-
-    #     while t < self.simulation_data.max_sim_time:
-
-    #         for spacecraft in self.simulation_data.spacecrafts:
-    #             if spacecraft.spacecraft_data.t >= self.simulation_data.max_sim_time:                    
-    #                 continue  # Skip this spacecraft if its time exceeds the max simulation time
-
-    #             # Update Mission Manager
-    #             spacecraft.update_mission_manager(self.simulation_data)                
-
-    #             # Update sensors
-    #             spacecraft.update_sensors(self.simulation_data)
-
-    #             # Update Navigation
-    #             spacecraft.update_navigation(self.simulation_data)
-
-    #             # Update Guidance
-    #             spacecraft.update_guidance(self.simulation_data)
-
-    #             # Update Control
-    #             spacecraft.update_control(self.simulation_data)
-
-    #             # Compute Actuation
-    #             spacecraft.compute_actuation(self.simulation_data)  
-
-    #             # Propagate Translational and Rotational Dynamics
-    #             spacecraft.propagate_translational(self.simulation_data, self.environment)
-    #             spacecraft.propagate_rotational(self.simulation_data, self.environment)
-
-    #             t_spacecraft = spacecraft.spacecraft_data.t
-    #             spacecraft.spacecraft_data.t += spacecraft.spacecraft_data.current_master_dt
-    #             spacecraft.spacecraft_data.tick += 1
-    #             current_ts.append(t_spacecraft)
-                
-    #             self.simulation_data.simulation_history.record_spacecraft(spacecraft.name, spacecraft.spacecraft_data)
-
-
-    #         try:
-    #             t = min(current_ts)
-    #         except ValueError:
-    #             break  # Exit the loop if there are no spacecrafts to simulate
-
-    #         current_ts = []  # Reset for the next iteration
-            
-        
-    #     if self.verbose: print("Simulation completed.")
-    #     timer_end = time.perf_counter()        
-        
-    #     metadata = self.simulation_data.simulation_history.finalize()  # Finalize the history after the simulation is complete
-
-    #     return metadata
-
-
-    # ------ VERSION ANTERIOR, ESTABA CORRIENDO BIEN "EN TEORIA" ------------
-    '''    
-    def simulate(self, profile: bool = True):
-        """
-        Execute the spacecraft simulation.
-
-        Parameters
-        ----------
-        profile : bool, optional
-            If True, measure execution time for each simulation module.
-
-        Returns
-        -------
-        dict
-            Metadata generated when the simulation history is finalized.
-        """
-
-        if not self.simulation_data.spacecrafts:
-            raise ValueError(
-                "No spacecrafts have been added to the simulation. "
-                "Please add at least one spacecraft before running the simulation."
-            )
-
-        self._init_simulation()
-
-        if self.verbose:
-            print("Starting simulation...")
-
-        # ---------------------------------------------------------
-        # Profiling setup
-        # ---------------------------------------------------------
-
-        profile_data = defaultdict(lambda: {
-            "total_time": 0.0,
-            "calls": 0,
-        })
-
-        total_start = time.perf_counter()
-
-        # ---------------------------------------------------------
-        # Helper for timing individual modules
-        # ---------------------------------------------------------
-
-        def timed_call(name, function, *args):
-            """
-            Execute a function and record its execution time.
-            """
-
-            if profile:
-                start = time.perf_counter()
-
-                result = function(*args)
-
-                elapsed = time.perf_counter() - start
-
-                profile_data[name]["total_time"] += elapsed
-                profile_data[name]["calls"] += 1
-
-                return result
-
-            return function(*args)
-
-        # ---------------------------------------------------------
-        # Simulation
-        # ---------------------------------------------------------
-
-        t = 0.0
-        current_ts = []
-
-        self.simulation_data.t = np.nan
-        self.simulation_data.tick = np.nan
-
-        propagated_translational = True
-        propagated_rotational = True        
-
-        while t < self.simulation_data.max_sim_time:
-
-            iteration_start = time.perf_counter()                            
-
-            for spacecraft in self.simulation_data.spacecrafts:
-
-                if spacecraft.spacecraft_data.t >= self.simulation_data.max_sim_time:
-                    continue                
-
-                # -------------------------------------------------
-                # Mission Manager
-                # -------------------------------------------------                 
-
-                timed_call(
-                    "mission_manager",
-                    spacecraft.update_mission_manager,
-                    self.simulation_data
-                )
-
-                # -------------------------------------------------
-                # Impulsive Maneuvers
-                # -------------------------------------------------
-
-                maneuvers = (
-                    spacecraft.mission_manager.get_due_impulsive_maneuvers(
-                        spacecraft.spacecraft_data.t
-                    )
-                )
-
-                for maneuver in maneuvers:
-                    timed_call(
-                        "impulsive_maneuver",
-                        spacecraft.apply_impulsive_maneuver,
-                        maneuver
-                    )
-
-                # -------------------------------------------------
-                # Sensors
-                # -------------------------------------------------
-
-                timed_call(
-                    "sensors",
-                    spacecraft.update_sensors                    
-                )
-
-                # -------------------------------------------------
-                # Navigation
-                # -------------------------------------------------
-
-                timed_call(
-                    "navigation",
-                    spacecraft.update_navigation,
-                    self.simulation_data
-                )
-
-                # -------------------------------------------------
-                # Guidance
-                # -------------------------------------------------
-
-                timed_call(
-                    "guidance",
-                    spacecraft.update_guidance,
-                    self.simulation_data
-                )
-
-                # -------------------------------------------------
-                # Control
-                # -------------------------------------------------
-
-                timed_call(
-                    "control",
-                    spacecraft.update_control,
-                    self.simulation_data
-                )
-
-                # -------------------------------------------------
-                # Actuation
-                # -------------------------------------------------
-
-                timed_call(
-                    "actuation",
-                    spacecraft.compute_actuation,
-                    self.simulation_data
-                )
-
-                # -------------------------------------------------
-                # History
-                # -------------------------------------------------
-                if propagated_translational or propagated_rotational:
-                    timed_call(
-                        "history_recording",
-                        self.simulation_data.simulation_history.record_spacecraft,
-                        spacecraft.name,
-                        spacecraft.spacecraft_data
-                    )
-
-                # -------------------------------------------------
-                # Translational dynamics
-                # -------------------------------------------------
-
-                propagated_translational = timed_call(
-                    "translation_propagation",
-                    spacecraft.propagate_translational,
-                    self.simulation_data,
-                    self.environment
-                )
-
-                # -------------------------------------------------
-                # Rotational dynamics
-                # -------------------------------------------------
-
-                propagated_rotational = timed_call(
-                    "rotation_propagation",
-                    spacecraft.propagate_rotational,
-                    self.simulation_data,
-                    self.environment
-                )
-                
-                # -------------------------------------------------
-                # Advance spacecraft clock
-                # -------------------------------------------------
-
-                t_spacecraft = spacecraft.spacecraft_data.t
-
-                spacecraft.spacecraft_data.t += (
-                    spacecraft.spacecraft_data.current_master_dt
-                )   
-
-                spacecraft.spacecraft_data.tick += 1
-
-                current_ts.append(t_spacecraft)                
-
-            # -----------------------------------------------------
-            # Update global simulation time
-            # -----------------------------------------------------
-
-            try:
-                t = min(current_ts)
-            except ValueError:
-                break
-
-            current_ts = []
-
-            # -----------------------------------------------------
-            # Loop overhead
-            # -----------------------------------------------------
-
-            if profile:
-                iteration_elapsed = time.perf_counter() - iteration_start
-
-                profile_data["simulation_iteration"]["total_time"] += (
-                    iteration_elapsed
-                )
-
-                profile_data["simulation_iteration"]["calls"] += 1
-
-        # ---------------------------------------------------------
-        # Finalization
-        # ---------------------------------------------------------
-
-        simulation_time = time.perf_counter() - total_start
-
-        if self.verbose:
-            print("Simulation completed.")
-
-        metadata = self.simulation_data.simulation_history.finalize()
-
-        # ---------------------------------------------------------
-        # Profiling report
-        # ---------------------------------------------------------
-
-        if profile:
-            print("\n" + "=" * 70)
-            print("SIMULATION PERFORMANCE PROFILE")
-            print("=" * 70)
-
-            print(f"\nWall-clock simulation time: {simulation_time:.6f} s")
-            print(
-                f"Simulated time: "
-                f"{self.simulation_data.max_sim_time:.6f} s"
-            )
-
-            speed_ratio = (
-                self.simulation_data.max_sim_time /
-                simulation_time
-            )
-
-            print(
-                f"Simulation speed: "
-                f"{speed_ratio:.3f}x real-time"
-            )
-
-            print("\nModule timing:")
-            print("-" * 70)
-
-            print(
-                f"{'Module':<30}"
-                f"{'Calls':>12}"
-                f"{'Total [s]':>15}"
-                f"{'Avg [ms]':>15}"
-                f"{'% total':>12}"
-            )
-
-            print("-" * 70)
-
-            # Do not use simulation_iteration for the module table
-            module_items = [
-                (name, data)
-                for name, data in profile_data.items()
-                if name != "simulation_iteration"
-            ]
-
-            # Sort by total execution time
-            module_items.sort(
-                key=lambda item: item[1]["total_time"],
-                reverse=True
-            )
-
-            for name, data in module_items:
-
-                total_time = data["total_time"]
-                calls = data["calls"]
-
-                avg_time = (
-                    total_time / calls
-                    if calls > 0
-                    else 0.0
-                )
-
-                percentage = (
-                    100.0 * total_time / simulation_time
-                    if simulation_time > 0
-                    else 0.0
-                )
-
-                print(
-                    f"{name:<30}"
-                    f"{calls:>12,}"
-                    f"{total_time:>15.6f}"
-                    f"{avg_time * 1000:>15.6f}"
-                    f"{percentage:>11.2f}%"
-                )
-
-            print("-" * 70)
-
-            # -----------------------------------------------------
-            # Profiling consistency check
-            # -----------------------------------------------------
-
-            measured_module_time = sum(
-                data["total_time"]
-                for name, data in module_items
-            )
-
-            print(
-                f"\nMeasured module time: "
-                f"{measured_module_time:.6f} s"
-            )
-
-            print(
-                f"Unaccounted time: "
-                f"{simulation_time - measured_module_time:.6f} s"
-            )
-
-            print("=" * 70)
-
-
-            for sc in self.simulation_data.spacecrafts:
-                if sc.mission_manager.current_phase.translational_model is not None:
-                    sc.mission_manager.current_phase.translational_model.print_profile()
-                if sc.mission_manager.current_phase.rotational_model is not None:
-                    sc.mission_manager.current_phase.rotational_model.print_profile()
-
-        return metadata    
-    '''
-
-
-    
     def simulate(self, profile: bool = True):
         """
         Execute the spacecraft simulation.
@@ -769,6 +358,10 @@ class Simulation:
             # 1. Mission manager (puede modificar dts de otras naves)
             for sc in stepping:
                 timed_call("mission_manager", sc.update_mission_manager, self.simulation_data)
+
+            for sc in stepping:
+                # Update Fault Manager for each spacecraft
+                timed_call("fault_manager", sc.fault_manager.update, self.simulation_data)
 
             # 2. Maniobras impulsivas
             for sc in stepping:

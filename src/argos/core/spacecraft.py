@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from argos.general.dataclasses import MissionPhase
     from argos.core.simulation import Simulation
     from argos.maneuvers.impulsive_maneuver import ImpulsiveManeuver
+    from argos.faults.fault_base import FaultEvent
 
 class Spacecraft():
     """
@@ -390,7 +391,18 @@ class Spacecraft():
 
         if not name_changed:
             print(f"No actuator found with the name '{current_name}'. Name change not applied.")            
-            
+
+    def add_faults(self, fault_event: FaultEvent | list[FaultEvent]):
+        """
+        Add one or more fault events to the spacecraft's fault manager.
+
+        Parameters
+        ----------
+        fault_event : FaultEvent or list of FaultEvent
+            Fault event or events to add.
+        """
+        self.fault_manager.add_fault_events(fault_event)
+
     def get_dts(self):
         return self.current_navigation_dt, self.current_guidance_dt, self.current_control_dt, self.spacecraft_data.current_propagation_dt
 
