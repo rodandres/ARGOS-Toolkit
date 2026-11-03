@@ -1,8 +1,16 @@
 import numpy as np
 
-from argos.general_tools import get_state_at
+from argos.general_tools import _as_3d_array, get_state_at
+from argos.sensors.error_models import Bias, Quantization, RandomWalk, Saturation, WhiteNoise
 from argos.sensors.sensor_base import SensorBase
-
+from argos.general.dataclasses import AbsoluteSensorErrorModelConfig
+from argos.sensors.absolute_sensors import (AbsolutePositionSensor,
+                                            AbsoluteVelocitySensor,
+                                            AbsoluteAccelerationSensor,
+                                            AbsoluteAttitudeSensor,
+                                            AbsoluteAngularVelocitySensor,
+                                            AbsoluteAngularAccelerationSensor
+                                        )
 
 class GaussianStdSensor(SensorBase):
     """
@@ -155,7 +163,7 @@ class GaussianCovarianceSensor(SensorBase):
         """
         # This method should be implemented in subclasses to return the ideal measurement based on the spacecraft and simulation data.
         raise NotImplementedError("Subclasses must implement this method.")
-    
+
 
 class AbsoluteSensor(SensorBase):
     """
@@ -175,7 +183,8 @@ class AbsoluteSensor(SensorBase):
         If True, print sensor information during initialization.
     """
     def __init__(self,
-                 sample_rate_freq,
+                 sample_rate_freq: float,
+                 error_model_configuration:AbsoluteSensorErrorModelConfig  = AbsoluteSensorErrorModelConfig(),
                  name: str = None,
                  verbose=False):
 
@@ -187,7 +196,104 @@ class AbsoluteSensor(SensorBase):
             error_models=(),
             name=name,
             verbose=verbose
-        )            
+        )
+
+        self.error_model_config = error_model_configuration
+        
+        sc_pos_sensor = AbsolutePositionSensor(name= self.name + "_Position",
+                                               sample_rate_freq=1/self.sample_rate_sec,
+                                               error_model_configuration=self.error_model_config.sc_position_error_model_config,
+                                               verbose=self.verbose)
+        sc_vel_sensor = AbsoluteVelocitySensor(name= self.name + "_Velocity",
+                                               sample_rate_freq=1/self.sample_rate_sec,
+                                               error_model_configuration=self.error_model_config.sc_velocity_error_model_config,
+                                               verbose=self.verbose)
+        sc_acc_sensor = AbsoluteAccelerationSensor(name= self.name + "_Acceleration",
+                                                   sample_rate_freq=1/self.sample_rate_sec,
+                                                   error_model_configuration=self.error_model_config.sc_acceleration_error_model_config,
+                                                   verbose=self.verbose)
+        sc_att_sensor = AbsoluteAttitudeSensor(name= self.name + "_Attitude",
+                                               sample_rate_freq=1/self.sample_rate_sec,
+                                               error_model_configuration=self.error_model_config.sc_attitude_error_model_config,
+                                               verbose=self.verbose)
+        sc_ang_vel_sensor = AbsoluteAngularVelocitySensor(name= self.name + "_Angular_Velocity",
+                                                          sample_rate_freq=1/self.sample_rate_sec,
+                                                          error_model_configuration=self.error_model_config.sc_angular_velocity_error_model_config,
+                                                          verbose=self.verbose)
+        sc_ang_acc_sensor = AbsoluteAngularAccelerationSensor(name= self.name + "_Angular_Acceleration",
+                                                              sample_rate_freq=1/self.sample_rate_sec,
+                                                              error_model_configuration=self.error_model_config.sc_angular_acceleration_error_model_config,
+                                                              verbose=self.verbose)
+
+        sensors_dict = {
+            "SC Position": sc_pos_sensor,
+            "SC Velocity": sc_vel_sensor,
+            "SC Acceleration": sc_acc_sensor,
+            "SC Attitude": sc_att_sensor,
+            "SC Angular Velocity": sc_ang_vel_sensor,
+            "SC Angular Acceleration": sc_ang_acc_sensor
+        }
+
+        self.sensors_dict = sensors_dict
+
+        self.target_sensors_created = False
+        self.parameters_initialized = False
+
+    def _init_sensors_parameters(self):
+        for sensor in self.sensors_dict.values():
+            sensor.parent_spacecraft = self.parent_spacecraft
+            sensor.spacecraft_data = self.spacecraft_data
+            sensor.spacecraft_transform_manager = self.spacecraft_transform_manager
+            sensor.simulation_data = self.simulation_data
+
+        self.parameters_initialized = True
+
+    def _create_and_add_target_sensors(self):
+        if self.reference_spacecraft_name is not None:
+            target_pos_sensor = AbsolutePositionSensor(name= self.name + "_Target_Position",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_position_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            target_vel_sensor = AbsoluteVelocitySensor(name= self.name + "_Target_Velocity",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_velocity_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            target_acc_sensor = AbsoluteAccelerationSensor(name= self.name + "_Target_Acceleration",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_acceleration_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            target_att_sensor = AbsoluteAttitudeSensor(name= self.name + "_Target_Attitude",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_attitude_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            target_ang_vel_sensor = AbsoluteAngularVelocitySensor(name= self.name + "_Target_Angular_Velocity",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_angular_velocity_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            target_ang_acc_sensor = AbsoluteAngularAccelerationSensor(name= self.name + "_Target_Angular_Acceleration",
+                                                    sample_rate_freq=1/self.sample_rate_sec,
+                                                    error_model_configuration=self.error_model_config.target_angular_acceleration_error_model_config,
+                                                    target_name=self.reference_spacecraft_name,
+                                                    verbose=self.verbose)
+            
+
+        if self.reference_spacecraft_name is not None: 
+            self.sensors_dict["Target Position"] = target_pos_sensor
+            self.sensors_dict["Target Velocity"] = target_vel_sensor
+            self.sensors_dict["Target Acceleration"] = target_acc_sensor
+            self.sensors_dict["Target Attitude"] = target_att_sensor
+            self.sensors_dict["Target Angular Velocity"] = target_ang_vel_sensor
+            self.sensors_dict["Target Angular Acceleration"] = target_ang_acc_sensor                        
+
+        self.target_sensors_created = True
+        self._init_sensors_parameters()
+    
+    
 
     def get_ideal_measurement(self) -> tuple:
         """
@@ -205,55 +311,34 @@ class AbsoluteSensor(SensorBase):
             velocity, acceleration, attitude, angular velocity, and angular
             acceleration.
         """
+
+        if not self.parameters_initialized:
+            self._init_sensors_parameters()
+
         parent_spacecraft_data_to_return = (            
-            self.spacecraft_data.true_state.position,
-            self.spacecraft_data.true_state.velocity,
-            self.spacecraft_data.true_state.acceleration,
-            self.spacecraft_data.true_state.attitude,
-            self.spacecraft_data.true_state.angular_velocity,
-            self.spacecraft_data.true_state.angular_acceleration
+            self.sensors_dict["SC Position"].get_ideal_measurement(),
+            self.sensors_dict["SC Velocity"].get_ideal_measurement(),
+            self.sensors_dict["SC Acceleration"].get_ideal_measurement(),
+            self.sensors_dict["SC Attitude"].get_ideal_measurement(),
+            self.sensors_dict["SC Angular Velocity"].get_ideal_measurement(),
+            self.sensors_dict["SC Angular Acceleration"].get_ideal_measurement()            
         )
 
-        # reference_spacecraft_data_to_return = None
-        # reference_spacecraft_name = spacecraft_data.target_name        
-        
-        # if reference_spacecraft_name is not None:
-            
-        #     for spacecraft in simulation_data.spacecrafts:
-        #         if spacecraft.name == reference_spacecraft_name:
-        #             reference_spacecraft_data = spacecraft.spacecraft_data
-        #             reference_spacecraft_data_to_return = (
-        #                 reference_spacecraft_data.true_state.position,
-        #                 reference_spacecraft_data.true_state.velocity,
-        #                 reference_spacecraft_data.true_state.acceleration,
-        #                 reference_spacecraft_data.true_state.attitude,
-        #                 reference_spacecraft_data.true_state.angular_velocity,
-        #                 reference_spacecraft_data.true_state.angular_acceleration
-        #             )
-                    
-        #             break
-
-
         reference_spacecraft_data_to_return = None
-        reference_spacecraft_name = self.spacecraft_data.target_name
+        self.reference_spacecraft_name = self.spacecraft_data.target_name
 
-        if reference_spacecraft_name is not None:
+        if self.reference_spacecraft_name is not None:
+            if not self.target_sensors_created:
+                self._create_and_add_target_sensors()
 
-            reference_state = get_state_at(
-                history=self.simulation_data.simulation_history,
-                spacecraft_name=reference_spacecraft_name,
-                t=self.spacecraft_data.t
+            reference_spacecraft_data_to_return = (            
+                self.sensors_dict["Target Position"].get_ideal_measurement(),
+                self.sensors_dict["Target Velocity"].get_ideal_measurement(),
+                self.sensors_dict["Target Acceleration"].get_ideal_measurement(),
+                self.sensors_dict["Target Attitude"].get_ideal_measurement(),
+                self.sensors_dict["Target Angular Velocity"].get_ideal_measurement(),
+                self.sensors_dict["Target Angular Acceleration"].get_ideal_measurement()
             )
-
-            reference_spacecraft_data_to_return = (
-                reference_state.position,
-                reference_state.velocity,
-                reference_state.acceleration,
-                reference_state.attitude,
-                reference_state.angular_velocity,
-                reference_state.angular_acceleration
-    )
-
 
         else:
             reference_spacecraft_data_to_return = (            

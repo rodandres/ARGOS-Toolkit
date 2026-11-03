@@ -16,6 +16,39 @@ if TYPE_CHECKING:
 from argos.frames.frames import BODY_frame, NONE_frame
 
 @dataclass(slots=True)
+class SensorErrorModelConfig:
+    """
+    Store the configuration of a sensor error model.
+
+    Attributes
+    ----------    
+    """
+    bias: np.ndarray | float | None = None
+    noise_std: np.ndarray | float | None = None
+    random_walk_std: np.ndarray | float | None = None
+    saturation_limit: np.ndarray | float | None = None
+    quantization_bits: int | None = None
+
+@dataclass(slots=True)
+class AbsoluteSensorErrorModelConfig:
+    sc_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_attitude_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_angular_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_angular_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+
+    target_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_attitude_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_angular_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_angular_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+
+    
+
+@dataclass(slots=True)
 class MissionPhase:
     """
     Define the configuration of a spacecraft mission phase.
