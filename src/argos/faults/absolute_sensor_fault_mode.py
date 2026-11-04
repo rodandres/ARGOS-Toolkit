@@ -434,5 +434,77 @@ class AbsoluteSensorDelayedMeasurement(FaultMode):
         return sc_delayed_data, target_delayed_data
 
         
+class AbsoluteSensorStuckMeasurement(FaultMode):
+    """
+    Fault mode that simulates a stuck sensor measurement.
 
+    When activated, the fault mode returns the last valid input value for all
+    applications until the fault is deactivated.
+    """
+    def __init__(self, stuck_spacecraft_position=True,
+                 stuck_spacecraft_velocity=True,
+                 stuck_spacecraft_acceleration=True,
+                 stuck_spacecraft_attitude=True,
+                 stuck_spacecraft_angular_velocity=True,
+                 stuck_spacecraft_angular_acceleration=True,
+                 stuck_target_position=True,
+                 stuck_target_velocity=True,
+                 stuck_target_acceleration=True,
+                 stuck_target_attitude=True,
+                 stuck_target_angular_velocity=True,
+                 stuck_target_angular_acceleration=True):
+        super().__init__()
+        
+        self.stuck_spacecraft_position = stuck_spacecraft_position
+        self.stuck_spacecraft_velocity = stuck_spacecraft_velocity
+        self.stuck_spacecraft_acceleration = stuck_spacecraft_acceleration
+        self.stuck_spacecraft_attitude = stuck_spacecraft_attitude
+        self.stuck_spacecraft_angular_velocity = stuck_spacecraft_angular_velocity
+        self.stuck_spacecraft_angular_acceleration = stuck_spacecraft_angular_acceleration
+        self.stuck_target_position = stuck_target_position
+        self.stuck_target_velocity = stuck_target_velocity
+        self.stuck_target_acceleration = stuck_target_acceleration
+        self.stuck_target_attitude = stuck_target_attitude
+        self.stuck_target_angular_velocity = stuck_target_angular_velocity
+        self.stuck_target_angular_acceleration = stuck_target_angular_acceleration
 
+        self.last_valid_value = None
+
+    def on_activate(self):
+        """
+        Activate the fault mode.
+        """        
+        self.last_valid_value = None
+
+    def on_deactivate(self):
+        """
+        Deactivate the fault mode.
+        """
+        self.last_valid_value = None
+
+    def apply(self, value, context=None):
+        """
+        Apply the stuck measurement fault independently to each component.
+        """
+
+        if self.last_valid_value is None:
+            self.last_valid_value = copy.deepcopy(value)
+
+        sc_pos = copy.deepcopy(self.last_valid_value[0][0]) if self.stuck_spacecraft_position else copy.deepcopy(value[0][0])
+        sc_vel = copy.deepcopy(self.last_valid_value[0][1]) if self.stuck_spacecraft_velocity else copy.deepcopy(value[0][1])
+        sc_acc = copy.deepcopy(self.last_valid_value[0][2]) if self.stuck_spacecraft_acceleration else copy.deepcopy(value[0][2])
+        sc_att = copy.deepcopy(self.last_valid_value[0][3]) if self.stuck_spacecraft_attitude else copy.deepcopy(value[0][3])
+        sc_ang_vel = copy.deepcopy(self.last_valid_value[0][4]) if self.stuck_spacecraft_angular_velocity else copy.deepcopy(value[0][4])
+        sc_ang_acc = copy.deepcopy(self.last_valid_value[0][5]) if self.stuck_spacecraft_angular_acceleration else copy.deepcopy(value[0][5])
+
+        target_pos = copy.deepcopy(self.last_valid_value[1][0]) if self.stuck_target_position else copy.deepcopy(value[1][0])
+        target_vel = copy.deepcopy(self.last_valid_value[1][1]) if self.stuck_target_velocity else copy.deepcopy(value[1][1])
+        target_acc = copy.deepcopy(self.last_valid_value[1][2]) if self.stuck_target_acceleration else copy.deepcopy(value[1][2])
+        target_att = copy.deepcopy(self.last_valid_value[1][3]) if self.stuck_target_attitude else copy.deepcopy(value[1][3])
+        target_ang_vel = copy.deepcopy(self.last_valid_value[1][4]) if self.stuck_target_angular_velocity else copy.deepcopy(value[1][4])
+        target_ang_acc = copy.deepcopy(self.last_valid_value[1][5]) if self.stuck_target_angular_acceleration else copy.deepcopy(value[1][5])
+
+        sc_data = [sc_pos, sc_vel, sc_acc, sc_att, sc_ang_vel, sc_ang_acc]
+        target_data = [target_pos, target_vel, target_acc, target_att, target_ang_vel, target_ang_acc]
+
+        return [sc_data, target_data]
