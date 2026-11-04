@@ -383,7 +383,7 @@ def load_data_from_chunk(file_path, data_index):
         return t, state
 
 
-def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
+def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, optional=None):
     """
     Retrieve the true spacecraft state at a requested simulation time.
 
@@ -394,6 +394,9 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
     Reference frames are taken from the first state used.
     """
    
+    if optional == True:
+        print("== Entered To Get State At ==")
+        print(f"Searching for sc: {spacecraft_name}, at t = {t}")
 
 
     TIME_TOL = 1e-9  # absolute tolerance [s]; rtol deliberately 0
@@ -435,7 +438,9 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
         if idx < len(times) and np.isclose(
             times[idx], t, atol=TIME_TOL, rtol=0
         ):
-            #print(f"Exact match found at index {idx} for time {t}")
+            if optional == True:
+                print(f"Exact match found at index {idx} for time {t}")
+                print("On same Chunk")
             return StateVariables(
                 position=spacecraft_history.true_position[idx],
                 velocity=spacecraft_history.true_velocity[idx],
@@ -445,7 +450,7 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
                 angular_acceleration=spacecraft_history.true_angular_acceleration[idx],
                 translational_frame=spacecraft_history.true_state_translational_frame[idx],
                 rotational_frame=spacecraft_history.true_state_rotational_frame[idx],
-            )
+            )            
 
         # If no exact match, find two consecutive states for interpolation/extrapolation
 
@@ -495,6 +500,9 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
         alpha = (t - t0) / (t1 - t0)            
 
         # Interpolate state
+        if optional == True:
+            print(f"Interpolating between t0 = {t0} and t1 = {t1} for requested t = {t}")
+            print(f"alpha = {alpha}")
         state_at_t = interpolate_state(state_0, state_1, alpha)
 
         # NOTE print(f"Returning INterpolated States for time {t}, with ts {t0}, {t1}")
@@ -511,6 +519,8 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
         # Start searching from the previous chunk
         search_chunk_index = current_chunk_index - 1
         while search_chunk_index >= 0:
+            if optional == True:
+                print(f"Searching in previous chunk {search_chunk_index} for time {t}")
             chunk_file = os.path.join(
                 history.data_file_path,
                 f"{spacecraft_name}_history_chunk_{search_chunk_index}.npz"

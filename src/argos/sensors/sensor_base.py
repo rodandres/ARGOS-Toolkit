@@ -126,6 +126,8 @@ class SensorBase(ABC):
 
 
             context = {
+                "history": self.simulation_data.simulation_history,
+                "parent_spacecraft": self.parent_spacecraft,
                 "spacecraft_data": self.spacecraft_data,
                 "simulation_data": self.simulation_data,
                 "type": self.type,                

@@ -361,11 +361,9 @@ class AbsoluteSensor(SensorBase):
 
             component_measurement = measurement[sc_index][component_index]
 
-            for error_model in models:
-
+            for error_model in models:                
                 component_measurement = error_model.apply(
-                    component_measurement,
-                    dt=dt
+                    component_measurement,    
                 )
 
             measurement[sc_index][component_index] = component_measurement

@@ -1,6 +1,8 @@
+import os
 import copy
 import numpy as np
 from argos.faults.fault_base import FaultMode
+from argos.general_tools import get_state_at
 
 class AbsoluteSensorCompleteLoss(FaultMode):
     """
@@ -273,3 +275,164 @@ class AbsoluteSensorIncreasedNoise(FaultMode):
         target_data_noisy = [target_pos_noise, target_vel_noise, target_acc_noise, target_att_noise, target_ang_vel_noise, target_ang_acc_noise]
                 
         return sc_data_noisy, target_data_noisy
+
+
+class AbsoluteSensorDelayedMeasurement(FaultMode):
+    """
+    Fault mode that simulates a delayed sensor measurement.
+
+    When activated, the fault mode returns the input value from a previous
+    time step for all applications until the fault is deactivated.
+    """
+    def __init__(self, delay_steps=3,
+                 delay_spacecraft_position=True,
+                 delay_spacecraft_velocity=True,
+                 delay_spacecraft_acceleration=True,
+                 delay_spacecraft_attitude=True,
+                 delay_spacecraft_angular_velocity=True,
+                 delay_spacecraft_angular_acceleration=True,
+                 delay_target_position=True,
+                 delay_target_velocity=True,
+                 delay_target_acceleration=True,
+                 delay_target_attitude=True,
+                 delay_target_angular_velocity=True,
+                 delay_target_angular_acceleration=True):
+        super().__init__()
+
+        self.delay_steps = delay_steps        
+        self.delay_spacecraft_position = delay_spacecraft_position
+        self.delay_spacecraft_velocity = delay_spacecraft_velocity
+        self.delay_spacecraft_acceleration = delay_spacecraft_acceleration
+        self.delay_spacecraft_attitude = delay_spacecraft_attitude
+        self.delay_spacecraft_angular_velocity = delay_spacecraft_angular_velocity
+        self.delay_spacecraft_angular_acceleration = delay_spacecraft_angular_acceleration
+        self.delay_target_position = delay_target_position
+        self.delay_target_velocity = delay_target_velocity
+        self.delay_target_acceleration = delay_target_acceleration
+        self.delay_target_attitude = delay_target_attitude
+        self.delay_target_angular_velocity = delay_target_angular_velocity
+        self.delay_target_angular_acceleration = delay_target_angular_acceleration
+
+    def on_activate(self):
+        """
+        Activate the fault mode.
+        """        
+
+    def on_deactivate(self):
+        """
+        Deactivate the fault mode.
+        """        
+
+    def apply(self, value, context=None):
+        """
+        Apply the delayed measurement fault to an input value.
+
+        Parameters
+        ----------
+        value : np.ndarray
+            Sensor value to be affected by the fault.
+        context, optional
+            Additional context available to the fault mode. It is not used by
+            this fault mode.
+
+        Returns
+        -------
+        np.ndarray
+            Delayed sensor value.
+        """
+
+
+
+        sim_history = context["history"]
+        spacecraft_data = context["spacecraft_data"]
+        parent_spacecraft = context["parent_spacecraft"]
+
+        # current tick
+        current_tick = spacecraft_data.tick
+        current_t = spacecraft_data.t
+
+        # get the delayed value from the simulation history
+        delayed_tick = current_tick - self.delay_steps
+
+        # Current index in the simulation history
+        current_index = sim_history.spacecrafts_history[parent_spacecraft.name].index
+
+        if delayed_tick < 0:
+            chunk_file = os.path.join(
+                            sim_history.data_file_path,
+                            f"{parent_spacecraft.name}_history_chunk_{sim_history.chunk_index - 1}.npz"
+                        )
+
+            with np.load(chunk_file) as chunk_data:
+                t_delayed = chunk_data["t"][delayed_tick]  # Last time in the previous chunk
+        else:
+            t_delayed = sim_history.spacecrafts_history[parent_spacecraft.name].t[delayed_tick]
+
+
+        if delayed_tick < 0:
+            raise ValueError(f"Cannot apply delayed measurement fault: delay of {self.delay_steps} steps exceeds available history.")        
+
+
+        # Get the delayed state from the simulation history
+        sc_delayed_state = get_state_at(sim_history, parent_spacecraft.name, t_delayed)
+        target_delayed_state = None
+        if spacecraft_data.target_name is not None:
+            target_delayed_state = get_state_at(sim_history, spacecraft_data.target_name, t_delayed)
+
+        sc_pos = sc_delayed_state.position if self.delay_spacecraft_position else value[0][0]  # Use current value if not delaying position
+        sc_vel = sc_delayed_state.velocity if self.delay_spacecraft_velocity else value[0][1]  # Use current value if not delaying velocity
+        sc_acc = sc_delayed_state.acceleration if self.delay_spacecraft_acceleration else value[0][2]  # Use current value if not delaying acceleration
+        sc_att = sc_delayed_state.attitude if self.delay_spacecraft_attitude else value[0][3]  # Use current value if not delaying attitude
+        sc_ang_vel = sc_delayed_state.angular_velocity if self.delay_spacecraft_angular_velocity else value[0][4]  # Use current value if not delaying angular velocity
+        sc_ang_acc = sc_delayed_state.angular_acceleration if self.delay_spacecraft_angular_acceleration else value[0][5]  # Use current value if not delaying angular acceleration
+        
+        sc_delayed_data = [
+            sc_pos,
+            sc_vel,
+            sc_acc,
+            sc_att,
+            sc_ang_vel,
+            sc_ang_acc
+        ]
+
+        if target_delayed_state is not None:
+            target_delayed_data = [
+                target_delayed_state.position,
+                target_delayed_state.velocity,
+                target_delayed_state.acceleration,
+                target_delayed_state.attitude,
+                target_delayed_state.angular_velocity,
+                target_delayed_state.angular_acceleration
+            ]
+
+            target_pos = target_delayed_state.position if self.delay_target_position else value[1][0]  # Use current value if not delaying position
+            target_vel = target_delayed_state.velocity if self.delay_target_velocity else value[1][1]  # Use current value if not delaying velocity
+            target_acc = target_delayed_state.acceleration if self.delay_target_acceleration else value[1][2]  # Use current value if not delaying acceleration
+            target_att = target_delayed_state.attitude if self.delay_target_attitude else value[1][3]  # Use current value if not delaying attitude
+            target_ang_vel = target_delayed_state.angular_velocity if self.delay_target_angular_velocity else value[1][4]  # Use current value if not delaying angular velocity
+            target_ang_acc = target_delayed_state.angular_acceleration if self.delay_target_angular_acceleration else value[1][5]  # Use current value if not delaying angular acceleration
+
+            target_delayed_data = [
+                target_pos,
+                target_vel,
+                target_acc,
+                target_att,
+                target_ang_vel,
+                target_ang_acc
+            ]
+
+        else:
+            target_delayed_data = [
+                value[1][0],  # Position
+                value[1][1],  # Velocity
+                value[1][2],  # Acceleration
+                value[1][3],  # Attitude (quaternion)
+                value[1][4],  # Angular velocity
+                value[1][5]   # Angular acceleration
+            ]
+
+        return sc_delayed_data, target_delayed_data
+
+        
+
+
