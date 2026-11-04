@@ -76,16 +76,17 @@ class RCSThruster(ActuatorBase):
 
         self.activation_threshold = activation_threshold
 
-        self._check_initialization()        
 
         self.direction = self.direction / np.linalg.norm(self.direction)  # Normalize the direction vector
 
         self.override_torque_value = override_torque_value
+        self.override_torque = False  # Flag to indicate whether to use override torque
         if self.override_torque_value is None:
             self.override_torque = False
         else:
             self.override_torque = True            
 
+        self._check_initialization()        
         # ==========================================================
         # Internal actuator state
         # ==========================================================

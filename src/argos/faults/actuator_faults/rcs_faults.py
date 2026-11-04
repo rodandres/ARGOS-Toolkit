@@ -2,8 +2,8 @@ import numpy as np
 from argos.faults.fault_base import FaultMode
 
 from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    from argos.general.dataclasses import ActuatorOutput    
+
+from argos.general.dataclasses import ActuatorOutput    
 
 class RCSThrusterCompleteLoss(FaultMode):    
     def __init__(self):
@@ -80,8 +80,8 @@ class RCSThrusterPartialLoss(FaultMode):
         """
         if self.active:
             return ActuatorOutput(
-                force= value.force * self.loss_factor,
-                torque= value.torque * self.loss_factor
+                force= value.force * (1-self.loss_factor),
+                torque= value.torque * (1-self.loss_factor)
             )
 
         return value

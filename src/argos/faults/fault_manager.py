@@ -113,7 +113,7 @@ class FaultManager:
 
     def set_faults(self):
         for event in self.fault_events:
-            component = self._get_component(event.component_name)
+            component = self._get_component(event.component_name)            
             component.fault_injector.add_fault(event.fault_mode)
 
     def update(self, simulation_data: SimulationData):

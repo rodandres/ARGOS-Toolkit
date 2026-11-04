@@ -1,6 +1,6 @@
 import numpy as np
 
-from argos.faults.sensors_fault_modes import SensorStuck
+from argos.faults.sensor_faults.sensors_fault_modes import SensorStuck
 
 
 class TestSensorStuck:
