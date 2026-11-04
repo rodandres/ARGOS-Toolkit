@@ -355,39 +355,58 @@ class Simulation:
             # solo avanzan las naves que están en el instante global
             stepping = [sc for sc in active if sc.spacecraft_data.t <= t_now + EPS]
 
-            # 1. Mission manager (puede modificar dts de otras naves)
+            # 3. Historial Only True State: snapshot coherente ANTES de propagar            
             for sc in stepping:
+                if propagated[sc.name]:
+                    # NOTE print("--- ENTERED TO STEP 3: RECORDING TRUE STATE ---")
+                    # NOTE print(f"From sim file, before recording true state for sc {sc.name} t is: {sc.spacecraft_data.t}")
+                    timed_call("history_recording_true_state",
+                            self.simulation_data.simulation_history.record_spacecraft_true_state,
+                            sc.name, sc.spacecraft_data)
+                    
+            # 1. Mission manager (puede modificar dts de otras naves)
+            for sc in stepping:         
+                # NOTE print(f"Entered to mission manager update for sc: {sc.name}")       
                 timed_call("mission_manager", sc.update_mission_manager, self.simulation_data)
 
             for sc in stepping:
                 # Update Fault Manager for each spacecraft
+                # NOTE print(f"Entered to fault manager update for sc: {sc.name}")
                 timed_call("fault_manager", sc.fault_manager.update, self.simulation_data)
 
             # 2. Maniobras impulsivas
             for sc in stepping:
+                # NOTE print(f"Entered to impulsivas update for sc: {sc.name}")       
                 for m in sc.mission_manager.get_due_impulsive_maneuvers(sc.spacecraft_data.t):
                     timed_call("impulsive_maneuver", sc.apply_impulsive_maneuver, m)
 
-            # 3. Historial: snapshot coherente ANTES de propagar
-            for sc in stepping:
-                if propagated[sc.name]:
-                    timed_call("history_recording",
-                            self.simulation_data.simulation_history.record_spacecraft,
-                            sc.name, sc.spacecraft_data)
 
             # 4. Sensores -> navegación -> guidance -> control -> actuación
             for sc in stepping:
+                # NOTE print(f"Entered to sensors update for sc: {sc.name}")       
                 timed_call("sensors", sc.update_sensors, self.simulation_data)
             for sc in stepping:
+                # NOTE print(f"Entered to navigation update for sc: {sc.name}")       
                 timed_call("navigation", sc.update_navigation, self.simulation_data)
             for sc in stepping:
+                # NOTE print(f"Entered to guidance update for sc: {sc.name}")       
                 timed_call("guidance", sc.update_guidance, self.simulation_data)
             for sc in stepping:
+                # NOTE print(f"Entered to control update for sc: {sc.name}")       
                 timed_call("control", sc.update_control, self.simulation_data)
             for sc in stepping:
+                # NOTE print(f"Entered to actuation update for sc: {sc.name}")       
                 timed_call("actuation", sc.compute_actuation, self.simulation_data)
 
-            # 5. Propagación
+            # 5. Historial Only True State: snapshot coherente ANTES de propagar
+            for sc in stepping:
+                if propagated[sc.name]:
+                    # NOTE print("?? Entered to Step 5 - REcord rest data ??")
+                    timed_call("history_recording_rest_of_data",
+                            self.simulation_data.simulation_history.record_spacecraft_rest_of_data,
+                            sc.name, sc.spacecraft_data)                
+
+            # 6. Propagación
             for sc in stepping:
                 tr = timed_call("translation_propagation", sc.propagate_translational,
                                 self.simulation_data, self.environment)
@@ -395,9 +414,11 @@ class Simulation:
                                 self.simulation_data, self.environment)
                 propagated[sc.name] = bool(tr or ro)
 
-            # 6. Avance de reloj (al final, para todas)
+            # 7. Avance de reloj (al final, para todas)
             for sc in stepping:
                 sc.spacecraft_data.t += sc.spacecraft_data.current_master_dt
+                # NOTE print("&& Entered To Step 7. adding dt and end of iteration &&")
+                # NOTE print(f"From sim file, t for sc {sc.name} is t={sc.spacecraft_data.t}")
                 sc.spacecraft_data.tick += 1        
 
             # -----------------------------------------------------

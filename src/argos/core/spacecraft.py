@@ -531,6 +531,7 @@ class Spacecraft():
         self.spacecraft_data.exerted_data.torque = torque
 
     def propagate_translational(self, simulation_data, environment):
+        # NOTE print(f"From SC: {self.name}, entered to propagate translational")
         has_propagated = False
         if self.has_translational_model is False:
             return has_propagated
@@ -538,7 +539,18 @@ class Spacecraft():
         if self._should_compute(simulation_data, self.spacecraft_data.current_propagation_dt):
             self.translational_model.propagate(self, simulation_data, environment)            
             has_propagated = True
-            return has_propagated
+            # NOTE print(f"Sí propagó")            
+
+
+        tick = self.spacecraft_data.tick
+        dt_master = self.spacecraft_data.current_master_dt
+        dt_component = self.spacecraft_data.current_propagation_dt
+        result =  tick % int(dt_component / dt_master) == 0
+
+        # NOTE print(f"tick: {tick}, dt_master: {dt_master}, dt_component: {dt_component}, result: {result}")
+
+        # NOTE if not has_propagated: print("No propagó", )
+        return has_propagated
 
     def propagate_rotational(self, simulation_data, environment):
         has_propagated = False

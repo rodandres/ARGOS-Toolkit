@@ -177,7 +177,49 @@ class SimulationHistory:
             self.spacecrafts_history[spacecraft_name].record(data)
         else:
             raise ValueError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
-        
+
+    def record_spacecraft_true_state(self, spacecraft_name: str, data: "SpacecraftData"):
+        """
+        Record only the true state of a spacecraft in its simulation history.
+
+        Parameters
+        ----------
+        spacecraft_name : str
+            Name of the spacecraft whose true state is being recorded.
+        data : SpacecraftData
+            Current spacecraft simulation data.
+
+        Raises
+        ------
+        ValueError
+            If the spacecraft does not have an initialized history.
+        """
+        if spacecraft_name in self.spacecrafts_history:
+            self.spacecrafts_history[spacecraft_name].record_true_state(data)
+        else:
+            raise ValueError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
+
+    def record_spacecraft_rest_of_data(self, spacecraft_name: str, data: "SpacecraftData"):
+        """
+        Record all data except the true state of a spacecraft in its simulation history.
+
+        Parameters
+        ----------
+        spacecraft_name : str
+            Name of the spacecraft whose data is being recorded.
+        data : SpacecraftData
+            Current spacecraft simulation data.
+
+        Raises
+        ------
+        ValueError
+            If the spacecraft does not have an initialized history.
+        """
+        if spacecraft_name in self.spacecrafts_history:
+            self.spacecrafts_history[spacecraft_name].record_rest_of_data(data)
+        else:
+            raise ValueError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
+
     def record_event(self, spacecraft_name: str, event: TransitionEventInfo):
         """
         Record a mission phase transition event for a spacecraft.
@@ -336,60 +378,64 @@ class SpacecraftHistory:
         self.chunk_index = 0
         self.index = 0
 
-        self.t = np.empty(self.chunk_size, dtype=np.float64)
-        self.tick = np.empty(self.chunk_size, dtype=np.int64)
-
-        # True state
-        self.true_position = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.true_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.true_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.true_attitude = np.empty((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.true_angular_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.true_angular_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.true_state_translational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.true_state_rotational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-
-        # Estimated data
-        self.estimated_sc_position = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_attitude = np.empty((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.estimated_sc_angular_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_angular_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_translational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.estimated_sc_rotational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-
-        self.estimated_target_position = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_attitude = np.empty((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.estimated_target_angular_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_angular_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_translational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.estimated_target_rotational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-
-        # Guidance data
-        self.guidance_position = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_attitude = np.empty((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.guidance_angular_velocity = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_angular_acceleration = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_translational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.guidance_rotational_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-
-        # Control output data
-        self.control_force = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.control_torque = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.control_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-
-        # Excerted forces and torques
-        self.current_force_exerted = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.current_torque_exerted = np.empty((self.chunk_size, 3), dtype=np.float64)
-        self.exerted_data_frame = np.empty(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.set_to_zero_all_arrays()
 
         # Events
         self.events = []  # List of TransitionEventInfo objects
+
+    def set_to_zero_all_arrays(self):
+        self.t = np.zeros(self.chunk_size, dtype=np.float64)
+        self.tick = np.zeros(self.chunk_size, dtype=np.int64)
+
+        # True state
+        self.true_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.true_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.true_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.true_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
+        self.true_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.true_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.true_state_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.true_state_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
+        # Estimated data
+        self.estimated_sc_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_sc_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_sc_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_sc_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
+        self.estimated_sc_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_sc_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_sc_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.estimated_sc_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
+        self.estimated_target_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_target_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_target_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_target_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
+        self.estimated_target_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_target_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.estimated_target_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.estimated_target_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
+        # Guidance data
+        self.guidance_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.guidance_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.guidance_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.guidance_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
+        self.guidance_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.guidance_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.guidance_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.guidance_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
+        # Control output data
+        self.control_force = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.control_torque = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.control_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
+        # Excerted forces and torques
+        self.current_force_exerted = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.current_torque_exerted = np.zeros((self.chunk_size, 3), dtype=np.float64)
+        self.exerted_data_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+
 
     def record(self, data: SpacecraftData):
         """
@@ -456,6 +502,70 @@ class SpacecraftHistory:
         self.t[self.index] = data.t
         self.tick[self.index] = data.tick
 
+        self.index += 1
+
+        if self.index >= self.chunk_size:
+            self.flush()
+
+    def record_true_state(self, data: SpacecraftData):
+
+        # NOTE print("## Entered to Record True State ##")
+        # NOTE print(f"Recording time: {data.t}")
+        self.t[self.index] = data.t
+        self.tick[self.index] = data.tick
+
+        # True state
+        self.true_position[self.index] = data.true_state.position
+        self.true_velocity[self.index] = data.true_state.velocity
+        self.true_acceleration[self.index] = data.true_state.acceleration
+        self.true_attitude[self.index] = data.true_state.attitude
+        self.true_angular_velocity[self.index] = data.true_state.angular_velocity
+        self.true_angular_acceleration[self.index] = data.true_state.angular_acceleration
+        self.true_state_translational_frame[self.index] = data.true_state.translational_frame.name
+        self.true_state_rotational_frame[self.index] = data.true_state.rotational_frame.name
+
+    def record_rest_of_data(self, data: SpacecraftData):
+        # Estimated data
+        self.estimated_sc_position[self.index] = data.navigation_data.spacecraft_state.position
+        self.estimated_sc_velocity[self.index] = data.navigation_data.spacecraft_state.velocity
+        self.estimated_sc_acceleration[self.index] = data.navigation_data.spacecraft_state.acceleration
+        self.estimated_sc_attitude[self.index] = data.navigation_data.spacecraft_state.attitude
+        self.estimated_sc_angular_velocity[self.index] = data.navigation_data.spacecraft_state.angular_velocity
+        self.estimated_sc_angular_acceleration[self.index] = data.navigation_data.spacecraft_state.angular_acceleration
+        self.estimated_sc_translational_frame[self.index] = data.navigation_data.spacecraft_state.translational_frame.name
+        self.estimated_sc_rotational_frame[self.index] = data.navigation_data.spacecraft_state.rotational_frame.name
+
+        self.estimated_target_position[self.index] = data.navigation_data.target_state.position
+        self.estimated_target_velocity[self.index] = data.navigation_data.target_state.velocity
+        self.estimated_target_acceleration[self.index] = data.navigation_data.target_state.acceleration
+        self.estimated_target_attitude[self.index] = data.navigation_data.target_state.attitude
+        self.estimated_target_angular_velocity[self.index] = data.navigation_data.target_state.angular_velocity
+        self.estimated_target_angular_acceleration[self.index] = data.navigation_data.target_state.angular_acceleration
+        self.estimated_target_translational_frame[self.index] = data.navigation_data.target_state.translational_frame.name
+        self.estimated_target_rotational_frame[self.index] = data.navigation_data.target_state.rotational_frame.name
+
+        # Guidance data
+        self.guidance_position[self.index] = data.guidance_data.state.position
+        self.guidance_velocity[self.index] = data.guidance_data.state.velocity
+        self.guidance_acceleration[self.index] = data.guidance_data.state.acceleration
+        self.guidance_attitude[self.index] = data.guidance_data.state.attitude
+        self.guidance_angular_velocity[self.index] = data.guidance_data.state.angular_velocity
+        self.guidance_angular_acceleration[self.index] = data.guidance_data.state.angular_acceleration
+        self.guidance_translational_frame[self.index] = data.guidance_data.state.translational_frame.name
+        self.guidance_rotational_frame[self.index] = data.guidance_data.state.rotational_frame.name
+
+        # Control output data
+        self.control_force[self.index] = data.control_data.force
+        self.control_torque[self.index] = data.control_data.torque
+        self.control_frame[self.index] = data.control_data.frame.name
+
+        # Excerted forces and torques
+        self.current_force_exerted[self.index] = data.exerted_data.force
+        self.current_torque_exerted[self.index] = data.exerted_data.torque
+        self.exerted_data_frame[self.index] = data.exerted_data.frame.name        
+
+        # NOTE print("$$ Entered to Record Rest Data $$")
+        # NOTE print(f"Current Index inside History before adding 1: {self.index}, t at this index = {self.t[self.index]}")
         self.index += 1
 
         if self.index >= self.chunk_size:
@@ -564,6 +674,7 @@ class SpacecraftHistory:
 
         self.chunk_index += 1
         self.index = 0
+        self.set_to_zero_all_arrays()
 
         #print(f"[DEBUG] History for spacecraft '{self.spacecraft_name}' flushed to '{filename}'.")
 

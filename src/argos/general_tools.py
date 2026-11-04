@@ -1,7 +1,7 @@
-
 import os
 
 import numpy as np
+from scipy.spatial.transform import Rotation, Slerp
 
 from argos.general.dataclasses import StateVariables
 
@@ -315,6 +315,74 @@ import numpy as np
 
 #     return result
 
+def interpolate_attitude(attitude_0, attitude_1, alpha):
+        """
+        Interpolate attitude between two quaternions using SLERP.
+
+        Parameters
+        ----------
+        attitude_0 : array-like
+            Initial quaternion.
+        attitude_1 : array-like
+            Final quaternion.
+        alpha : float
+            Interpolation parameter in [0, 1].
+
+        Returns
+        -------
+        np.ndarray
+            Interpolated quaternion.
+        """
+
+        q0 = np.asarray(attitude_0)
+        q1 = np.asarray(attitude_1)
+
+        rotations = Rotation.from_quat([q0, q1])
+
+        slerp = Slerp(
+            times=[0.0, 1.0],
+            rotations=rotations
+        )
+
+        interpolated_rotation = slerp([alpha])
+
+        return interpolated_rotation.as_quat()[0]
+
+def interpolate_state(state_0, state_1, alpha):
+    return StateVariables(
+        position=(1 - alpha) * state_0.position + alpha * state_1.position,
+        velocity=(1 - alpha) * state_0.velocity + alpha * state_1.velocity,
+        acceleration=(1 - alpha) * state_0.acceleration + alpha * state_1.acceleration,
+        attitude=interpolate_attitude(
+            state_0.attitude,
+            state_1.attitude,
+            alpha
+        ),
+        angular_velocity=(1 - alpha) * state_0.angular_velocity + alpha * state_1.angular_velocity,
+        angular_acceleration=(1 - alpha) * state_0.angular_acceleration + alpha * state_1.angular_acceleration,
+        translational_frame=state_0.translational_frame,
+        rotational_frame=state_0.rotational_frame,
+    )
+
+def load_data_from_chunk(file_path, data_index):    
+    with np.load(file_path) as chunk_data:
+        t = chunk_data["t"][data_index]
+        state = StateVariables(
+            position=chunk_data["true_position"][data_index],
+            velocity=chunk_data["true_velocity"][data_index],
+            acceleration=chunk_data["true_acceleration"][data_index],
+            attitude=chunk_data["true_attitude"][data_index],
+            angular_velocity=chunk_data[
+                "true_angular_velocity"
+            ][data_index],
+            angular_acceleration=chunk_data[
+                "true_angular_acceleration"
+            ][data_index],
+        )
+
+        return t, state
+
+
 def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
     """
     Retrieve the true spacecraft state at a requested simulation time.
@@ -325,6 +393,8 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
     (or extrapolation outside the recorded range) is used.
     Reference frames are taken from the first state used.
     """
+   
+
 
     TIME_TOL = 1e-9  # absolute tolerance [s]; rtol deliberately 0
 
@@ -339,9 +409,237 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
     current_index = spacecraft_history.index
     chunk_size = spacecraft_history.chunk_size
 
-    total_samples = current_chunk_index * chunk_size + current_index
+    total_samples_available = current_chunk_index * chunk_size + current_index + 1
 
-    if total_samples == 0:
+    # NOTE print("== Entered To Get State At ==")
+    # NOTE print(f"For sc: {spacecraft_name}, current_chunk_index = {current_chunk_index}, current_index = {current_index}, chunk_size = {chunk_size}")
+    # NOTE print(f"wanted at t = {t}")
+    # NOTE print(f"Max time from available: {max(spacecraft_history.t)}")
+
+    # 1. find t in history
+    # 2. if exact match, return state
+    # 3. if not, find two samples with distinct times and interpolate/extrapolate
+
+
+    # Look t_min and t_max in current loaded data
+    t_min_current = spacecraft_history.t[0]
+    t_max_current = spacecraft_history.t[current_index]
+
+    # NOTE print(f"Min time current {t_min_current}, Max time current: {t_max_current}")
+
+    if t > (t_min_current-TIME_TOL) and t < (t_max_current+TIME_TOL):
+
+        times = spacecraft_history.t[:current_index + 1]    
+        idx = np.searchsorted(times, t, side="left")
+        # Check exact match at idx
+        if idx < len(times) and np.isclose(
+            times[idx], t, atol=TIME_TOL, rtol=0
+        ):
+            #print(f"Exact match found at index {idx} for time {t}")
+            return StateVariables(
+                position=spacecraft_history.true_position[idx],
+                velocity=spacecraft_history.true_velocity[idx],
+                acceleration=spacecraft_history.true_acceleration[idx],
+                attitude=spacecraft_history.true_attitude[idx],
+                angular_velocity=spacecraft_history.true_angular_velocity[idx],
+                angular_acceleration=spacecraft_history.true_angular_acceleration[idx],
+                translational_frame=spacecraft_history.true_state_translational_frame[idx],
+                rotational_frame=spacecraft_history.true_state_rotational_frame[idx],
+            )
+
+        # If no exact match, find two consecutive states for interpolation/extrapolation
+
+        i1 = idx
+        t1 = times[i1]
+        state_1 = StateVariables(
+                    position=spacecraft_history.true_position[i1],
+                    velocity=spacecraft_history.true_velocity[i1],
+                    acceleration=spacecraft_history.true_acceleration[i1],
+                    attitude=spacecraft_history.true_attitude[i1],
+                    angular_velocity=spacecraft_history.true_angular_velocity[i1],
+                    angular_acceleration=spacecraft_history.true_angular_acceleration[i1],
+                    translational_frame=spacecraft_history.true_state_translational_frame[i1],
+                    rotational_frame=spacecraft_history.true_state_rotational_frame[i1],
+                )
+        
+
+        i0 = idx - 1
+        state_0 = None
+        t0 = None
+        if i0 < 0:
+            if current_chunk_index == 0:
+                raise ValueError(
+                    f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: "
+                    f"no earlier samples available."
+                )
+
+            chunk_file = os.path.join(
+                    history.data_file_path,
+                    f"{spacecraft_name}_history_chunk_{current_chunk_index - 1}.npz"
+                )
+
+            t0, state_0 = load_data_from_chunk(chunk_file, -1)
+        else:
+            t0 = times[i0]
+            state_0 = StateVariables(
+                position=spacecraft_history.true_position[i0],
+                velocity=spacecraft_history.true_velocity[i0],
+                acceleration=spacecraft_history.true_acceleration[i0],
+                attitude=spacecraft_history.true_attitude[i0],
+                angular_velocity=spacecraft_history.true_angular_velocity[i0],
+                angular_acceleration=spacecraft_history.true_angular_acceleration[i0],
+                translational_frame=spacecraft_history.true_state_translational_frame[i0],
+                rotational_frame=spacecraft_history.true_state_rotational_frame[i0],
+            )            
+
+        alpha = (t - t0) / (t1 - t0)            
+
+        # Interpolate state
+        state_at_t = interpolate_state(state_0, state_1, alpha)
+
+        # NOTE print(f"Returning INterpolated States for time {t}, with ts {t0}, {t1}")
+        return state_at_t    
+
+    # Caso 1, t < t_min_current, abrir otro chunk, y repetir
+    if t < (t_min_current-TIME_TOL):
+        if current_chunk_index == 0:
+            raise ValueError(
+                f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: "
+                f"no earlier samples available."
+            )
+
+        # Start searching from the previous chunk
+        search_chunk_index = current_chunk_index - 1
+        while search_chunk_index >= 0:
+            chunk_file = os.path.join(
+                history.data_file_path,
+                f"{spacecraft_name}_history_chunk_{search_chunk_index}.npz"
+            )
+            with np.load(chunk_file) as chunk_data:
+                times = chunk_data["t"]
+                t_min_prev = times[0]
+                t_max_prev = times[-1]
+
+                if t < (t_min_prev-TIME_TOL):
+                    # Move to the previous chunk
+                    search_chunk_index -= 1
+                    continue
+            
+                
+                # Found the chunk containing the requested time
+                idx = np.searchsorted(times, t, side="left")
+                if idx < len(times) and np.isclose(
+                    times[idx], t, atol=TIME_TOL, rtol=0
+                ):
+                    # Exact match found in previous chunk
+                    return StateVariables(
+                        position=chunk_data["true_position"][idx],
+                        velocity=chunk_data["true_velocity"][idx],
+                        acceleration=chunk_data["true_acceleration"][idx],
+                        attitude=chunk_data["true_attitude"][idx],
+                        angular_velocity=chunk_data["true_angular_velocity"][idx],
+                        angular_acceleration=chunk_data["true_angular_acceleration"][idx],
+                        translational_frame=chunk_data["true_state_translational_frame"][idx],
+                        rotational_frame=chunk_data["true_state_rotational_frame"][idx],
+                    )
+
+                i1 = idx
+                t1 = times[i1]
+                state_1 = StateVariables(
+                    position=chunk_data["true_position"][i1],
+                    velocity=chunk_data["true_velocity"][i1],
+                    acceleration=chunk_data["true_acceleration"][i1],
+                    attitude=chunk_data["true_attitude"][i1],
+                    angular_velocity=chunk_data["true_angular_velocity"][i1],
+                    angular_acceleration=chunk_data["true_angular_acceleration"][i1],
+                    translational_frame=chunk_data["true_state_translational_frame"][i1],
+                    rotational_frame=chunk_data["true_state_rotational_frame"][i1],
+                )
+                i0 = None
+                t0 = None
+                state_0 = None
+
+                if idx> 0:
+                    # Interpolation needed within this chunk
+                    i0 = idx - 1
+                    t0 = times[i0]
+                    state_0 = StateVariables(
+                        position=chunk_data["true_position"][i0],
+                        velocity=chunk_data["true_velocity"][i0],
+                        acceleration=chunk_data["true_acceleration"][i0],
+                        attitude=chunk_data["true_attitude"][i0],
+                        angular_velocity=chunk_data["true_angular_velocity"][i0],
+                        angular_acceleration=chunk_data["true_angular_acceleration"][i0],
+                        translational_frame=chunk_data["true_state_translational_frame"][i0],
+                        rotational_frame=chunk_data["true_state_rotational_frame"][i0],
+                    ) 
+                else:                                                      
+                    if search_chunk_index == 0:
+                        raise ValueError(
+                            f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: "
+                            f"no earlier samples available."
+                        )
+                    
+                    chunk_file = os.path.join(
+                            history.data_file_path,
+                            f"{spacecraft_name}_history_chunk_{current_chunk_index - 1}.npz"
+                        )
+        
+                    t0, state_0 = load_data_from_chunk(chunk_file, -1)
+                                   
+            
+                alpha = (t - t0) / (t1 - t0)            
+        
+                # Interpolate state
+                state_at_t = interpolate_state(state_0, state_1, alpha)
+        
+                # NOTE print(f"Returning INterpolated States for time {t}, with ts {t0}, {t1}")
+                return state_at_t   
+
+        
+        
+
+        chunk_file = os.path.join(
+                history.data_file_path,
+                f"{spacecraft_name}_history_chunk_{current_chunk_index - 1}.npz"
+            )
+
+        with np.load(chunk_file) as chunk_data:
+            t_min_prev = chunk_data["t"][0]
+            t_max_prev = chunk_data["t"][-1]
+
+        if t < (t_min_prev-TIME_TOL):
+            raise ValueError(
+                f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: "
+                f"no earlier samples available in previous chunk."
+            )
+
+        # Load previous chunk and repeat the process
+        with np.load(chunk_file) as chunk_data:
+            times = chunk_data["t"]
+            idx = np.searchsorted(times, t, side="left")
+            if idx < len(times) and np.isclose(
+                times[idx], t, atol=TIME_TOL, rtol=0
+            ):
+                # Exact match found in previous chunk
+                return StateVariables(
+                    position=chunk_data["true_position"][idx],
+                    velocity=chunk_data["true_velocity"][idx],
+                    acceleration=chunk_data["true_acceleration"][idx],
+                    attitude=chunk_data["true_attitude"][idx],
+                    angular_velocity=chunk_data["true_angular_velocity"][idx],
+                    angular_acceleration=chunk_data["true_angular_acceleration"][idx],
+                    translational_frame=chunk_data["true_state_translational_frame"][idx],
+                    rotational_frame=chunk_data["true_state_rotational_frame"][idx],
+                )
+
+
+    raise ValueError("IMPLEMENTED UNTIL HERE")
+
+
+
+
+    if total_samples_available == 0:
         raise ValueError(
             f"No history available for spacecraft '{spacecraft_name}'."
         )
@@ -351,6 +649,16 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float):
             history.data_file_path,
             f"{spacecraft_name}_history_chunk_{chunk_index}.npz",
         )
+
+
+
+
+
+
+
+
+
+
 
     # --------------------------------------------------------------------------
     # Lightweight time lookup (reads only "t")
