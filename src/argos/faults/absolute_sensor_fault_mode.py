@@ -508,3 +508,90 @@ class AbsoluteSensorStuckMeasurement(FaultMode):
         target_data = [target_pos, target_vel, target_acc, target_att, target_ang_vel, target_ang_acc]
 
         return [sc_data, target_data]
+
+class AbsoluteSensorIntermittentLoss(FaultMode):
+    """
+    Fault mode that simulates intermittent loss of sensor output.
+
+    When activated, the fault mode randomly returns either the input value or
+    a zeroed array of the same shape for all applications until the fault is
+    deactivated.
+    """
+    def __init__(self, loss_probability=0.5,
+                 spacecraft_position_loss=True,
+                 spacecraft_velocity_loss=True,
+                 spacecraft_acceleration_loss=True,
+                 spacecraft_attitude_loss=True,
+                 spacecraft_angular_velocity_loss=True,
+                 spacecraft_angular_acceleration_loss=True,
+                 target_position_loss=True,
+                 target_velocity_loss=True,
+                 target_acceleration_loss=True,
+                 target_attitude_loss=True,
+                 target_angular_velocity_loss=True,
+                 target_angular_acceleration_loss=True):
+        super().__init__()
+        self.loss_probability = loss_probability
+        self.spacecraft_position_loss = spacecraft_position_loss
+        self.spacecraft_velocity_loss = spacecraft_velocity_loss
+        self.spacecraft_acceleration_loss = spacecraft_acceleration_loss
+        self.spacecraft_attitude_loss = spacecraft_attitude_loss
+        self.spacecraft_angular_velocity_loss = spacecraft_angular_velocity_loss
+        self.spacecraft_angular_acceleration_loss = spacecraft_angular_acceleration_loss
+        self.target_position_loss = target_position_loss
+        self.target_velocity_loss = target_velocity_loss
+        self.target_acceleration_loss = target_acceleration_loss
+        self.target_attitude_loss = target_attitude_loss
+        self.target_angular_velocity_loss = target_angular_velocity_loss
+        self.target_angular_acceleration_loss = target_angular_acceleration_loss
+
+    def on_activate(self):
+        """
+        Activate the fault mode.
+        """
+        pass
+
+    def on_deactivate(self):
+        """
+        Deactivate the fault mode.
+        """
+        pass
+
+    def apply(self, value, context=None):
+        """
+        Apply the intermittent loss fault to an input value.
+
+        Parameters
+        ----------
+        value : np.ndarray
+            Sensor value to be affected by the fault.
+        context, optional
+            Additional context available to the fault mode. It is not used by
+            this fault mode.
+
+        Returns
+        -------
+        np.ndarray
+            Either the original sensor value or a zeroed array of the same shape,
+            based on the specified loss probability.
+        """
+        loss_occurred = np.random.rand() < self.loss_probability
+        if loss_occurred:
+            sc_pos = np.zeros_like(value[0][0]) if self.spacecraft_position_loss else value[0][0]
+            sc_vel = np.zeros_like(value[0][1]) if self.spacecraft_velocity_loss else value[0][1]
+            sc_acc = np.zeros_like(value[0][2]) if self.spacecraft_acceleration_loss else value[0][2]
+            sc_att = np.zeros_like(value[0][3]) if self.spacecraft_attitude_loss else value[0][3]
+            sc_ang_vel = np.zeros_like(value[0][4]) if self.spacecraft_angular_velocity_loss else value[0][4]
+            sc_ang_acc = np.zeros_like(value[0][5]) if self.spacecraft_angular_acceleration_loss else value[0][5]
+
+            target_pos = np.zeros_like(value[1][0]) if self.target_position_loss else value[1][0]
+            target_vel = np.zeros_like(value[1][1]) if self.target_velocity_loss else value[1][1]
+            target_acc = np.zeros_like(value[1][2]) if self.target_acceleration_loss else value[1][2]
+            target_att = np.zeros_like(value[1][3]) if self.target_attitude_loss else value[1][3]
+            target_ang_vel = np.zeros_like(value[1][4]) if self.target_angular_velocity_loss else value[1][4]
+            target_ang_acc = np.zeros_like(value[1][5]) if self.target_angular_acceleration_loss else value[1][5]
+
+            return [sc_pos, sc_vel, sc_acc, sc_att, sc_ang_vel, sc_ang_acc], \
+                   [target_pos, target_vel, target_acc, target_att, target_ang_vel, target_ang_acc]
+        else:
+            return value
