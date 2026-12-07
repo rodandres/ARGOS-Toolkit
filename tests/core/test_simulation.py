@@ -54,6 +54,8 @@ def test_simulation_initialization():
     assert simulation.history_data_file_path == "tmp"
     assert simulation.auto_save_csv is True
     assert simulation.csv_folder_path == "sim_data"
+    assert simulation.cleanup_tmp is False
+    assert simulation.simulation_data.simulation_history.cleanup_tmp is False
     assert simulation.verbose is False
 
     assert simulation.simulation_data.max_sim_time == 100.0
@@ -70,6 +72,7 @@ def test_simulation_custom_configuration():
         history_data_file_path="history",
         auto_save_csv=False,
         csv_folder_path="results",
+        cleanup_tmp=True,
         verbose=True,
     )
 
@@ -78,6 +81,8 @@ def test_simulation_custom_configuration():
     assert simulation.history_data_file_path == "history"
     assert simulation.auto_save_csv is False
     assert simulation.csv_folder_path == "results"
+    assert simulation.cleanup_tmp is True
+    assert simulation.simulation_data.simulation_history.cleanup_tmp is True
     assert simulation.verbose is True
 
 

@@ -1,9 +1,11 @@
 import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+from argos.frames.frames_base import Frame
 from argos.general.data_save import (
     SimulationHistory,
     SimulationHistoryMetadata,
@@ -584,3 +586,118 @@ def test_save_simulation_history_csv_missing_chunk_raises_error(
             str(metadata_file),
             main_directory=str(tmp_path),
         )
+
+
+def test_flush_shrinks_frame_dtypes_without_compression(tmp_path):
+    history = SpacecraftHistory(
+        spacecraft_name="Chaser",
+        chunk_size=5,
+        data_file_path=str(tmp_path),
+    )
+
+    custom_frame = Frame(name="CR3BP_BARY", inertial=True, origin="Barycenter")
+
+    data1 = SpacecraftData()
+    data1.t = 1.0
+    data1.tick = 1
+    data1.true_state.position = np.array([10.0, 20.0, 30.0])
+    data1.true_state.translational_frame = custom_frame
+    data1.true_state.rotational_frame = Frame(name="", inertial=False, origin="None")
+    data1.guidance_data.state.translational_frame = Frame(name="ECI", inertial=True, origin="Earth")
+
+    data2 = SpacecraftData()
+    data2.t = 2.0
+    data2.tick = 2
+    data2.true_state.position = np.array([40.0, 50.0, 60.0])
+    data2.true_state.translational_frame = Frame(name="LVLH", inertial=False, origin="Target")
+    data2.true_state.rotational_frame = Frame(name="", inertial=False, origin="None")
+    data2.guidance_data.state.translational_frame = Frame(name="", inertial=False, origin="None")
+
+    history.record(data1)
+    history.record(data2)
+    history.flush()
+
+    chunk_file = tmp_path / "Chaser_history_chunk_0.npz"
+    assert chunk_file.exists()
+
+    with zipfile.ZipFile(chunk_file, "r") as zf:
+        assert all(info.compress_type == zipfile.ZIP_STORED for info in zf.infolist())
+
+    with np.load(chunk_file, allow_pickle=False) as saved_data:
+        assert saved_data["true_translational_frame"].dtype == np.dtype("<U10")
+        assert list(saved_data["true_translational_frame"]) == ["CR3BP_BARY", "LVLH"]
+
+        assert saved_data["true_rotational_frame"].dtype == np.dtype("<U1")
+        assert list(saved_data["true_rotational_frame"]) == ["", ""]
+
+        assert saved_data["guidance_translational_frame"].dtype == np.dtype("<U3")
+        assert list(saved_data["guidance_translational_frame"]) == ["ECI", ""]
+
+        assert np.array_equal(saved_data["t"], [1.0, 2.0])
+        assert np.array_equal(saved_data["tick"], [1, 2])
+        assert np.array_equal(
+            saved_data["true_position"],
+            [[10.0, 20.0, 30.0], [40.0, 50.0, 60.0]],
+        )
+
+
+def test_simulation_history_cleanup_tmp_default_false_preserves_chunks(tmp_path):
+    tmp_dir = tmp_path / "tmp"
+    csv_dir = tmp_path / "sim_data"
+    history = SimulationHistory(
+        chunk_size=5,
+        data_file_path=str(tmp_dir),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_dir),
+    )
+
+    assert history.cleanup_tmp is False
+
+    history.add_spacecraft_history("Chaser")
+    history.record_spacecraft("Chaser", SpacecraftData())
+    metadata = history.finalize()
+
+    assert Path(metadata.data_file_path).exists()
+    assert (Path(metadata.data_file_path) / "Chaser_history_chunk_0.npz").exists()
+    assert (csv_dir / f"simulation_{metadata.unique_id}" / "Chaser.csv").exists()
+
+
+def test_simulation_history_cleanup_tmp_true_deletes_tmp_after_csv(tmp_path):
+    tmp_dir = tmp_path / "tmp"
+    csv_dir = tmp_path / "sim_data"
+    history = SimulationHistory(
+        chunk_size=5,
+        data_file_path=str(tmp_dir),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_dir),
+        cleanup_tmp=True,
+    )
+
+    history.add_spacecraft_history("Chaser")
+    data = SpacecraftData()
+    data.t = 3.0
+    history.record_spacecraft("Chaser", data)
+    metadata = history.finalize()
+
+    assert not Path(metadata.data_file_path).exists()
+    csv_sim_dir = csv_dir / f"simulation_{metadata.unique_id}"
+    assert (csv_sim_dir / "Chaser.csv").exists()
+    assert (csv_sim_dir / "simulation_history_metadata.json").exists()
+    assert (csv_sim_dir / "Chaser_transition_events.json").exists()
+
+
+def test_simulation_history_cleanup_tmp_preserves_tmp_when_csv_disabled(tmp_path):
+    tmp_dir = tmp_path / "tmp"
+    history = SimulationHistory(
+        chunk_size=5,
+        data_file_path=str(tmp_dir),
+        auto_convert_to_csv=False,
+        cleanup_tmp=True,
+    )
+
+    history.add_spacecraft_history("Chaser")
+    history.record_spacecraft("Chaser", SpacecraftData())
+    metadata = history.finalize()
+
+    assert Path(metadata.data_file_path).exists()
+    assert (Path(metadata.data_file_path) / "Chaser_history_chunk_0.npz").exists()

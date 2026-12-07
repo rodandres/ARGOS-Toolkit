@@ -42,6 +42,9 @@ class Simulation:
     csv_folder_path : str, optional
         Directory where CSV simulation data is stored. Defaults to
         ``"sim_data"``.
+    cleanup_tmp : bool, optional
+        If True and ``auto_save_csv`` is True, delete the temporary history
+        chunk directory after CSV export completes. Defaults to False.
     verbose : bool, optional
         If True, print simulation status and spacecraft information.
     """
@@ -54,6 +57,7 @@ class Simulation:
         history_data_file_path: str = "tmp",
         auto_save_csv: bool = True,
         csv_folder_path: str = None,
+        cleanup_tmp: bool = False,
         verbose: bool = False,
     ):   
 
@@ -69,6 +73,7 @@ class Simulation:
         self.history_data_file_path = history_data_file_path
         self.auto_save_csv = auto_save_csv
         self.csv_folder_path = csv_folder_path
+        self.cleanup_tmp = cleanup_tmp
 
         if self.csv_folder_path is None:
             self.csv_folder_path = "sim_data"
@@ -77,7 +82,8 @@ class Simulation:
                                                     chunk_size=self.history_chunk_size,
                                                     data_file_path=self.history_data_file_path,
                                                     auto_convert_to_csv=self.auto_save_csv,
-                                                    csv_folder_path=self.csv_folder_path
+                                                    csv_folder_path=self.csv_folder_path,
+                                                    cleanup_tmp=self.cleanup_tmp,
                                                 )        
 
         self.verbose = verbose

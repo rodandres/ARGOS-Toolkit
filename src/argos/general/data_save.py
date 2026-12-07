@@ -3,6 +3,7 @@ import numpy as np
 import csv
 import json
 import os
+import shutil
 import time
 
 from dataclasses import dataclass
@@ -12,6 +13,26 @@ if TYPE_CHECKING:
     from argos.general.dataclasses import SpacecraftData
 
 FRAME_NAME_DTYPE = "<U128"
+
+
+def _shrink_string_array(arr: np.ndarray) -> np.ndarray:
+    """
+    Shrink a Unicode string array to the minimum width needed for its contents.
+
+    Parameters
+    ----------
+    arr : np.ndarray
+        NumPy array of Unicode strings.
+
+    Returns
+    -------
+    np.ndarray
+        Array cast to ``<U<max_len>`` (at least ``<U1``).
+    """
+    if arr.size == 0:
+        return arr.astype("<U1")
+    max_len = int(np.strings.str_len(arr).max())
+    return arr.astype(f"<U{max(1, max_len)}")
 
 @dataclass
 class SimulationHistoryMetadata:
@@ -103,16 +124,22 @@ class SimulationHistory:
         If True, convert the recorded history to CSV files when finalized.
     csv_folder_path : str, optional
         Directory where CSV simulation data will be stored.
+    cleanup_tmp : bool, optional
+        If True and ``auto_convert_to_csv`` is True, delete the temporary
+        chunk directory (``data_file_path``) after CSV export succeeds.
+        Defaults to False.
     """
     def __init__(self,
                  chunk_size: int,
                  data_file_path: str,
                  auto_convert_to_csv:bool,
-                 csv_folder_path: str = "sim_data"):        
+                 csv_folder_path: str = "sim_data",
+                 cleanup_tmp: bool = False):        
         
         self.chunk_size = chunk_size                
         self.auto_convert_to_csv = auto_convert_to_csv
         self.csv_folder_path = csv_folder_path
+        self.cleanup_tmp = cleanup_tmp
         self.spacecraft_names = []  # List to hold the names of spacecrafts in the simulation
         
         self.unique_id = int(time.time() * 1000)  # Unique ID based on current time in milliseconds
@@ -330,6 +357,8 @@ class SimulationHistory:
                 with open(events_file_path, 'w') as f:
                     json.dump(events_data, f, indent=4)
 
+            if self.cleanup_tmp and os.path.exists(self.data_file_path):
+                shutil.rmtree(self.data_file_path)
 
         return metadata
 
@@ -628,8 +657,8 @@ class SpacecraftHistory:
             true_attitude=self.true_attitude[:self.index],
             true_angular_velocity=self.true_angular_velocity[:self.index],
             true_angular_acceleration=self.true_angular_acceleration[:self.index],
-            true_translational_frame=self.true_state_translational_frame[:self.index],
-            true_rotational_frame=self.true_state_rotational_frame[:self.index],
+            true_translational_frame=_shrink_string_array(self.true_state_translational_frame[:self.index]),
+            true_rotational_frame=_shrink_string_array(self.true_state_rotational_frame[:self.index]),
 
             # Estimated spacecraft state
             estimated_sc_position=self.estimated_sc_position[:self.index],
@@ -638,8 +667,8 @@ class SpacecraftHistory:
             estimated_sc_attitude=self.estimated_sc_attitude[:self.index],
             estimated_sc_angular_velocity=self.estimated_sc_angular_velocity[:self.index],
             estimated_sc_angular_acceleration=self.estimated_sc_angular_acceleration[:self.index],
-            estimated_sc_translational_frame=self.estimated_sc_translational_frame[:self.index],
-            estimated_sc_rotational_frame=self.estimated_sc_rotational_frame[:self.index],
+            estimated_sc_translational_frame=_shrink_string_array(self.estimated_sc_translational_frame[:self.index]),
+            estimated_sc_rotational_frame=_shrink_string_array(self.estimated_sc_rotational_frame[:self.index]),
 
             # Estimated target state
             estimated_target_position=self.estimated_target_position[:self.index],
@@ -648,8 +677,8 @@ class SpacecraftHistory:
             estimated_target_attitude=self.estimated_target_attitude[:self.index],
             estimated_target_angular_velocity=self.estimated_target_angular_velocity[:self.index],
             estimated_target_angular_acceleration=self.estimated_target_angular_acceleration[:self.index],
-            estimated_target_translational_frame=self.estimated_target_translational_frame[:self.index],
-            estimated_target_rotational_frame=self.estimated_target_rotational_frame[:self.index],
+            estimated_target_translational_frame=_shrink_string_array(self.estimated_target_translational_frame[:self.index]),
+            estimated_target_rotational_frame=_shrink_string_array(self.estimated_target_rotational_frame[:self.index]),
 
             # Guidance
             guidance_position=self.guidance_position[:self.index],
@@ -658,18 +687,18 @@ class SpacecraftHistory:
             guidance_attitude=self.guidance_attitude[:self.index],
             guidance_angular_velocity=self.guidance_angular_velocity[:self.index],
             guidance_angular_acceleration=self.guidance_angular_acceleration[:self.index],
-            guidance_translational_frame=self.guidance_translational_frame[:self.index],
-            guidance_rotational_frame=self.guidance_rotational_frame[:self.index],
+            guidance_translational_frame=_shrink_string_array(self.guidance_translational_frame[:self.index]),
+            guidance_rotational_frame=_shrink_string_array(self.guidance_rotational_frame[:self.index]),
 
             # Control
             control_force=self.control_force[:self.index],
             control_torque=self.control_torque[:self.index],
-            control_frame=self.control_frame[:self.index],
+            control_frame=_shrink_string_array(self.control_frame[:self.index]),
 
             # Exerted
             current_force_exerted=self.current_force_exerted[:self.index],
             current_torque_exerted=self.current_torque_exerted[:self.index],
-            exerted_data_frame=self.exerted_data_frame[:self.index]
+            exerted_data_frame=_shrink_string_array(self.exerted_data_frame[:self.index])
         )
 
         self.chunk_index += 1
