@@ -355,7 +355,8 @@ class Spacecraft():
             self.transforms_manager.register_dynamic(
                 source_frame=translation_frame,
                 target_frame=BODY_frame,
-                provider=get_quaternion_propagator_from_body
+                provider=get_quaternion_propagator_from_body,
+                validate=False,
             )            
 
         # Register current propagator to body - rotational
@@ -366,7 +367,8 @@ class Spacecraft():
                 self.transforms_manager.register_dynamic(
                     source_frame=rotational_frame,
                     target_frame=BODY_frame,
-                    provider=get_quaternion_propagator_from_body
+                    provider=get_quaternion_propagator_from_body,
+                    validate=False,
                 )
 
     def update_sensor_name(self, current_name: str, new_name: str):
@@ -716,17 +718,7 @@ class Spacecraft():
         if self._should_compute(simulation_data, self.spacecraft_data.current_propagation_dt):
             self.translational_model.propagate(self, simulation_data, environment)            
             has_propagated = True
-            # NOTE print(f"Sí propagó")            
 
-
-        tick = self.spacecraft_data.tick
-        dt_master = self.spacecraft_data.current_master_dt
-        dt_component = self.spacecraft_data.current_propagation_dt
-        result =  tick % int(dt_component / dt_master) == 0
-
-        # NOTE print(f"tick: {tick}, dt_master: {dt_master}, dt_component: {dt_component}, result: {result}")
-
-        # NOTE if not has_propagated: print("No propagó", )
         return has_propagated
 
     def propagate_rotational(self, simulation_data, environment):

@@ -1,7 +1,8 @@
+import math
 from argos.propagators.propagator_base import TranslationalPropagatorBase, RotationalPropagatorBase
 import numpy as np
 from time import perf_counter
-from argos.solvers.solvers_base import solve
+from argos.solvers.solvers_base import solve, CPP_RK45_STATS
 from argos.propagators.dynamic_models import (
     quaternion_dynamics,
     cr3bp,
@@ -22,6 +23,26 @@ if TYPE_CHECKING:
 
 from argos.general.dataclasses import PerturbationData
 from argos.general_tools import compare_frames
+
+_ZERO_VEC3 = np.zeros(3, dtype=np.float64)
+_ZERO_VEC3.flags.writeable = False
+
+
+def _ensure_writable_vec(arr, size: int) -> np.ndarray:
+    if (
+        isinstance(arr, np.ndarray)
+        and arr.dtype == np.float64
+        and arr.shape == (size,)
+        and arr.flags.c_contiguous
+        and arr.flags.writeable
+    ):
+        return arr
+    return np.ascontiguousarray(arr, dtype=np.float64).copy()
+
+
+def _is_zero_vec3(vec) -> bool:
+    return vec[0] == 0.0 and vec[1] == 0.0 and vec[2] == 0.0
+
 
 class NativeRotationalPropagator(RotationalPropagatorBase):
     """
@@ -47,10 +68,12 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
 
         self.propagation_frame = propagation_frame
 
+        # ================================================================
+        # Profiling & Solver Stats
+        # ================================================================
 
-        # ================================================================
-        # Profiling
-        # ================================================================
+        self.enable_profiling = True
+        self.record_solver_stats = False
 
         self.profile = {
             "prepare": 0.0,
@@ -119,10 +142,6 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
             )
 
         return derivative
-        
-
-    from time import perf_counter
-
 
     def propagate(
             self,
@@ -134,15 +153,6 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         Propagate the spacecraft rotational state over the current
         propagation interval.
 
-        Profiling is performed internally to separate:
-
-        1. State and argument preparation.
-        2. Numerical solver execution.
-        3. Extraction of the final state.
-        4. State assignment.
-        5. Final dynamics evaluation.
-        6. Angular acceleration assignment.
-
         Parameters
         ----------
         spacecraft : Spacecraft
@@ -152,69 +162,104 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         environment : EnvironmentBase
             Environment model associated with the simulation.
         """
+        do_profile = self.enable_profiling
+        if do_profile:
+            t0_prof = perf_counter()
 
-        # ================================================================
-        # 1. Prepare state and solver arguments
-        # ================================================================
-
-        t0 = perf_counter()
-
-        q = spacecraft.spacecraft_data.true_state.attitude
-        omega = spacecraft.spacecraft_data.true_state.angular_velocity
+        sc_data = spacecraft.spacecraft_data
+        true_state = sc_data.true_state
+        exerted_data = sc_data.exerted_data
 
         I = spacecraft.inertia_tensor
         I_inv = spacecraft.inertia_tensor_inv
-        exerted_torque = spacecraft.spacecraft_data.exerted_data.torque
-        exerted_torque_frame = spacecraft.spacecraft_data.exerted_data.frame
+        exerted_torque = exerted_data.torque
+        exerted_torque_frame = exerted_data.frame
 
-
-        # included explicitly in the preparation measurement.
-        perturbation = PerturbationData()
-        disturbance_torque = perturbation.torque
-        disturbance_frame = self.propagation_frame
-
-        # Make transformations
-        exerted_torque_transformed = spacecraft.transforms_manager.transform_vector(
-            exerted_torque,
-            source_frame=exerted_torque_frame,
-            target_frame=self.propagation_frame,
-        )
-
-        disturbance_torque_transformed = spacecraft.transforms_manager.transform_vector(
-            disturbance_torque,
-            source_frame=disturbance_frame,
-            target_frame=self.propagation_frame,
-        )        
+        prop_frame = self.propagation_frame
+        if exerted_torque_frame is prop_frame or _is_zero_vec3(exerted_torque):
+            exerted_torque_transformed = exerted_torque
+        else:
+            exerted_torque_transformed = spacecraft.transforms_manager.transform_vector(
+                exerted_torque,
+                source_frame=exerted_torque_frame,
+                target_frame=prop_frame,
+            )
 
         disturbance_torque = environment.get_perturbation_torque()
+        disturbance_torque_transformed = disturbance_torque
 
-        state = np.concatenate(
-            (
+        t_now = float(sc_data.t)
+        dt = float(sc_data.current_propagation_dt)
+        t_end = min(t_now + dt, float(simulation_data.max_sim_time))
+
+        # ================================================================
+        # Fast C++ in-place stepper path
+        # ================================================================
+        if self.using_cpp:
+            q = _ensure_writable_vec(true_state.attitude, 4)
+            omega = _ensure_writable_vec(true_state.angular_velocity, 3)
+            alpha = _ensure_writable_vec(true_state.angular_acceleration, 3)
+
+            if do_profile:
+                t1_prof = perf_counter()
+                self.profile["prepare"] += t1_prof - t0_prof
+
+            h_max = max(abs(t_end - t_now), dt, 1e-6)
+            record_stats = self.record_solver_stats
+            if record_stats:
+                t_solve_start = perf_counter()
+
+            nfev, accepted_steps, rejected_steps = _cpp.step_rotational_into(
                 q,
                 omega,
+                alpha,
+                t_now,
+                t_end,
+                I,
+                I_inv,
+                exerted_torque_transformed,
+                disturbance_torque_transformed,
+                dt,
+                1e-6,
+                h_max,
+                1e-6,
+                1e-9,
+                False,
+                100000,
             )
-        )
 
-        t_end = min(
-            spacecraft.spacecraft_data.t
-            + spacecraft.spacecraft_data.current_propagation_dt,
-            simulation_data.max_sim_time,
-        )
+            if record_stats:
+                CPP_RK45_STATS.add(
+                    nfev=int(nfev),
+                    accepted_steps=int(accepted_steps),
+                    rejected_steps=int(rejected_steps),
+                    elapsed_time=perf_counter() - t_solve_start,
+                )
 
-        t1 = perf_counter()
+            true_state.attitude = q
+            true_state.angular_velocity = omega
+            true_state.angular_acceleration = alpha
 
-        self.profile["prepare"] += t1 - t0
+            if do_profile:
+                t2_prof = perf_counter()
+                self.profile["solve"] += t2_prof - t1_prof
+                self.profile["calls"] += 1
+            return
 
         # ================================================================
-        # 2. Numerical integration
+        # Pure-Python / SciPy solver path
         # ================================================================
+        q = true_state.attitude
+        omega = true_state.angular_velocity
+        state = np.concatenate((q, omega))
+
+        if do_profile:
+            t1_prof = perf_counter()
+            self.profile["prepare"] += t1_prof - t0_prof
 
         sol = solve(
             self.dynamic_model,
-            [
-                spacecraft.spacecraft_data.t,
-                t_end,
-            ],
+            [t_now, t_end],
             state,
             self.integration_method,
             args=(
@@ -223,80 +268,53 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
                 exerted_torque_transformed,
                 disturbance_torque_transformed,
             ),
-            h0=spacecraft.spacecraft_data.current_propagation_dt,
+            h0=dt,
             h_adaptative=False,
         )
 
-        t2 = perf_counter()
-
-        self.profile["solve"] += t2 - t1
-
-        # ================================================================
-        # 3. Extract final state
-        # ================================================================
+        if do_profile:
+            t2_prof = perf_counter()
+            self.profile["solve"] += t2_prof - t1_prof
 
         state_end = sol.y[:, -1]
 
-        t3 = perf_counter()
+        if do_profile:
+            t3_prof = perf_counter()
+            self.profile["state_end"] += t3_prof - t2_prof
 
-        self.profile["state_end"] += t3 - t2
-
-        # ================================================================
-        # 4. Assign final attitude and angular velocity
-        # ================================================================
-
-        spacecraft.spacecraft_data.true_state.attitude = (
-            state_end[0:4]
+        q_end = state_end[0:4]
+        q_norm = math.sqrt(
+            float(q_end[0]) * float(q_end[0])
+            + float(q_end[1]) * float(q_end[1])
+            + float(q_end[2]) * float(q_end[2])
+            + float(q_end[3]) * float(q_end[3])
         )
+        true_state.attitude = q_end / q_norm
+        true_state.angular_velocity = state_end[4:7]
 
-        spacecraft.spacecraft_data.true_state.attitude /= (
-            np.linalg.norm(
-                spacecraft.spacecraft_data.true_state.attitude
-            )
-        )
-
-        spacecraft.spacecraft_data.true_state.angular_velocity = (
-            state_end[4:7]
-        )
-
-        t4 = perf_counter()
-
-        self.profile["state_assignment"] += t4 - t3
-
-        # ================================================================
-        # 5. Evaluate final angular acceleration
-        # ================================================================
+        if do_profile:
+            t4_prof = perf_counter()
+            self.profile["state_assignment"] += t4_prof - t3_prof
 
         angular_acceleration = self.evaluate_dynamics(
             t_end,
             state_end,
             I,
             I_inv,
-            exerted_torque,
-            disturbance_torque,
+            exerted_torque_transformed,
+            disturbance_torque_transformed,
         )[4:7]
 
-        t5 = perf_counter()
+        if do_profile:
+            t5_prof = perf_counter()
+            self.profile["evaluate_dynamics"] += t5_prof - t4_prof
 
-        self.profile["evaluate_dynamics"] += t5 - t4
+        true_state.angular_acceleration = angular_acceleration
 
-        # ================================================================
-        # 6. Assign angular acceleration
-        # ================================================================
-
-        spacecraft.spacecraft_data.true_state.angular_acceleration = (
-            angular_acceleration
-        )
-
-        t6 = perf_counter()
-
-        self.profile["acceleration_assignment"] += t6 - t5
-
-        # ================================================================
-        # Number of propagation calls
-        # ================================================================
-
-        self.profile["calls"] += 1
+        if do_profile:
+            t6_prof = perf_counter()
+            self.profile["acceleration_assignment"] += t6_prof - t5_prof
+            self.profile["calls"] += 1
 
     # ====================================================================
     # Profiling
@@ -339,7 +357,7 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
 
         print()
         print("=" * 72)
-        print("NativeTranslationalPropagator Profile")
+        print("NativeRotationalPropagator Profile")
         print("=" * 72)
 
         print(f"Calls: {calls}")
@@ -427,13 +445,20 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         self.orbital_model = None
         self.orbital_model_arguments = ()
         self.propagation_frame = None
+        self._cpp_orbital_model_code = 0
+        self._cpp_mu = 0.0
+        self._cpp_length_factor = 1.0
+        self._cpp_time_factor = 1.0
 
         self._set_orbital_model(orbital_model)
         self._set_dynamics()
 
         # ================================================================
-        # Profiling
+        # Profiling & Solver Stats
         # ================================================================
+
+        self.enable_profiling = True
+        self.record_solver_stats = False
 
         self.profile = {
             "prepare": 0.0,
@@ -483,6 +508,10 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             mu = 6.67430e-11 * 5.972e24
 
             self.orbital_model_arguments = (mu,)
+            self._cpp_orbital_model_code = 1
+            self._cpp_mu = float(mu)
+            self._cpp_length_factor = 1.0
+            self._cpp_time_factor = 1.0
             self.propagation_frame = ECI_frame
 
         elif orbital_model == "CR3BP":
@@ -504,10 +533,18 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
                 length_factor,
                 time_factor,
             )
+            self._cpp_orbital_model_code = 2
+            self._cpp_mu = float(mu)
+            self._cpp_length_factor = float(length_factor)
+            self._cpp_time_factor = float(time_factor)
 
             self.propagation_frame = CR3BP_ROTATING_frame
 
         else:
+            self._cpp_orbital_model_code = 0
+            self._cpp_mu = 0.0
+            self._cpp_length_factor = 1.0
+            self._cpp_time_factor = 1.0
             self.propagation_frame = NONE_frame
             
     def _set_dynamics(self):
@@ -605,15 +642,6 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         Propagate the spacecraft translational state over the current
         propagation interval.
 
-        Profiling is performed internally to separate:
-
-        1. State and argument preparation.
-        2. Numerical solver execution.
-        3. Extraction of the final state.
-        4. State assignment.
-        5. Final dynamics evaluation.
-        6. Acceleration assignment.
-
         Parameters
         ----------
         spacecraft : Spacecraft
@@ -623,68 +651,105 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         environment : EnvironmentBase
             Environment model associated with the simulation.
         """
+        do_profile = self.enable_profiling
+        if do_profile:
+            t0_prof = perf_counter()
+
+        sc_data = spacecraft.spacecraft_data
+        true_state = sc_data.true_state
+        exerted_data = sc_data.exerted_data
+
+        mass = float(spacecraft.mass)
+        exerted_force = exerted_data.force
+        exerted_force_frame = exerted_data.frame
+
+        prop_frame = self.propagation_frame
+        if exerted_force_frame is prop_frame or _is_zero_vec3(exerted_force):
+            exerted_force_transformed = exerted_force
+        else:
+            exerted_force_transformed = spacecraft.transforms_manager.transform_vector(
+                exerted_force,
+                source_frame=exerted_force_frame,
+                target_frame=prop_frame,
+            )
+
+        disturbance_force_transformed = _ZERO_VEC3
+
+        t_now = float(sc_data.t)
+        dt = float(sc_data.current_propagation_dt)
+        t_end = min(t_now + dt, float(simulation_data.max_sim_time))
 
         # ================================================================
-        # 1. Prepare state and solver arguments
+        # Fast C++ in-place stepper path
         # ================================================================
+        if self.using_cpp:
+            position = _ensure_writable_vec(true_state.position, 3)
+            velocity = _ensure_writable_vec(true_state.velocity, 3)
+            acceleration = _ensure_writable_vec(true_state.acceleration, 3)
 
-        t0 = perf_counter()
+            if do_profile:
+                t1_prof = perf_counter()
+                self.profile["prepare"] += t1_prof - t0_prof
 
-        position = spacecraft.spacecraft_data.true_state.position
-        velocity = spacecraft.spacecraft_data.true_state.velocity
-        state_frame = spacecraft.spacecraft_data.true_state.translational_frame
+            h_max = max(abs(t_end - t_now), dt, 1e-6)
+            record_stats = self.record_solver_stats
+            if record_stats:
+                t_solve_start = perf_counter()
 
-        mass = spacecraft.mass
-        exerted_force = spacecraft.spacecraft_data.exerted_data.force
-        exerted_force_frame = spacecraft.spacecraft_data.exerted_data.frame
-
-        state = np.concatenate(
-            (
+            nfev, accepted_steps, rejected_steps = _cpp.step_translational_into(
                 position,
                 velocity,
+                acceleration,
+                t_now,
+                t_end,
+                mass,
+                exerted_force_transformed,
+                disturbance_force_transformed,
+                self._cpp_orbital_model_code,
+                self._cpp_mu,
+                self._cpp_length_factor,
+                self._cpp_time_factor,
+                dt,
+                1e-6,
+                h_max,
+                1e-6,
+                1e-9,
+                True,
+                100000,
             )
-        )
 
-        t_end = min(
-            spacecraft.spacecraft_data.t
-            + spacecraft.spacecraft_data.current_propagation_dt,
-            simulation_data.max_sim_time,
-        )
+            if record_stats:
+                CPP_RK45_STATS.add(
+                    nfev=int(nfev),
+                    accepted_steps=int(accepted_steps),
+                    rejected_steps=int(rejected_steps),
+                    elapsed_time=perf_counter() - t_solve_start,
+                )
 
-        # Keep this outside the solver call so that the allocation is
-        # included explicitly in the preparation measurement.
-        perturbation = PerturbationData()
-        disturbance_force = perturbation.force
-        disturbance_frame = self.propagation_frame
+            true_state.position = position
+            true_state.velocity = velocity
+            true_state.acceleration = acceleration
 
-        # Make transformations
-        exerted_force_transformed = spacecraft.transforms_manager.transform_vector(
-            exerted_force,
-            source_frame=exerted_force_frame,
-            target_frame=self.propagation_frame,
-        )
-
-        disturbance_force_transformed = spacecraft.transforms_manager.transform_vector(
-            disturbance_force,
-            source_frame=disturbance_frame,
-            target_frame=self.propagation_frame,
-        )        
-        
-
-        t1 = perf_counter()
-
-        self.profile["prepare"] += t1 - t0
+            if do_profile:
+                t2_prof = perf_counter()
+                self.profile["solve"] += t2_prof - t1_prof
+                self.profile["calls"] += 1
+            return
 
         # ================================================================
-        # 2. Numerical integration
+        # Pure-Python / SciPy solver path
         # ================================================================
+        position = true_state.position
+        velocity = true_state.velocity
+        state = np.concatenate((position, velocity))
+
+        if do_profile:
+            t1_prof = perf_counter()
+            self.profile["prepare"] += t1_prof - t0_prof
 
         sol = solve(
             self.dynamic_model,
-            [
-                spacecraft.spacecraft_data.t,
-                t_end,
-            ],
+            [t_now, t_end],
             state,
             self.integration_method,
             args=(
@@ -694,43 +759,26 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
                 self.orbital_model,
                 self.orbital_model_arguments,
             ),
-            h0=spacecraft.spacecraft_data.current_propagation_dt,
+            h0=dt,
             h_adaptative=True,
         )
 
-        t2 = perf_counter()
-
-        self.profile["solve"] += t2 - t1
-
-        # ================================================================
-        # 3. Extract final state
-        # ================================================================
+        if do_profile:
+            t2_prof = perf_counter()
+            self.profile["solve"] += t2_prof - t1_prof
 
         state_end = sol.y[:, -1]
 
-        t3 = perf_counter()
+        if do_profile:
+            t3_prof = perf_counter()
+            self.profile["state_end"] += t3_prof - t2_prof
 
-        self.profile["state_end"] += t3 - t2
+        true_state.position = state_end[0:3]
+        true_state.velocity = state_end[3:6]
 
-        # ================================================================
-        # 4. Assign final position and velocity
-        # ================================================================
-
-        spacecraft.spacecraft_data.true_state.position = (
-            state_end[0:3]
-        )
-
-        spacecraft.spacecraft_data.true_state.velocity = (
-            state_end[3:6]
-        )
-
-        t4 = perf_counter()
-
-        self.profile["state_assignment"] += t4 - t3
-
-        # ================================================================
-        # 5. Evaluate final acceleration
-        # ================================================================
+        if do_profile:
+            t4_prof = perf_counter()
+            self.profile["state_assignment"] += t4_prof - t3_prof
 
         acceleration = self.evaluate_dynamics(
             t_end,
@@ -740,25 +788,16 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             disturbance_force_transformed,
         )[3:6]
 
-        t5 = perf_counter()
+        if do_profile:
+            t5_prof = perf_counter()
+            self.profile["evaluate_dynamics"] += t5_prof - t4_prof
 
-        self.profile["evaluate_dynamics"] += t5 - t4
+        true_state.acceleration = acceleration
 
-        # ================================================================
-        # 6. Assign acceleration
-        # ================================================================
-
-        spacecraft.spacecraft_data.true_state.acceleration = acceleration
-
-        t6 = perf_counter()
-
-        self.profile["acceleration_assignment"] += t6 - t5
-
-        # ================================================================
-        # Number of propagation calls
-        # ================================================================
-
-        self.profile["calls"] += 1
+        if do_profile:
+            t6_prof = perf_counter()
+            self.profile["acceleration_assignment"] += t6_prof - t5_prof
+            self.profile["calls"] += 1
 
     # ====================================================================
     # Profiling

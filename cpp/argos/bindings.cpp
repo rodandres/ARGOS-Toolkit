@@ -151,6 +151,158 @@ void write_vector3(
     *reinterpret_cast<double*>(base + 2 * view.stride) = value[2];
 }
 
+argos::Vector3 read_vector3_view(
+    const Vector3OutputView& view
+) noexcept
+{
+    if (view.stride == static_cast<py::ssize_t>(sizeof(double))) {
+        return {view.ptr[0], view.ptr[1], view.ptr[2]};
+    }
+
+    const auto* base = reinterpret_cast<const char*>(view.ptr);
+    return {
+        *reinterpret_cast<const double*>(base),
+        *reinterpret_cast<const double*>(base + view.stride),
+        *reinterpret_cast<const double*>(base + 2 * view.stride)
+    };
+}
+
+struct Vector4OutputView {
+    double* ptr = nullptr;
+    py::ssize_t stride = 0;
+};
+
+Vector4OutputView validate_writable_vector4(
+    py::array_t<double>& array,
+    const char* name
+)
+{
+    if (array.ndim() != 1 || array.shape(0) != 4) {
+        throw std::invalid_argument(
+            std::string(name)
+            + " must be a one-dimensional NumPy array with exactly 4 elements."
+        );
+    }
+
+    if (!array.writeable()) {
+        throw std::invalid_argument(
+            std::string(name) + " array must be writable."
+        );
+    }
+
+    if (array.itemsize() != static_cast<py::ssize_t>(sizeof(double))) {
+        throw std::invalid_argument(
+            std::string(name) + " array must have float64 elements."
+        );
+    }
+
+    return {
+        array.mutable_data(),
+        array.strides(0)
+    };
+}
+
+argos::Vector4 read_vector4_view(
+    const Vector4OutputView& view
+) noexcept
+{
+    if (view.stride == static_cast<py::ssize_t>(sizeof(double))) {
+        return {view.ptr[0], view.ptr[1], view.ptr[2], view.ptr[3]};
+    }
+
+    const auto* base = reinterpret_cast<const char*>(view.ptr);
+    return {
+        *reinterpret_cast<const double*>(base),
+        *reinterpret_cast<const double*>(base + view.stride),
+        *reinterpret_cast<const double*>(base + 2 * view.stride),
+        *reinterpret_cast<const double*>(base + 3 * view.stride)
+    };
+}
+
+void write_vector4(
+    const Vector4OutputView& view,
+    const argos::Vector4& value
+) noexcept
+{
+    if (view.stride == static_cast<py::ssize_t>(sizeof(double))) {
+        view.ptr[0] = value[0];
+        view.ptr[1] = value[1];
+        view.ptr[2] = value[2];
+        view.ptr[3] = value[3];
+        return;
+    }
+
+    auto* base = reinterpret_cast<char*>(view.ptr);
+    *reinterpret_cast<double*>(base) = value[0];
+    *reinterpret_cast<double*>(base + view.stride) = value[1];
+    *reinterpret_cast<double*>(base + 2 * view.stride) = value[2];
+    *reinterpret_cast<double*>(base + 3 * view.stride) = value[3];
+}
+
+argos::Vector3 read_vector3_fast(
+    const py::array_t<double>& array,
+    const char* name
+)
+{
+    if (array.ndim() != 1 || array.shape(0) != 3) {
+        throw std::invalid_argument(
+            std::string(name)
+            + " must be a one-dimensional NumPy array with exactly 3 elements."
+        );
+    }
+
+    const py::ssize_t stride = array.strides(0);
+    const double* ptr = array.data();
+    if (stride == static_cast<py::ssize_t>(sizeof(double))) {
+        return {ptr[0], ptr[1], ptr[2]};
+    }
+
+    const auto* base = reinterpret_cast<const char*>(ptr);
+    return {
+        *reinterpret_cast<const double*>(base),
+        *reinterpret_cast<const double*>(base + stride),
+        *reinterpret_cast<const double*>(base + 2 * stride)
+    };
+}
+
+argos::Matrix3 read_matrix3_fast(
+    const py::array_t<double>& array,
+    const char* name
+)
+{
+    if (array.ndim() != 2 || array.shape(0) != 3 || array.shape(1) != 3) {
+        throw std::invalid_argument(
+            std::string(name)
+            + " must be a two-dimensional NumPy array with shape (3, 3)."
+        );
+    }
+
+    const py::ssize_t s0 = array.strides(0);
+    const py::ssize_t s1 = array.strides(1);
+    const double* ptr = array.data();
+
+    if (
+        s1 == static_cast<py::ssize_t>(sizeof(double))
+        && s0 == static_cast<py::ssize_t>(3 * sizeof(double))
+    ) {
+        return {{
+            {ptr[0], ptr[1], ptr[2]},
+            {ptr[3], ptr[4], ptr[5]},
+            {ptr[6], ptr[7], ptr[8]}
+        }};
+    }
+
+    const auto* base = reinterpret_cast<const char*>(ptr);
+    argos::Matrix3 mat{};
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            mat[static_cast<std::size_t>(i)][static_cast<std::size_t>(j)] =
+                *reinterpret_cast<const double*>(base + i * s0 + j * s1);
+        }
+    }
+    return mat;
+}
+
 argos::Matrix3 numpy_to_matrix3(
     const py::array_t<double>& array
 )
@@ -978,4 +1130,173 @@ PYBIND11_MODULE(_cpp, m)
             py::arg("index"),
             py::arg("fault_idx")
         );
+
+    m.def(
+        "step_translational_into",
+        [](
+            py::array_t<double>& position,
+            py::array_t<double>& velocity,
+            py::array_t<double>& acceleration,
+            double t0,
+            double tf,
+            double mass,
+            const py::array_t<double>& applied_force,
+            const py::array_t<double>& disturbance_force,
+            int orbital_model_code,
+            double mu,
+            double length_factor,
+            double time_factor,
+            double h0,
+            double h_min,
+            double h_max,
+            double rtol,
+            double atol,
+            bool adaptive,
+            std::size_t max_iter
+        ) {
+            const Vector3OutputView pos_view = validate_writable_vector3(position, "position");
+            const Vector3OutputView vel_view = validate_writable_vector3(velocity, "velocity");
+            const Vector3OutputView acc_view = validate_writable_vector3(acceleration, "acceleration");
+
+            const argos::Vector3 cpp_pos = read_vector3_view(pos_view);
+            const argos::Vector3 cpp_vel = read_vector3_view(vel_view);
+            const argos::Vector3 cpp_applied_force = read_vector3_fast(applied_force, "applied_force");
+            const argos::Vector3 cpp_disturbance_force = read_vector3_fast(disturbance_force, "disturbance_force");
+
+            argos::RK45Options options;
+            options.h0 = h0;
+            options.h_min = h_min;
+            options.h_max = h_max;
+            options.rtol = rtol;
+            options.atol = atol;
+            options.adaptive = adaptive;
+            options.max_iter = max_iter;
+            options.verbose = false;
+
+            const auto result = argos::step_translational(
+                cpp_pos,
+                cpp_vel,
+                t0,
+                tf,
+                mass,
+                cpp_applied_force,
+                cpp_disturbance_force,
+                orbital_model_code,
+                mu,
+                length_factor,
+                time_factor,
+                options
+            );
+
+            write_vector3(pos_view, result.position);
+            write_vector3(vel_view, result.velocity);
+            write_vector3(acc_view, result.acceleration);
+
+            return py::make_tuple(
+                result.stats.nfev,
+                result.stats.accepted_steps,
+                result.stats.rejected_steps
+            );
+        },
+        py::arg("position").noconvert(),
+        py::arg("velocity").noconvert(),
+        py::arg("acceleration").noconvert(),
+        py::arg("t0"),
+        py::arg("tf"),
+        py::arg("mass"),
+        py::arg("applied_force"),
+        py::arg("disturbance_force"),
+        py::arg("orbital_model_code"),
+        py::arg("mu"),
+        py::arg("length_factor"),
+        py::arg("time_factor"),
+        py::arg("h0"),
+        py::arg("h_min"),
+        py::arg("h_max"),
+        py::arg("rtol"),
+        py::arg("atol"),
+        py::arg("adaptive"),
+        py::arg("max_iter")
+    );
+
+    m.def(
+        "step_rotational_into",
+        [](
+            py::array_t<double>& attitude,
+            py::array_t<double>& angular_velocity,
+            py::array_t<double>& angular_acceleration,
+            double t0,
+            double tf,
+            const py::array_t<double>& inertia_matrix,
+            const py::array_t<double>& inverse_inertia_matrix,
+            const py::array_t<double>& applied_torque,
+            const py::array_t<double>& disturbance_torque,
+            double h0,
+            double h_min,
+            double h_max,
+            double rtol,
+            double atol,
+            bool adaptive,
+            std::size_t max_iter
+        ) {
+            const Vector4OutputView att_view = validate_writable_vector4(attitude, "attitude");
+            const Vector3OutputView omega_view = validate_writable_vector3(angular_velocity, "angular_velocity");
+            const Vector3OutputView alpha_view = validate_writable_vector3(angular_acceleration, "angular_acceleration");
+
+            const argos::Vector4 cpp_att = read_vector4_view(att_view);
+            const argos::Vector3 cpp_omega = read_vector3_view(omega_view);
+            const argos::Matrix3 cpp_I = read_matrix3_fast(inertia_matrix, "inertia_matrix");
+            const argos::Matrix3 cpp_I_inv = read_matrix3_fast(inverse_inertia_matrix, "inverse_inertia_matrix");
+            const argos::Vector3 cpp_applied_torque = read_vector3_fast(applied_torque, "applied_torque");
+            const argos::Vector3 cpp_disturbance_torque = read_vector3_fast(disturbance_torque, "disturbance_torque");
+
+            argos::RK45Options options;
+            options.h0 = h0;
+            options.h_min = h_min;
+            options.h_max = h_max;
+            options.rtol = rtol;
+            options.atol = atol;
+            options.adaptive = adaptive;
+            options.max_iter = max_iter;
+            options.verbose = false;
+
+            const auto result = argos::step_rotational(
+                cpp_att,
+                cpp_omega,
+                t0,
+                tf,
+                cpp_I,
+                cpp_I_inv,
+                cpp_applied_torque,
+                cpp_disturbance_torque,
+                options
+            );
+
+            write_vector4(att_view, result.attitude);
+            write_vector3(omega_view, result.angular_velocity);
+            write_vector3(alpha_view, result.angular_acceleration);
+
+            return py::make_tuple(
+                result.stats.nfev,
+                result.stats.accepted_steps,
+                result.stats.rejected_steps
+            );
+        },
+        py::arg("attitude").noconvert(),
+        py::arg("angular_velocity").noconvert(),
+        py::arg("angular_acceleration").noconvert(),
+        py::arg("t0"),
+        py::arg("tf"),
+        py::arg("inertia_matrix"),
+        py::arg("inverse_inertia_matrix"),
+        py::arg("applied_torque"),
+        py::arg("disturbance_torque"),
+        py::arg("h0"),
+        py::arg("h_min"),
+        py::arg("h_max"),
+        py::arg("rtol"),
+        py::arg("atol"),
+        py::arg("adaptive"),
+        py::arg("max_iter")
+    );
 }

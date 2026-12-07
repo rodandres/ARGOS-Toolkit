@@ -11,6 +11,16 @@ namespace argos {
 using Vector3 = std::array<double, 3>;
 using Vector4 = std::array<double, 4>;
 using Matrix3 = std::array<std::array<double, 3>, 3>;
+using State6 = std::array<double, 6>;
+using State7 = std::array<double, 7>;
+
+enum class OrbitalModel : int {
+    NONE = 0,
+    REL2BP = 1,
+    CR3BP = 2
+};
+
+OrbitalModel parse_orbital_model(const std::string& orbital_model);
 
 struct TranslationalModelResult {
     Vector3 velocity;
@@ -98,6 +108,32 @@ void quaternion_dynamics(
     const Vector3& applied_torque,
     const Vector3& disturbance_torque,
     State& derivative
+);
+
+/**
+ * Zero-allocation fixed-size translational dynamics evaluator.
+ */
+void newton_fixed(
+    double t,
+    const State6& state,
+    const Vector3& external_acceleration,
+    OrbitalModel orbital_model,
+    double mu,
+    double length_factor,
+    double time_factor,
+    State6& derivative
+);
+
+/**
+ * Zero-allocation fixed-size rotational dynamics evaluator.
+ */
+void quaternion_dynamics_fixed(
+    double t,
+    const State7& state,
+    const Matrix3& inertia_matrix,
+    const Matrix3& inverse_inertia_matrix,
+    const Vector3& total_torque,
+    State7& derivative
 );
 
 }  // namespace argos

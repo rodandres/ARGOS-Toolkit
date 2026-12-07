@@ -62,7 +62,7 @@ class TransformsManager:
         #
         # (source_id, target_id) ->
         # (source, target, rotation_provider,
-        #  translation_provider, is_static)
+        #  translation_provider, is_static, validate)
 
         self._transforms: dict[
             tuple[int, int],
@@ -72,19 +72,37 @@ class TransformsManager:
                 RotationProvider,
                 TranslationProvider,
                 bool,
+                bool,
             ],
         ] = {}
 
-        # Cached static transformations.
+        # Cached static transformations (4x4 homogeneous).
         self._static_cache: dict[
             tuple[int, int],
             TransformMatrix,
         ] = {}
 
-        # Cached dynamic transformations.
+        # Cached dynamic transformations (4x4 homogeneous).
         self._dynamic_cache: dict[
             tuple[int, int],
             TransformMatrix,
+        ] = {}
+
+        # Cached 3x3 rotation matrices for fast vector transforms.
+        self._static_rot_cache: dict[
+            tuple[int, int],
+            RotationMatrix,
+        ] = {}
+
+        self._dynamic_rot_cache: dict[
+            tuple[int, int],
+            RotationMatrix,
+        ] = {}
+
+        # Cached BFS paths between frame pairs; cleared on graph mutation.
+        self._path_cache: dict[
+            tuple[int, int],
+            list[tuple[Frame, Frame]] | None,
         ] = {}
 
     # ------------------------------------------------------------------
@@ -137,6 +155,7 @@ class TransformsManager:
             rotation_provider=lambda rotation=rotation: rotation,
             translation_provider=lambda translation=translation: translation,
             is_static=True,
+            validate=True,
         )
 
     def register_dynamic(
@@ -145,6 +164,7 @@ class TransformsManager:
         target_frame: Frame,
         provider: RotationProvider,
         translation_provider: TranslationProvider | None = None,
+        validate: bool = True,
     ) -> None:
         """
         Register a dynamic rigid transformation.
@@ -165,6 +185,11 @@ class TransformsManager:
             expressed in the target frame.
 
             If omitted, the translation is assumed to be zero.
+
+        validate : bool, optional
+            If True (default), validate orthogonality and determinant on each
+            dynamic evaluation. Set to False for trusted internal providers
+            (e.g., DCMs constructed directly from unit quaternions).
         """
 
         if translation_provider is None:
@@ -178,6 +203,7 @@ class TransformsManager:
             rotation_provider=provider,
             translation_provider=translation_provider,
             is_static=False,
+            validate=validate,
         )
 
     def _register(
@@ -187,6 +213,7 @@ class TransformsManager:
         rotation_provider: RotationProvider,
         translation_provider: TranslationProvider,
         is_static: bool,
+        validate: bool = True,
     ) -> None:
         """
         Register or update a transformation between two reference frames.
@@ -213,6 +240,9 @@ class TransformsManager:
 
         is_static : bool
             Whether the transformation is static.
+
+        validate : bool, optional
+            Whether to run orthogonality/determinant validation on evaluation.
 
         Raises
         ------
@@ -249,13 +279,15 @@ class TransformsManager:
             rotation_provider,
             translation_provider,
             is_static,
+            validate,
         )
 
-        # Invalidate cached transformations for this pair.
+        # Invalidate cached transformations and cached paths.
         self._static_cache.pop(key, None)
         self._dynamic_cache.pop(key, None)
-
-        # Composite transformations are not cached separately.
+        self._static_rot_cache.pop(key, None)
+        self._dynamic_rot_cache.pop(key, None)
+        self._path_cache.clear()
     
     # ------------------------------------------------------------------
     # Public API
@@ -281,7 +313,10 @@ class TransformsManager:
                 f"Vector must have shape (3,), got {vector.shape}."
             )
 
-        rotation = self.get_rotation_matrix(
+        if source_frame is target_frame:
+            return vector.copy()
+
+        rotation = self._get_rotation_matrix_ref(
             source_frame,
             target_frame,
         )
@@ -306,6 +341,9 @@ class TransformsManager:
             raise ValueError(
                 f"Point must have shape (3,), got {point.shape}."
             )
+
+        if source_frame is target_frame:
+            return point.copy()
 
         transform = self.get_transform_matrix(
             source_frame,
@@ -336,12 +374,51 @@ class TransformsManager:
                 v_target = R_target_from_source @ v_source
         """
 
-        transform = self.get_transform_matrix(
+        if source_frame is target_frame:
+            return np.eye(3, dtype=float)
+
+        return self._get_rotation_matrix_ref(
+            source_frame,
+            target_frame,
+        ).copy()
+
+    def _get_rotation_matrix_ref(
+        self,
+        source_frame: Frame,
+        target_frame: Frame,
+    ) -> RotationMatrix:
+        """
+        Internal helper returning the 3x3 rotation matrix without defensive copy
+        and without constructing 4x4 homogeneous matrices.
+        """
+        source_id = id(source_frame)
+        target_id = id(target_frame)
+
+        # Fast path: direct edge (forward or inverse)
+        direct_key = (source_id, target_id)
+        if direct_key in self._transforms:
+            return self._evaluate_registered_rotation(direct_key)
+
+        inverse_key = (target_id, source_id)
+        if inverse_key in self._transforms:
+            return self._evaluate_registered_rotation(inverse_key).T
+
+        path = self._find_path(
             source_frame,
             target_frame,
         )
 
-        return transform[:3, :3].copy()
+        if path is None:
+            raise ValueError(
+                f"No transformation path exists from "
+                f"'{source_frame.name}' to '{target_frame.name}'."
+            )
+
+        result = self._get_direct_rotation(path[0][0], path[0][1])
+        for source, target in path[1:]:
+            result = self._get_direct_rotation(source, target) @ result
+
+        return result
 
     def get_transform_matrix(
         self,
@@ -368,6 +445,12 @@ class TransformsManager:
 
         if source_frame is target_frame:
             return np.eye(4, dtype=float)
+
+        # Fast path: direct edge
+        source_id = id(source_frame)
+        target_id = id(target_frame)
+        if (source_id, target_id) in self._transforms or (target_id, source_id) in self._transforms:
+            return self._get_direct_transform(source_frame, target_frame)
 
         path = self._find_path(
             source_frame,
@@ -409,6 +492,7 @@ class TransformsManager:
         """
 
         self._dynamic_cache.clear()
+        self._dynamic_rot_cache.clear()
 
     def clear(self) -> None:
         """Remove all registered transformations and cached matrices."""
@@ -416,10 +500,66 @@ class TransformsManager:
         self._transforms.clear()
         self._static_cache.clear()
         self._dynamic_cache.clear()
+        self._static_rot_cache.clear()
+        self._dynamic_rot_cache.clear()
+        self._path_cache.clear()
 
     # ------------------------------------------------------------------
     # Transformation retrieval
     # ------------------------------------------------------------------
+
+    def _get_direct_rotation(
+        self,
+        source_frame: Frame,
+        target_frame: Frame,
+    ) -> RotationMatrix:
+        """
+        Retrieve a direct 3x3 rotation matrix or its transpose.
+        """
+        direct_key = (id(source_frame), id(target_frame))
+        if direct_key in self._transforms:
+            return self._evaluate_registered_rotation(direct_key)
+
+        inverse_key = (id(target_frame), id(source_frame))
+        if inverse_key in self._transforms:
+            return self._evaluate_registered_rotation(inverse_key).T
+
+        raise ValueError(
+            f"No direct transformation exists from "
+            f"'{source_frame.name}' to '{target_frame.name}'."
+        )
+
+    def _evaluate_registered_rotation(
+        self,
+        key: tuple[int, int],
+    ) -> RotationMatrix:
+        """
+        Evaluate a registered 3x3 rotation using its rotation cache.
+        """
+        (
+            _source,
+            _target,
+            rotation_provider,
+            _translation_provider,
+            is_static,
+            validate,
+        ) = self._transforms[key]
+
+        rot_cache = (
+            self._static_rot_cache
+            if is_static
+            else self._dynamic_rot_cache
+        )
+
+        if key not in rot_cache:
+            raw_rotation = rotation_provider()
+            if validate:
+                rotation = self._validate_rotation(raw_rotation)
+            else:
+                rotation = np.asarray(raw_rotation, dtype=float)
+            rot_cache[key] = rotation
+
+        return rot_cache[key]
 
     def _get_direct_transform(
         self,
@@ -478,6 +618,7 @@ class TransformsManager:
             rotation_provider,
             translation_provider,
             is_static,
+            validate,
         ) = self._transforms[key]
 
         cache = (
@@ -488,13 +629,13 @@ class TransformsManager:
 
         if key not in cache:
 
-            rotation = self._validate_rotation(
-                rotation_provider()
-            )
+            rotation = self._evaluate_registered_rotation(key)
 
-            translation = self._validate_translation(
-                translation_provider()
-            )
+            raw_translation = translation_provider()
+            if validate:
+                translation = self._validate_translation(raw_translation)
+            else:
+                translation = np.asarray(raw_translation, dtype=float)
 
             transform = np.eye(4, dtype=float)
 
@@ -520,6 +661,10 @@ class TransformsManager:
         Registered transformations can be traversed in either direction.
         """
 
+        cache_key = (id(source_frame), id(target_frame))
+        if cache_key in self._path_cache:
+            return self._path_cache[cache_key]
+
         queue = deque([(source_frame, [])])
         visited = {id(source_frame)}
 
@@ -528,6 +673,7 @@ class TransformsManager:
             current_frame, path = queue.popleft()
 
             if current_frame is target_frame:
+                self._path_cache[cache_key] = path
                 return path
 
             current_id = id(current_frame)
@@ -535,6 +681,7 @@ class TransformsManager:
             for (
                 registered_source,
                 registered_target,
+                _,
                 _,
                 _,
                 _,
@@ -563,6 +710,7 @@ class TransformsManager:
                     )
                 )
 
+        self._path_cache[cache_key] = None
         return None
 
     # ------------------------------------------------------------------

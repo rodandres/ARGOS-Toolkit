@@ -347,12 +347,36 @@ class Simulation:
         # ---------------------------------------------------------
 
         sc_list = self.simulation_data.spacecrafts
+        for sc in sc_list:
+            mm = getattr(sc, "mission_manager", None)
+            phases = getattr(mm, "phases", None)
+            if isinstance(phases, dict):
+                phase_iter = phases.values()
+            elif phases:
+                phase_iter = phases
+            else:
+                phase_iter = ()
+            for phase in phase_iter:
+                t_model = getattr(phase, "translational_model", None)
+                if t_model is not None and hasattr(t_model, "enable_profiling"):
+                    t_model.enable_profiling = profile
+                r_model = getattr(phase, "rotational_model", None)
+                if r_model is not None and hasattr(r_model, "enable_profiling"):
+                    r_model.enable_profiling = profile
+            t_model = getattr(sc, "translational_model", None)
+            if t_model is not None and hasattr(t_model, "enable_profiling"):
+                t_model.enable_profiling = profile
+            r_model = getattr(sc, "rotational_model", None)
+            if r_model is not None and hasattr(r_model, "enable_profiling"):
+                r_model.enable_profiling = profile
+
         propagated = {sc.name: True for sc in sc_list}
         EPS = 1e-9
         max_t = self.simulation_data.max_sim_time
 
         while True:
-            iteration_start = time.perf_counter()
+            if profile:
+                iteration_start = time.perf_counter()
             active = [sc for sc in sc_list if sc.spacecraft_data.t < max_t]
             if not active:
                 break

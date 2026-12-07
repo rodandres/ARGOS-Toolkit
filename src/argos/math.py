@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 
 from scipy.spatial.transform import Rotation
@@ -105,9 +107,40 @@ def quaternion_to_DCM(
         Direction Cosine Matrix associated with the quaternion.
     """
 
-    return Rotation.from_quat(
-        quaternion,
-    ).as_matrix()
+    x = float(quaternion[0])
+    y = float(quaternion[1])
+    z = float(quaternion[2])
+    w = float(quaternion[3])
+
+    norm_sq = x * x + y * y + z * z + w * w
+    if norm_sq == 0.0:
+        raise ValueError("Found zero norm quaternions in `quat`.")
+
+    if abs(norm_sq - 1.0) > 1e-12:
+        inv_norm = 1.0 / math.sqrt(norm_sq)
+        x *= inv_norm
+        y *= inv_norm
+        z *= inv_norm
+        w *= inv_norm
+
+    xx = x * x
+    yy = y * y
+    zz = z * z
+    xy = x * y
+    xz = x * z
+    yz = y * z
+    wx = w * x
+    wy = w * y
+    wz = w * z
+
+    return np.array(
+        (
+            (1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)),
+            (2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)),
+            (2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)),
+        ),
+        dtype=np.float64,
+    )
 
 
 def quaternion_error(

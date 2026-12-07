@@ -557,4 +557,152 @@ void quaternion_dynamics(
     derivative[6] = angular_acceleration[2];
 }
 
+
+// ============================================================================
+// ZERO-ALLOCATION FIXED-SIZE EVALUATORS
+// ============================================================================
+
+OrbitalModel parse_orbital_model(const std::string& orbital_model)
+{
+    if (orbital_model == "REL2BP") {
+        return OrbitalModel::REL2BP;
+    }
+    if (orbital_model == "CR3BP") {
+        return OrbitalModel::CR3BP;
+    }
+    if (orbital_model == "NEWTON" || orbital_model.empty()) {
+        return OrbitalModel::NONE;
+    }
+    throw std::invalid_argument(
+        "Unsupported orbital model: "
+        + orbital_model
+        + ". Supported models are: REL2BP, CR3BP, NEWTON."
+    );
+}
+
+
+void newton_fixed(
+    double /*t*/,
+    const State6& state,
+    const Vector3& external_acceleration,
+    OrbitalModel orbital_model,
+    double mu,
+    double length_factor,
+    double time_factor,
+    State6& derivative
+)
+{
+    double ax = external_acceleration[0];
+    double ay = external_acceleration[1];
+    double az = external_acceleration[2];
+
+    if (orbital_model == OrbitalModel::REL2BP) {
+        const double x = state[0];
+        const double y = state[1];
+        const double z = state[2];
+        const double r = std::sqrt(x * x + y * y + z * z);
+        if (r == 0.0) {
+            throw std::invalid_argument(
+                "REL2BP position norm cannot be zero."
+            );
+        }
+        const double factor = -mu / (r * r * r);
+        ax += factor * x;
+        ay += factor * y;
+        az += factor * z;
+    }
+    else if (orbital_model == OrbitalModel::CR3BP) {
+        const double vel_scale = length_factor / time_factor;
+        const double accel_scale = length_factor / (time_factor * time_factor);
+
+        const double x = state[0] / length_factor;
+        const double y = state[1] / length_factor;
+        const double z = state[2] / length_factor;
+
+        const double x_dot = state[3] / vel_scale;
+        const double y_dot = state[4] / vel_scale;
+
+        const double dx1 = x + mu;
+        const double dx2 = x - (1.0 - mu);
+        const double y2_z2 = y * y + z * z;
+
+        const double r1 = std::sqrt(dx1 * dx1 + y2_z2);
+        const double r2 = std::sqrt(dx2 * dx2 + y2_z2);
+
+        if (r1 == 0.0 || r2 == 0.0) {
+            throw std::invalid_argument(
+                "CR3BP position cannot coincide with a primary body."
+            );
+        }
+
+        const double c1 = (1.0 - mu) / (r1 * r1 * r1);
+        const double c2 = mu / (r2 * r2 * r2);
+
+        const double omega_x = x - c1 * dx1 - c2 * dx2;
+        const double omega_y = y - (c1 + c2) * y;
+        const double omega_z = -(c1 + c2) * z;
+
+        ax += (2.0 * y_dot + omega_x) * accel_scale;
+        ay += (-2.0 * x_dot + omega_y) * accel_scale;
+        az += omega_z * accel_scale;
+    }
+
+    derivative[0] = state[3];
+    derivative[1] = state[4];
+    derivative[2] = state[5];
+    derivative[3] = ax;
+    derivative[4] = ay;
+    derivative[5] = az;
+}
+
+
+void quaternion_dynamics_fixed(
+    double /*t*/,
+    const State7& state,
+    const Matrix3& inertia_matrix,
+    const Matrix3& inverse_inertia_matrix,
+    const Vector3& total_torque,
+    State7& derivative
+)
+{
+    double qx = state[0];
+    double qy = state[1];
+    double qz = state[2];
+    double qw = state[3];
+
+    const double wx = state[4];
+    const double wy = state[5];
+    const double wz = state[6];
+
+    const double q_norm = std::sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+    if (q_norm == 0.0) {
+        throw std::invalid_argument(
+            "Quaternion norm cannot be zero."
+        );
+    }
+
+    const double inv_q = 1.0 / q_norm;
+    qx *= inv_q;
+    qy *= inv_q;
+    qz *= inv_q;
+    qw *= inv_q;
+
+    const double iw0 = inertia_matrix[0][0] * wx + inertia_matrix[0][1] * wy + inertia_matrix[0][2] * wz;
+    const double iw1 = inertia_matrix[1][0] * wx + inertia_matrix[1][1] * wy + inertia_matrix[1][2] * wz;
+    const double iw2 = inertia_matrix[2][0] * wx + inertia_matrix[2][1] * wy + inertia_matrix[2][2] * wz;
+
+    const double t0 = total_torque[0] - (wy * iw2 - wz * iw1);
+    const double t1 = total_torque[1] - (wz * iw0 - wx * iw2);
+    const double t2 = total_torque[2] - (wx * iw1 - wy * iw0);
+
+    derivative[0] = 0.5 * (qw * wx + qy * wz - qz * wy);
+    derivative[1] = 0.5 * (qw * wy + qz * wx - qx * wz);
+    derivative[2] = 0.5 * (qw * wz + qx * wy - qy * wx);
+    derivative[3] = 0.5 * (-qx * wx - qy * wy - qz * wz);
+
+    derivative[4] = inverse_inertia_matrix[0][0] * t0 + inverse_inertia_matrix[0][1] * t1 + inverse_inertia_matrix[0][2] * t2;
+    derivative[5] = inverse_inertia_matrix[1][0] * t0 + inverse_inertia_matrix[1][1] * t1 + inverse_inertia_matrix[1][2] * t2;
+    derivative[6] = inverse_inertia_matrix[2][0] * t0 + inverse_inertia_matrix[2][1] * t1 + inverse_inertia_matrix[2][2] * t2;
+}
+
 }  // namespace argos

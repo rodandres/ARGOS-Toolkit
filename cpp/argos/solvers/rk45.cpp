@@ -214,8 +214,16 @@ RK45Result integrate_rk45(
     }
 
     // -------------------------------------------------------------------------
-    // Main integration loop
+    // Main integration loop (preallocate stage buffers once outside loop)
     // -------------------------------------------------------------------------
+
+    State k[6];
+    for (auto& stage : k) {
+        stage.resize(n);
+    }
+    State stage_state(n);
+    State y4(n);
+    State y5(n);
 
     std::size_t iter_count = 0;
 
@@ -227,16 +235,6 @@ RK45Result integrate_rk45(
 
         if (t + h > tf) {
             h = tf - t;
-        }
-
-        // ---------------------------------------------------------------------
-        // Runge-Kutta stages
-        // ---------------------------------------------------------------------
-
-        State k[6];
-
-        for (auto& stage : k) {
-            stage.resize(n);
         }
 
         // ---------------------------------------------------------------------
@@ -257,16 +255,14 @@ RK45Result integrate_rk45(
 
         for (int i = 1; i < 6; ++i) {
 
-            State stage_state = state;
+            stage_state.assign(state.begin(), state.end());
 
             for (int j = 0; j < i; ++j) {
+                const double ha = h * A[i][j];
 
                 for (std::size_t index = 0; index < n; ++index) {
 
-                    stage_state[index] +=
-                        h
-                        * A[i][j]
-                        * k[j][index];
+                    stage_state[index] += ha * k[j][index];
                 }
             }
 
@@ -283,9 +279,6 @@ RK45Result integrate_rk45(
         // Compute fourth- and fifth-order solutions
         // ---------------------------------------------------------------------
 
-        State y4 = state;
-        State y5 = state;
-
         for (std::size_t index = 0; index < n; ++index) {
 
             double increment4 = 0.0;
@@ -300,8 +293,8 @@ RK45Result integrate_rk45(
                     B_STAR[i] * k[i][index];
             }
 
-            y4[index] += h * increment4;
-            y5[index] += h * increment5;
+            y4[index] = state[index] + h * increment4;
+            y5[index] = state[index] + h * increment5;
         }
 
         // ---------------------------------------------------------------------
