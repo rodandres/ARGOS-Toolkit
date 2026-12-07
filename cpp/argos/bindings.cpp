@@ -1,11 +1,14 @@
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 
+#include "actuators/rcs_bank.hpp"
 #include "propagators/propagator.hpp"
 #include "solvers/rk45.hpp"
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -51,14 +54,101 @@ argos::Vector3 numpy_to_vector3(
         );
     }
 
-    const auto* data =
-        static_cast<const double*>(buffer.ptr);
+    const py::ssize_t stride = buffer.strides[0];
+    if (stride == static_cast<py::ssize_t>(sizeof(double))) {
+        const auto* data =
+            static_cast<const double*>(buffer.ptr);
+        return {
+            data[0],
+            data[1],
+            data[2]
+        };
+    }
+
+    const auto* base = static_cast<const char*>(buffer.ptr);
+    return {
+        *reinterpret_cast<const double*>(base),
+        *reinterpret_cast<const double*>(base + stride),
+        *reinterpret_cast<const double*>(base + 2 * stride)
+    };
+}
+
+py::array_t<double> vector3_to_numpy(
+    const argos::Vector3& vec
+)
+{
+    py::array_t<double> result(3);
+    auto* data = result.mutable_data();
+    data[0] = vec[0];
+    data[1] = vec[1];
+    data[2] = vec[2];
+    return result;
+}
+
+std::size_t to_nonnegative_index(
+    py::ssize_t index,
+    const char* name
+)
+{
+    if (index < 0) {
+        throw std::out_of_range(
+            std::string(name) + " out of range: " + std::to_string(index)
+        );
+    }
+    return static_cast<std::size_t>(index);
+}
+
+struct Vector3OutputView {
+    double* ptr = nullptr;
+    py::ssize_t stride = 0;
+};
+
+Vector3OutputView validate_writable_vector3(
+    py::array_t<double>& array,
+    const char* name
+)
+{
+    if (array.ndim() != 1 || array.shape(0) != 3) {
+        throw std::invalid_argument(
+            std::string(name)
+            + " must be a one-dimensional NumPy array with exactly 3 elements."
+        );
+    }
+
+    if (!array.writeable()) {
+        throw std::invalid_argument(
+            std::string(name) + " array must be writable."
+        );
+    }
+
+    if (array.itemsize() != static_cast<py::ssize_t>(sizeof(double))) {
+        throw std::invalid_argument(
+            std::string(name) + " array must have float64 elements."
+        );
+    }
 
     return {
-        data[0],
-        data[1],
-        data[2]
+        array.mutable_data(),
+        array.strides(0)
     };
+}
+
+void write_vector3(
+    const Vector3OutputView& view,
+    const argos::Vector3& value
+) noexcept
+{
+    if (view.stride == static_cast<py::ssize_t>(sizeof(double))) {
+        view.ptr[0] = value[0];
+        view.ptr[1] = value[1];
+        view.ptr[2] = value[2];
+        return;
+    }
+
+    auto* base = reinterpret_cast<char*>(view.ptr);
+    *reinterpret_cast<double*>(base) = value[0];
+    *reinterpret_cast<double*>(base + view.stride) = value[1];
+    *reinterpret_cast<double*>(base + 2 * view.stride) = value[2];
 }
 
 argos::Matrix3 numpy_to_matrix3(
@@ -601,5 +691,291 @@ PYBIND11_MODULE(_cpp, m)
         py::arg("applied_torque"),
         py::arg("disturbance_torque"),
         py::arg("dynamics_model")
-    ); 
+    );
+
+    py::class_<argos::RCSThrusterBank>(m, "RCSThrusterBank")
+        .def(py::init<>())
+        .def(
+            "add_thruster",
+            [](
+                argos::RCSThrusterBank& self,
+                const py::array_t<double>& nominal_force,
+                const py::array_t<double>& nominal_torque,
+                int command_mode
+            ) {
+                return self.add_thruster(
+                    numpy_to_vector3(nominal_force),
+                    numpy_to_vector3(nominal_torque),
+                    command_mode
+                );
+            },
+            py::arg("nominal_force"),
+            py::arg("nominal_torque"),
+            py::arg("command_mode")
+        )
+        .def("size", &argos::RCSThrusterBank::size)
+        .def(
+            "set_command",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                double on_time,
+                bool command_active
+            ) {
+                self.set_command(
+                    to_nonnegative_index(index, "Thruster index"),
+                    on_time,
+                    command_active
+                );
+            },
+            py::arg("index"),
+            py::arg("on_time"),
+            py::arg("command_active")
+        )
+        .def(
+            "set_command_time",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                std::optional<double> command_time
+            ) {
+                self.set_command_time(
+                    to_nonnegative_index(index, "Thruster index"),
+                    command_time
+                );
+            },
+            py::arg("index"),
+            py::arg("command_time")
+        )
+        .def(
+            "get_command_time",
+            [](
+                const argos::RCSThrusterBank& self,
+                py::ssize_t index
+            ) {
+                return self.get_command_time(
+                    to_nonnegative_index(index, "Thruster index")
+                );
+            },
+            py::arg("index")
+        )
+        .def(
+            "set_use_python_faults",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                bool use_python
+            ) {
+                self.set_use_python_faults(
+                    to_nonnegative_index(index, "Thruster index"),
+                    use_python
+                );
+            },
+            py::arg("index"),
+            py::arg("use_python")
+        )
+        .def(
+            "clear_faults",
+            [](argos::RCSThrusterBank& self, py::ssize_t index) {
+                self.clear_faults(
+                    to_nonnegative_index(index, "Thruster index")
+                );
+            },
+            py::arg("index")
+        )
+        .def(
+            "add_complete_loss_fault",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                bool active
+            ) {
+                return self.add_complete_loss_fault(
+                    to_nonnegative_index(index, "Thruster index"),
+                    active
+                );
+            },
+            py::arg("index"),
+            py::arg("active")
+        )
+        .def(
+            "add_partial_loss_fault",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                double loss_factor,
+                bool active
+            ) {
+                return self.add_partial_loss_fault(
+                    to_nonnegative_index(index, "Thruster index"),
+                    loss_factor,
+                    active
+                );
+            },
+            py::arg("index"),
+            py::arg("loss_factor"),
+            py::arg("active")
+        )
+        .def(
+            "add_stuck_fault",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                bool stuck_on,
+                bool force_stuck,
+                bool torque_stuck,
+                bool active,
+                const std::optional<py::array_t<double>>& last_valid_force,
+                const std::optional<py::array_t<double>>& last_valid_torque
+            ) {
+                const std::size_t idx =
+                    to_nonnegative_index(index, "Thruster index");
+
+                std::optional<argos::Vector3> cpp_force;
+                if (last_valid_force.has_value()) {
+                    cpp_force = numpy_to_vector3(*last_valid_force);
+                }
+
+                std::optional<argos::Vector3> cpp_torque;
+                if (last_valid_torque.has_value()) {
+                    cpp_torque = numpy_to_vector3(*last_valid_torque);
+                }
+
+                return self.add_stuck_fault(
+                    idx,
+                    stuck_on,
+                    force_stuck,
+                    torque_stuck,
+                    active,
+                    cpp_force,
+                    cpp_torque
+                );
+            },
+            py::arg("index"),
+            py::arg("stuck_on"),
+            py::arg("force_stuck"),
+            py::arg("torque_stuck"),
+            py::arg("active"),
+            py::arg("last_valid_force") = py::none(),
+            py::arg("last_valid_torque") = py::none()
+        )
+        .def(
+            "set_fault_active",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                py::ssize_t fault_idx,
+                bool active
+            ) {
+                self.set_fault_active(
+                    to_nonnegative_index(index, "Thruster index"),
+                    to_nonnegative_index(fault_idx, "Fault index"),
+                    active
+                );
+            },
+            py::arg("index"),
+            py::arg("fault_idx"),
+            py::arg("active")
+        )
+        .def(
+            "update_single",
+            [](
+                argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                double local_time
+            ) {
+                self.update_single(
+                    to_nonnegative_index(index, "Thruster index"),
+                    local_time
+                );
+            },
+            py::arg("index"),
+            py::arg("local_time")
+        )
+        .def(
+            "update_and_sum_into",
+            [](
+                argos::RCSThrusterBank& self,
+                double local_time,
+                py::array_t<double> out_force,
+                py::array_t<double> out_torque
+            ) {
+                const Vector3OutputView force_view =
+                    validate_writable_vector3(out_force, "out_force");
+                const Vector3OutputView torque_view =
+                    validate_writable_vector3(out_torque, "out_torque");
+
+                const auto [total_force, total_torque] =
+                    self.update_and_sum(local_time);
+
+                write_vector3(force_view, total_force);
+                write_vector3(torque_view, total_torque);
+            },
+            py::arg("local_time"),
+            py::arg("out_force").noconvert(),
+            py::arg("out_torque").noconvert()
+        )
+        .def(
+            "update_and_sum",
+            [](argos::RCSThrusterBank& self, double local_time) {
+                const auto [total_force, total_torque] =
+                    self.update_and_sum(local_time);
+                return py::make_tuple(
+                    vector3_to_numpy(total_force),
+                    vector3_to_numpy(total_torque)
+                );
+            },
+            py::arg("local_time")
+        )
+        .def(
+            "get_raw_output",
+            [](const argos::RCSThrusterBank& self, py::ssize_t index) {
+                const auto [raw_force, raw_torque] = self.get_raw_output(
+                    to_nonnegative_index(index, "Thruster index")
+                );
+                return py::make_tuple(
+                    vector3_to_numpy(raw_force),
+                    vector3_to_numpy(raw_torque)
+                );
+            },
+            py::arg("index")
+        )
+        .def(
+            "get_output",
+            [](const argos::RCSThrusterBank& self, py::ssize_t index) {
+                const auto [out_force, out_torque] = self.get_output(
+                    to_nonnegative_index(index, "Thruster index")
+                );
+                return py::make_tuple(
+                    vector3_to_numpy(out_force),
+                    vector3_to_numpy(out_torque)
+                );
+            },
+            py::arg("index")
+        )
+        .def(
+            "get_fault_stuck_state",
+            [](
+                const argos::RCSThrusterBank& self,
+                py::ssize_t index,
+                py::ssize_t fault_idx
+            ) {
+                const auto [force_state, torque_state] =
+                    self.get_fault_stuck_state(
+                        to_nonnegative_index(index, "Thruster index"),
+                        to_nonnegative_index(fault_idx, "Fault index")
+                    );
+
+                py::object py_force = force_state.has_value()
+                    ? py::object(vector3_to_numpy(*force_state))
+                    : py::none();
+                py::object py_torque = torque_state.has_value()
+                    ? py::object(vector3_to_numpy(*torque_state))
+                    : py::none();
+
+                return py::make_tuple(py_force, py_torque);
+            },
+            py::arg("index"),
+            py::arg("fault_idx")
+        );
 }

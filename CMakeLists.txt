@@ -13,6 +13,7 @@ find_package(pybind11 CONFIG REQUIRED)
 
 pybind11_add_module(_cpp
     cpp/argos/bindings.cpp
+    cpp/argos/actuators/rcs_bank.cpp
     cpp/argos/solvers/rk45.cpp
     cpp/argos/propagators/dynamic_models.cpp
     cpp/argos/propagators/dynamics_factory.cpp
