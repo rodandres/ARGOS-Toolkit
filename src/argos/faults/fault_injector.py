@@ -1,6 +1,8 @@
 import copy
 
 from argos.faults.fault_manager import FaultMode
+from argos.general.dataclasses import ActuatorOutput
+
 
 class FaultInjector:
     """
@@ -10,6 +12,27 @@ class FaultInjector:
     """
     def __init__(self):
         self.faults = []
+        self._on_change_callbacks: list = []
+
+    def register_on_change(self, callback):
+        """
+        Register a callback invoked whenever the fault list or activation state changes.
+        """
+        if callback not in self._on_change_callbacks:
+            self._on_change_callbacks.append(callback)
+
+    def unregister_on_change(self, callback):
+        """
+        Unregister a previously registered change callback. No-op if not present.
+        """
+        try:
+            self._on_change_callbacks.remove(callback)
+        except ValueError:
+            pass
+
+    def _notify_change(self):
+        for callback in list(self._on_change_callbacks):
+            callback()
 
     def add_fault(self, fault: FaultMode):
         """
@@ -21,6 +44,7 @@ class FaultInjector:
             Fault mode to add to the injector.
         """        
         self.faults.append(fault)
+        self._notify_change()
 
     def remove_fault(self, fault: FaultMode):
         """
@@ -32,6 +56,7 @@ class FaultInjector:
             Fault mode to remove.
         """
         self.faults.remove(fault)
+        self._notify_change()
 
     def activate_fault(self, fault: FaultMode):
         """
@@ -46,6 +71,7 @@ class FaultInjector:
             raise ValueError("Fault mode not registered with the injector.")        
         if not fault.active:            
             fault.activate()
+        self._notify_change()
 
     def deactivate_fault(self, fault: FaultMode):
         """
@@ -60,6 +86,7 @@ class FaultInjector:
             raise ValueError("Fault mode not registered with the injector.")
         if fault.active:
             fault.deactivate()
+        self._notify_change()
 
     def apply(self, value, context=None):
         """
@@ -77,10 +104,23 @@ class FaultInjector:
         object
             Value after all registered fault modes have been applied.
         """                
-                
-        val_to_return = copy.deepcopy(value)
-        for fault in self.faults:            
-            if fault.active:                
+        if not self.faults:
+            return value
+
+        copied = False
+        val_to_return = value
+        for fault in self.faults:
+            if fault.active:
+                if not copied:
+                    if isinstance(value, ActuatorOutput):
+                        val_to_return = ActuatorOutput(
+                            force=value.force.copy(),
+                            torque=value.torque.copy(),
+                            frame=value.frame,
+                        )
+                    else:
+                        val_to_return = copy.deepcopy(value)
+                    copied = True
                 val_to_return = fault.apply(val_to_return, context)
 
         return val_to_return

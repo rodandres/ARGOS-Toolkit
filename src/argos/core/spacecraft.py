@@ -1,11 +1,18 @@
 import warnings
 import numpy as np
 
-from argos.general.dataclasses import SpacecraftData
+from argos import _cpp
+from argos.general.dataclasses import SpacecraftData, ActuatorOutput
 from argos.core.mission_manager import MissionManager
 from argos.sensors.sensor_base import SensorBase
 from argos.actuators.actuators_base import ActuatorBase
+from argos.actuators.RCS import RCSThruster
 from argos.faults.fault_manager import FaultManager
+from argos.faults.actuator_faults.rcs_faults import (
+    RCSThrusterCompleteLoss,
+    RCSThrusterPartialLoss,
+    RCSThrusterStuck,
+)
 from argos.general.data_save import TransitionEventInfo
 from argos.frames.frames import NONE_frame, BODY_frame
 from argos.frames.frames_base import Frame
@@ -102,6 +109,7 @@ class Spacecraft():
         self.transforms_manager = TransformsManager()
 
         self._check_initialization()
+        self._build_actuation_backend()
         self._init_state_variables(initial_state)
         self._set_sensors_names()
         self._set_actuators_names()
@@ -506,29 +514,198 @@ class Spacecraft():
 
             self.current_allocator.allocate(self.spacecraft_data.control_data)
 
+    def _build_actuation_backend(self):
+        """Partition spacecraft actuators and attach built-in RCS thrusters to C++ bank."""
+        for _, act in getattr(self, "_rcs_entries", ()):
+            act.fault_injector.unregister_on_change(self._on_rcs_fault_change)
+            act._detach_cpp_bank()
+
+        self._actuators_ref = self.actuators
+        self._actuators_len = len(self.actuators) if self.actuators else 0
+
+        self._rcs_bank = None
+        self._rcs_entries = []
+        self._non_rcs_actuators = []
+        self._rcs_faults_dirty = True
+        self._rcs_thrusters_with_faults = []
+        self._rcs_fault_active_cache = {}
+        self._python_fault_rcs_entries = []
+
+        if not getattr(self, "has_actuators", False) or not self.actuators:
+            self._rcs_faults_dirty = False
+            return
+
+        bank = None
+        for act in self.actuators:
+            if type(act) is RCSThruster:
+                if bank is None:
+                    bank = _cpp.RCSThrusterBank()
+                mode_int = 0 if act.command_mode == "PWM" else 1
+                idx = bank.add_thruster(
+                    act._nominal_force_vec,
+                    act._nominal_torque_vec,
+                    mode_int,
+                )
+                act._attach_cpp_bank(bank, idx, self._sync_rcs_faults)
+                act.fault_injector.register_on_change(self._on_rcs_fault_change)
+                self._rcs_entries.append((idx, act))
+            else:
+                self._non_rcs_actuators.append(act)
+
+        self._rcs_bank = bank
+        self._sync_rcs_faults()
+
+    def _on_rcs_fault_change(self):
+        self._rcs_faults_dirty = True
+
+    def _sync_rcs_faults(self):
+        """Synchronize RCS thruster faults from Python FaultInjectors into the C++ bank."""
+        if self._rcs_bank is None:
+            self._rcs_faults_dirty = False
+            return
+
+        if not self._rcs_faults_dirty and not self._rcs_thrusters_with_faults:
+            return
+
+        if not self._rcs_faults_dirty:
+            active_changed = False
+            for idx, act in self._rcs_thrusters_with_faults:
+                cached = self._rcs_fault_active_cache.get(idx)
+                faults = act.fault_injector.faults
+                if cached is None or len(cached) != len(faults):
+                    active_changed = True
+                    break
+                for (cached_f, cached_active), f in zip(cached, faults):
+                    if cached_f is not f or cached_active != bool(f.active):
+                        active_changed = True
+                        break
+                if active_changed:
+                    break
+            if not active_changed:
+                return
+
+        self._python_fault_rcs_entries = []
+        self._rcs_thrusters_with_faults = []
+
+        builtin_types = (
+            RCSThrusterCompleteLoss,
+            RCSThrusterPartialLoss,
+            RCSThrusterStuck,
+        )
+
+        for idx, act in self._rcs_entries:
+            faults = act.fault_injector.faults
+            if faults:
+                self._rcs_thrusters_with_faults.append((idx, act))
+
+            all_builtin = all(type(f) in builtin_types for f in faults)
+            if all_builtin:
+                prev_cached = self._rcs_fault_active_cache.get(idx)
+                if (
+                    prev_cached is not None
+                    and len(prev_cached) == len(faults)
+                    and all(cf is f for (cf, _), f in zip(prev_cached, faults))
+                    and not act._cpp_use_python_faults
+                ):
+                    for f_i, ((_, prev_active), f) in enumerate(zip(prev_cached, faults)):
+                        cur_active = bool(f.active)
+                        if cur_active != prev_active:
+                            self._rcs_bank.set_fault_active(idx, f_i, cur_active)
+                            if type(f) is RCSThrusterStuck:
+                                f.last_valid_force = None
+                                f.last_valid_torque = None
+                else:
+                    self._rcs_bank.clear_faults(idx)
+                    for f in faults:
+                        ft = type(f)
+                        active = bool(f.active)
+                        if ft is RCSThrusterCompleteLoss:
+                            self._rcs_bank.add_complete_loss_fault(idx, active)
+                        elif ft is RCSThrusterPartialLoss:
+                            self._rcs_bank.add_partial_loss_fault(idx, float(f.loss_factor), active)
+                        elif ft is RCSThrusterStuck:
+                            self._rcs_bank.add_stuck_fault(
+                                idx,
+                                bool(f.stuck_on),
+                                bool(f.force_stuck),
+                                bool(f.torque_stuck),
+                                active,
+                                f.last_valid_force,
+                                f.last_valid_torque,
+                            )
+                    self._rcs_bank.set_use_python_faults(idx, False)
+                    act._cpp_use_python_faults = False
+            else:
+                self._rcs_bank.clear_faults(idx)
+                self._rcs_bank.set_use_python_faults(idx, True)
+                act._cpp_use_python_faults = True
+                self._python_fault_rcs_entries.append((idx, act))
+
+            self._rcs_fault_active_cache[idx] = [(f, bool(f.active)) for f in faults]
+
+        self._rcs_faults_dirty = False
+
     def compute_actuation(self, simulation_data):
         """ Compute the total force and torque exerted by the spacecraft actuators in the BODY frame."""
         if self.has_actuators is False:
             return
 
-        # Placeholder for actuation computation logic
-        force = np.zeros(3)
-        torque = np.zeros(3)
+        actuators_len = len(self.actuators) if self.actuators else 0
+        if (
+            getattr(self, "_actuators_ref", None) is not self.actuators
+            or getattr(self, "_actuators_len", -1) != actuators_len
+        ):
+            self._build_actuation_backend()
 
-        
-        self.spacecraft_data.exerted_data.force = force
-        self.spacecraft_data.exerted_data.torque = torque        
+        exerted = self.spacecraft_data.exerted_data
+        force = exerted.force
+        if not (
+            isinstance(force, np.ndarray)
+            and force.dtype == np.float64
+            and force.shape == (3,)
+            and force.flags.c_contiguous
+            and force.flags.writeable
+        ):
+            force = np.zeros(3, dtype=float)
 
-        for actuator in self.actuators:
-            actuator.update(self.spacecraft_data.t)
+        torque = exerted.torque
+        if not (
+            isinstance(torque, np.ndarray)
+            and torque.dtype == np.float64
+            and torque.shape == (3,)
+            and torque.flags.c_contiguous
+            and torque.flags.writeable
+        ):
+            torque = np.zeros(3, dtype=float)
 
-            actuator_output = actuator.get_output()
+        t = float(self.spacecraft_data.t)
 
-            force += actuator_output.force
-            torque += actuator_output.torque
+        if self._rcs_bank is not None:
+            if self._rcs_faults_dirty or self._rcs_thrusters_with_faults:
+                self._sync_rcs_faults()
+            self._rcs_bank.update_and_sum_into(t, force, torque)
+            if self._python_fault_rcs_entries:
+                for idx, act in self._python_fault_rcs_entries:
+                    raw_f, raw_tau = self._rcs_bank.get_raw_output(idx)
+                    out = act.fault_injector.apply(
+                        ActuatorOutput(force=raw_f, torque=raw_tau),
+                        context=None,
+                    )
+                    force += out.force
+                    torque += out.torque
+        else:
+            force[:] = 0.0
+            torque[:] = 0.0
 
-        self.spacecraft_data.exerted_data.force = force
-        self.spacecraft_data.exerted_data.torque = torque
+        if self._non_rcs_actuators:
+            for actuator in self._non_rcs_actuators:
+                actuator.update(t)
+                out = actuator.get_output()
+                force += out.force
+                torque += out.torque
+
+        exerted.force = force
+        exerted.torque = torque
 
     def propagate_translational(self, simulation_data, environment):
         # NOTE print(f"From SC: {self.name}, entered to propagate translational")

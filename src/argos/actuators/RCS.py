@@ -4,6 +4,10 @@ from argos.actuators.actuators_base import ActuatorBase
 from argos.general.dataclasses import ActuatorOutput
 
 
+_ZERO_VEC = np.zeros(3, dtype=float)
+_ZERO_VEC.setflags(write=False)
+
+
 class RCSThruster(ActuatorBase):
 
     def __init__(
@@ -58,17 +62,16 @@ class RCSThruster(ActuatorBase):
         super().__init__(name=name)
 
         self.nominal_thrust = nominal_thrust
-        self.position = position
-        self.direction = direction
+        if position is None:
+            self.position = np.zeros(3, dtype=float)  # Default position at the origin
+        else:
+            self.position = np.asarray(position, dtype=float)
 
-        if self.position is None:
-            self.position = np.zeros(3)  # Default position at the origin
+        if direction is None:
+            self.direction = np.array([1.0, 0.0, 0.0], dtype=float)  # Default direction along the X-axis
+        else:
+            self.direction = np.asarray(direction, dtype=float)
 
-
-        if self.direction is None:
-            self.direction = np.array([1, 0, 0])  # Default direction along the X-axis
-            
-        
         self.command_mode = command_mode
 
         self.modulation_window = modulation_window
@@ -76,17 +79,25 @@ class RCSThruster(ActuatorBase):
 
         self.activation_threshold = activation_threshold
 
-
-        self.direction = self.direction / np.linalg.norm(self.direction)  # Normalize the direction vector
+        dir_norm = float(np.linalg.norm(self.direction))
+        if dir_norm == 0.0:
+            raise ValueError("Direction vector cannot be zero.")
+        self.direction = self.direction / dir_norm  # Normalize the direction vector
 
         self.override_torque_value = override_torque_value
-        self.override_torque = False  # Flag to indicate whether to use override torque
         if self.override_torque_value is None:
             self.override_torque = False
         else:
-            self.override_torque = True            
+            self.override_torque = True
 
-        self._check_initialization()        
+        self._check_initialization()
+
+        self._nominal_force_vec = np.ascontiguousarray(self.nominal_thrust * self.direction, dtype=float)
+        if self.override_torque:
+            self._nominal_torque_vec = np.ascontiguousarray(self.override_torque_value * self.direction, dtype=float)
+        else:
+            self._nominal_torque_vec = np.ascontiguousarray(np.cross(self.position, self._nominal_force_vec), dtype=float)
+
         # ==========================================================
         # Internal actuator state
         # ==========================================================
@@ -94,6 +105,11 @@ class RCSThruster(ActuatorBase):
         self.on_time = 0.0
         self.command_active = False
 
+        self._cpp_bank = None
+        self._cpp_index = -1
+        self._cpp_sync_faults_cb = None
+        self._cpp_use_python_faults = False
+        self._command_time = 0.0
 
         if self.command_mode == "PWM":
             self._compute_command = self._compute_pwm_command
@@ -101,17 +117,54 @@ class RCSThruster(ActuatorBase):
 
         elif self.command_mode == "bangbang":
             self._compute_command = self._compute_bangbang_command
-            self._update_method = self._update_bangbang_method        
+            self._update_method = self._update_bangbang_method
 
+    @property
+    def command_time(self) -> float | None:
+        if self._cpp_bank is not None:
+            return self._cpp_bank.get_command_time(self._cpp_index)
+        return self._command_time
 
-        self.command_time = 0.0
+    @command_time.setter
+    def command_time(self, value: float | None):
+        if self._cpp_bank is not None:
+            self._cpp_bank.set_command_time(
+                self._cpp_index,
+                None if value is None else float(value),
+            )
+        else:
+            self._command_time = value
+
+    def _attach_cpp_bank(self, bank, index: int, sync_faults_cb):
+        if self._cpp_bank is not None:
+            self._detach_cpp_bank()
+        cmd_time = self._command_time
+        bank.set_command(index, float(self.on_time), bool(self.command_active))
+        if cmd_time is not None:
+            bank.set_command_time(index, float(cmd_time))
+        self._cpp_bank = bank
+        self._cpp_index = index
+        self._cpp_sync_faults_cb = sync_faults_cb
+        self._cpp_use_python_faults = False
+
+    def _detach_cpp_bank(self):
+        if self._cpp_bank is None:
+            return
+        self._command_time = self._cpp_bank.get_command_time(self._cpp_index)
+        raw_f, raw_tau = self._cpp_bank.get_raw_output(self._cpp_index)
+        self._actual_force = np.array(raw_f, dtype=float, copy=True)
+        self._actual_torque = np.array(raw_tau, dtype=float, copy=True)
+        self._cpp_bank = None
+        self._cpp_index = -1
+        self._cpp_sync_faults_cb = None
+        self._cpp_use_python_faults = False
 
     def _check_initialization(self):
         if self.nominal_thrust < 0:
             raise ValueError("Nominal thrust must be positive.")
 
         if self.override_torque and self.override_torque_value is not None:
-            if self.override_torque_value < 0:
+            if np.any(np.asarray(self.override_torque_value) < 0):
                 raise ValueError("Override torque value must be positive.")
 
             if np.linalg.norm(self.direction) == 0:
@@ -154,16 +207,19 @@ class RCSThruster(ActuatorBase):
         ValueError
             If `desired_force` is not a scalar value.
         """
-        if not np.isscalar(desired_force):
-            raise ValueError("Desired force must be a scalar value.")
-
+        if isinstance(desired_force, bool) or not isinstance(desired_force, (int, float, np.floating, np.integer)):
+            if not np.isscalar(desired_force):
+                raise ValueError("Desired force must be a scalar value.")
 
         if desired_force < 0:
             warnings.warn("Warning: Desired force is negative. Setting to zero. Check the control allocation logic.")
             desired_force = 0.0
 
-        self.command_time = None
-        self._compute_command(desired_force)        
+        self._compute_command(desired_force)
+        if self._cpp_bank is not None:
+            self._cpp_bank.set_command(self._cpp_index, float(self.on_time), bool(self.command_active))
+        else:
+            self._command_time = None
 
     def update(self, local_time: float):
         """
@@ -178,15 +234,43 @@ class RCSThruster(ActuatorBase):
         local_time : float
             Current actuator-local simulation time [s].
         """
-        if not self.command_active:
-            self._actual_force = np.zeros(3)
-            self._actual_torque = np.zeros(3)
+        if self._cpp_bank is not None:
+            if self._cpp_sync_faults_cb is not None:
+                self._cpp_sync_faults_cb()
+            self._cpp_bank.update_single(self._cpp_index, float(local_time))
             return
 
-        if self.command_time is None:
-            self.command_time = local_time
+        if not self.command_active:
+            self._actual_force = _ZERO_VEC
+            self._actual_torque = _ZERO_VEC
+            return
 
-        self._update_method(local_time)    
+        if self._command_time is None:
+            self._command_time = local_time
+
+        self._update_method(local_time)
+
+    def get_output(self) -> ActuatorOutput:
+        """
+        Return the current actuator output.
+
+        Returns
+        -------
+        ActuatorOutput
+            Current force and torque generated by the actuator.
+        """
+        if self._cpp_bank is not None:
+            if self._cpp_sync_faults_cb is not None:
+                self._cpp_sync_faults_cb()
+            if self._cpp_use_python_faults:
+                raw_f, raw_tau = self._cpp_bank.get_raw_output(self._cpp_index)
+                return self.fault_injector.apply(
+                    ActuatorOutput(force=raw_f, torque=raw_tau),
+                    context=None,
+                )
+            out_f, out_tau = self._cpp_bank.get_output(self._cpp_index)
+            return ActuatorOutput(force=out_f, torque=out_tau)
+        return super().get_output()
 
     # ==========================================================
     # Internal command models
@@ -196,16 +280,17 @@ class RCSThruster(ActuatorBase):
         """
         Compute PWM valve opening time.
         """
-
-
         if self.override_torque:
-            duty_cycle = commanded_input/ self.override_torque_value
+            duty_cycle = commanded_input / self.override_torque_value
         else:
             duty_cycle = commanded_input / self.nominal_thrust
-        
-        duty_cycle = np.clip(duty_cycle, 0.0, 1.0)
 
-        self.on_time = (duty_cycle * self.modulation_window)
+        if duty_cycle < 0.0:
+            duty_cycle = 0.0
+        elif duty_cycle > 1.0:
+            duty_cycle = 1.0
+
+        self.on_time = float(duty_cycle * self.modulation_window)
         self.command_active = True
 
         if self.on_time < self.minimum_on_time:
@@ -216,51 +301,23 @@ class RCSThruster(ActuatorBase):
         """
         Compute bang-bang firing state.
         """
-
-        self.command_active = commanded_input >= self.activation_threshold
+        self.command_active = bool(commanded_input >= self.activation_threshold)
 
     def _update_pwm_method(self, local_time: float):
-        # if local_time < self.on_time:
-        #     self._actual_force = self.nominal_thrust * self.direction
-        #     self._actual_torque = np.cross(self.position, self._actual_force)  # Calculate torque based on position and force
-
-        #     if self.override_torque:
-        #         self._actual_torque = self.override_torque_value * self.direction  # Override torque if the flag is set
-        # else:
-        #     self._actual_force = np.zeros(3)  # No force applied outside the on-time window
-        #     self._actual_torque = np.zeros(3)  # No torque applied outside the on-time window    
-
-        window_time = local_time - self.command_time
-
-        if window_time < self.on_time:
-            self._actual_force = self.nominal_thrust * self.direction
-            self._actual_torque = np.cross(self.position, self._actual_force)  # Calculate torque based on position and force
-
-            if self.override_torque:
-                self._actual_torque = self.override_torque_value * self.direction  # Override torque if the flag is set
+        if (local_time - self._command_time) < self.on_time:
+            self._actual_force = self._nominal_force_vec
+            self._actual_torque = self._nominal_torque_vec
         else:
-            self._actual_force = np.zeros(3)  # No force applied outside the on-time window
-            self._actual_torque = np.zeros(3)  # No torque applied outside the on-time window
-
-        # window_time = local_time % self.modulation_window
-
-        # if window_time < self.on_time:
-        #     self._actual_force = self.nominal_thrust * self.direction
-        #     self._actual_torque = np.cross(self.position, self._actual_force)
-
-        #     if self.override_torque:
-        #         self._actual_torque = self.override_torque_value * self.direction
-
-        # else:
-        #     self._actual_force = np.zeros(3)
-        #     self._actual_torque = np.zeros(3)
+            self._actual_force = _ZERO_VEC
+            self._actual_torque = _ZERO_VEC
 
     def _update_bangbang_method(self, local_time: float):
-        self._actual_force = self.nominal_thrust * self.direction if self.command_active else np.zeros(3)
-        self._actual_torque = np.cross(self.position, self._actual_force)
-
-        if self.override_torque:
-            self._actual_torque = self.override_torque_value * self.direction  # Override torque if the flag is set
+        if self.command_active:
+            self._actual_force = self._nominal_force_vec
+            self._actual_torque = self._nominal_torque_vec
+        else:
+            self._actual_force = _ZERO_VEC
+            self._actual_torque = _ZERO_VEC
 
     def print_information(self):
         """
