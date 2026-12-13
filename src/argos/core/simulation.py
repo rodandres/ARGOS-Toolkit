@@ -415,15 +415,31 @@ class Simulation:
             for sc in stepping:
                 # NOTE print(f"Entered to sensors update for sc: {sc.name}")       
                 timed_call("sensors", sc.update_sensors, self.simulation_data)
-            for sc in stepping:
-                # NOTE print(f"Entered to navigation update for sc: {sc.name}")       
-                timed_call("navigation", sc.update_navigation, self.simulation_data)
-            for sc in stepping:
-                # NOTE print(f"Entered to guidance update for sc: {sc.name}")       
-                timed_call("guidance", sc.update_guidance, self.simulation_data)
-            for sc in stepping:
-                # NOTE print(f"Entered to control update for sc: {sc.name}")       
-                timed_call("control", sc.update_control, self.simulation_data)
+
+            if len(stepping) == 1 and stepping[0].can_use_fused_cpp_gnc():
+                sc = stepping[0]
+                timing = sc.step_gnc_cpp(self.simulation_data, profile=profile)
+                if profile and timing is not None:
+                    if timing.ran_nav:
+                        profile_data["navigation"]["total_time"] += timing.nav_seconds
+                        profile_data["navigation"]["calls"] += 1
+                    if timing.ran_guid:
+                        profile_data["guidance"]["total_time"] += timing.guid_seconds
+                        profile_data["guidance"]["calls"] += 1
+                    if timing.ran_ctrl:
+                        profile_data["control"]["total_time"] += timing.ctrl_seconds
+                        profile_data["control"]["calls"] += 1
+            else:
+                for sc in stepping:
+                    # NOTE print(f"Entered to navigation update for sc: {sc.name}")       
+                    timed_call("navigation", sc.update_navigation, self.simulation_data)
+                for sc in stepping:
+                    # NOTE print(f"Entered to guidance update for sc: {sc.name}")       
+                    timed_call("guidance", sc.update_guidance, self.simulation_data)
+                for sc in stepping:
+                    # NOTE print(f"Entered to control update for sc: {sc.name}")       
+                    timed_call("control", sc.update_control, self.simulation_data)
+
             for sc in stepping:
                 # NOTE print(f"Entered to actuation update for sc: {sc.name}")       
                 timed_call("actuation", sc.compute_actuation, self.simulation_data)

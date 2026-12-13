@@ -1,4 +1,6 @@
 import numpy as np
+from argos import _cpp
+from argos.cpp.wrappers import cpp_guid_to_python
 from argos.guidance.guidance_base import GuidanceBase
 from argos.general.dataclasses import GuidanceOutput, SimulationData, StateVariables
 
@@ -40,17 +42,42 @@ class ConstantReferenceGuidance(GuidanceBase):
     """
     def __init__(self,
                  desired_position: np.ndarray | None=None, desired_velocity: np.ndarray | None=None, desired_acceleration: np.ndarray | None=None,
-                 desired_quaternion: np.ndarray | None=None, desired_angular_velocity: np.ndarray | None=None, desired_angular_acceleration: np.ndarray | None=None):
+                 desired_quaternion: np.ndarray | None=None, desired_angular_velocity: np.ndarray | None=None, desired_angular_acceleration: np.ndarray | None=None,
+                 backend: str = "cpp"):
         self.desired_position = desired_position
         self.desired_velocity = desired_velocity
         self.desired_acceleration = desired_acceleration
         self.desired_quaternion = desired_quaternion
         self.desired_angular_velocity = desired_angular_velocity
         self.desired_angular_acceleration = desired_angular_acceleration
+        self.backend = backend
+        self._cpp_impl = None
 
         self._check_initialization()
+        if self.backend == "cpp":
+            self._cpp_impl = _cpp.CppConstantReferenceGuidance(
+                self.desired_position,
+                self.desired_velocity,
+                self.desired_acceleration,
+                self.desired_quaternion,
+                self.desired_angular_velocity,
+                self.desired_angular_acceleration,
+            )
+
+    def copy(self):
+        return ConstantReferenceGuidance(
+            desired_position=self.desired_position.copy(),
+            desired_velocity=self.desired_velocity.copy(),
+            desired_acceleration=self.desired_acceleration.copy(),
+            desired_quaternion=self.desired_quaternion.copy(),
+            desired_angular_velocity=self.desired_angular_velocity.copy(),
+            desired_angular_acceleration=self.desired_angular_acceleration.copy(),
+            backend=self.backend,
+        )
 
     def _check_initialization(self):
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
         if all(x is None for x in (
             self.desired_position,
             self.desired_velocity,
@@ -113,6 +140,10 @@ class ConstantReferenceGuidance(GuidanceBase):
             velocity, acceleration, attitude, angular velocity, and angular
             acceleration.
         """
+        if self._cpp_impl is not None:
+            return cpp_guid_to_python(
+                self._cpp_impl.compute_reference_from_python(navigation_data, simulation_data)
+            )
 
         state = StateVariables(
             position = self.desired_position,

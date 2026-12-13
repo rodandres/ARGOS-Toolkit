@@ -29,12 +29,15 @@ plugins:
             docstring_style: numpy
 nav:
   - Home: index.md
+  - Guides:
+      - C++ GNC & Custom Algorithms: guides/cpp_gnc.md
   - API Reference:
       - Overview: api/index.md
       - Actuators: api/actuators.md
       - Cislunar Astrodynamics: api/cislunar_astrodynamics.md
       - Controllers: api/controllers.md
       - Core: api/core.md
+      - C++ GNC SDK: api/cpp.md
       - Enviroments: api/enviroments.md
       - Faults: api/faults.md
       - General: api/general.md

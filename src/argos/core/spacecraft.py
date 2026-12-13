@@ -2,7 +2,8 @@ import warnings
 import numpy as np
 
 from argos import _cpp
-from argos.general.dataclasses import SpacecraftData, ActuatorOutput
+from argos.cpp.wrappers import cpp_guid_to_python, cpp_nav_to_python
+from argos.general.dataclasses import SpacecraftData, ActuatorOutput, ControlOutput
 from argos.core.mission_manager import MissionManager
 from argos.sensors.sensor_base import SensorBase
 from argos.actuators.actuators_base import ActuatorBase
@@ -108,11 +109,22 @@ class Spacecraft():
 
         self.transforms_manager = TransformsManager()
 
+        self._gnc_pipeline = _cpp.GncPipeline()
+        self._cpp_nav = None
+        self._cpp_guid = None
+        self._cpp_ctrl = None
+        self._cpp_alloc = None
+        self._cpp_nav_synced = False
+        self._cpp_guid_synced = False
+        self._non_rcs_actuator_indices = []
+        self._rcs_bank = None
+
         self._check_initialization()
         self._build_actuation_backend()
         self._init_state_variables(initial_state)
         self._set_sensors_names()
         self._set_actuators_names()
+        self._sync_gnc_pipeline_actuators()
         self._set_sensors_frames()
         self._update_propagator_transforms()
 
@@ -190,7 +202,8 @@ class Spacecraft():
             self.rotational_model = phase.rotational_model
 
         self._update_true_state_frames()
-        self._update_propagator_transforms()        
+        self._update_propagator_transforms()
+        self._sync_gnc_pipeline()
 
         self.spacecraft_data.current_propagation_dt = phase.dt_propagation        
         
@@ -401,6 +414,8 @@ class Spacecraft():
 
         if not name_changed:
             print(f"No actuator found with the name '{current_name}'. Name change not applied.")            
+        else:
+            self._sync_gnc_pipeline_actuators()
 
     def add_faults(self, fault_event: FaultEvent | list[FaultEvent]):
         """
@@ -485,36 +500,211 @@ class Spacecraft():
             if self._should_compute(simulation_data, sensor.sample_rate_sec):
                 sensor.update()
     
+    def _sync_gnc_pipeline(self):
+        """Attach active C++ GNC component handles to the spacecraft's GncPipeline."""
+        self._cpp_nav = getattr(self.current_navigation_law, "_cpp_impl", None)
+        self._cpp_guid = getattr(self.current_guidance_law, "_cpp_impl", None)
+        self._cpp_ctrl = getattr(self.current_control_law, "_cpp_impl", None)
+        self._cpp_alloc = getattr(self.current_allocator, "_cpp_impl", None)
+
+        self._gnc_pipeline.set_navigation(self._cpp_nav)
+        self._gnc_pipeline.set_guidance(self._cpp_guid)
+        self._gnc_pipeline.set_controller(self._cpp_ctrl)
+        self._gnc_pipeline.set_allocator(self._cpp_alloc)
+
+        self._cpp_nav_synced = False
+        self._cpp_guid_synced = False
+        self._sync_gnc_pipeline_actuators()
+
+    def _sync_gnc_pipeline_actuators(self):
+        """Synchronize actuator metadata and RCSThrusterBank indices into GncPipeline."""
+        if getattr(self, "has_actuators", False) and self.actuators:
+            self._gnc_pipeline.set_actuators_from_python(self.actuators)
+            self._non_rcs_actuator_indices = [
+                i for i, act in enumerate(self.actuators)
+                if getattr(act, "_cpp_index", -1) < 0
+            ]
+        else:
+            self._gnc_pipeline.set_actuators_from_python([])
+            self._non_rcs_actuator_indices = []
+
+    def can_use_fused_cpp_gnc(self) -> bool:
+        """Return True when all active GNC stages on this spacecraft are C++-backed."""
+        active_stages = 0
+        if self.has_navigation_law:
+            if self._cpp_nav is None:
+                return False
+            active_stages += 1
+        if self.has_guidance_law:
+            if self._cpp_guid is None:
+                return False
+            active_stages += 1
+        if self.has_control_law:
+            if self._cpp_ctrl is None or self._cpp_alloc is None:
+                return False
+            active_stages += 1
+        return active_stages >= 2
+
+    def step_gnc_cpp(self, simulation_data, profile: bool = False):
+        """Execute all due C++ GNC stages in a single fused C++ pipeline call."""
+        actuators_len = len(self.actuators) if self.actuators else 0
+        if (
+            self.has_actuators
+            and (
+                getattr(self, "_actuators_ref", None) is not self.actuators
+                or getattr(self, "_actuators_len", -1) != actuators_len
+            )
+        ):
+            self._build_actuation_backend()
+
+        run_nav = self.has_navigation_law and self._should_compute(
+            simulation_data, self.current_navigation_dt
+        )
+        run_guid = self.has_guidance_law and self._should_compute(
+            simulation_data, self.current_guidance_dt
+        )
+        run_ctrl = self.has_control_law and self._should_compute(
+            simulation_data, self.current_control_dt
+        )
+
+        if not (run_nav or run_guid or run_ctrl):
+            return None
+
+        dt_guid = 0.0 if np.isnan(self.current_guidance_dt) else float(self.current_guidance_dt)
+        timing = self._gnc_pipeline.step_from_python(
+            run_nav,
+            self.sensors if run_nav else None,
+            run_guid,
+            simulation_data if run_guid else None,
+            self if run_guid else None,
+            dt_guid,
+            run_ctrl,
+            self._rcs_bank if run_ctrl else None,
+            profile,
+        )
+
+        if timing.ran_nav:
+            self.spacecraft_data.navigation_data = cpp_nav_to_python(
+                self._gnc_pipeline.get_navigation_output()
+            )
+            self._cpp_nav_synced = True
+        if timing.ran_guid:
+            self.spacecraft_data.guidance_data = cpp_guid_to_python(
+                self._gnc_pipeline.get_guidance_output()
+            )
+            self._cpp_guid_synced = True
+        if timing.ran_ctrl:
+            ctrl_cpp = self._gnc_pipeline.get_control_output()
+            self.spacecraft_data.control_data = ControlOutput(
+                force=np.asarray(ctrl_cpp.force, dtype=np.float64),
+                torque=np.asarray(ctrl_cpp.torque, dtype=np.float64),
+            )
+            if self._non_rcs_actuator_indices:
+                commands = self._gnc_pipeline.get_actuator_commands()
+                for idx in self._non_rcs_actuator_indices:
+                    self.actuators[idx].set_command(float(commands[idx]))
+
+        return timing
+
     def update_navigation(self, simulation_data):
         if self.has_navigation_law is False:
             return
 
-        if self._should_compute(simulation_data, self.current_navigation_dt):            
-            estimation = self.current_navigation_law.estimate(self.sensors)
-
-            self.spacecraft_data.navigation_data = estimation
+        if self._should_compute(simulation_data, self.current_navigation_dt):
+            if self._cpp_nav is not None:
+                self._gnc_pipeline.run_navigation_from_python(self.sensors, False)
+                self.spacecraft_data.navigation_data = cpp_nav_to_python(
+                    self._gnc_pipeline.get_navigation_output()
+                )
+                self._cpp_nav_synced = True
+            else:
+                estimation = self.current_navigation_law.estimate(self.sensors)
+                self.spacecraft_data.navigation_data = estimation
+                self._cpp_nav_synced = False
             
     def update_guidance(self, simulation_data):
         if self.has_guidance_law is False:
             return
 
-        if self._should_compute(simulation_data, self.current_guidance_dt):   
-            self.spacecraft_data.guidance_data = self.current_guidance_law.compute_reference(
-                self.spacecraft_data.navigation_data,
-                simulation_data
-            )
+        if self._should_compute(simulation_data, self.current_guidance_dt):
+            if self._cpp_guid is not None:
+                if not self._cpp_nav_synced:
+                    self._gnc_pipeline.set_navigation_output_from_python(
+                        self.spacecraft_data.navigation_data
+                    )
+                self._gnc_pipeline.run_guidance_from_python(
+                    simulation_data,
+                    self,
+                    float(self.current_guidance_dt),
+                    False,
+                )
+                self.spacecraft_data.guidance_data = cpp_guid_to_python(
+                    self._gnc_pipeline.get_guidance_output()
+                )
+                self._cpp_guid_synced = True
+            else:
+                self.spacecraft_data.guidance_data = self.current_guidance_law.compute_reference(
+                    self.spacecraft_data.navigation_data,
+                    simulation_data
+                )
+                self._cpp_guid_synced = False
 
     def update_control(self, simulation_data):
         if self.has_control_law is False:
             return
 
-        if self._should_compute(simulation_data, self.current_control_dt):            
-            self.spacecraft_data.control_data = self.current_control_law.compute_control(
-                self.spacecraft_data.navigation_data,
-                self.spacecraft_data.guidance_data
-            )            
+        if self._should_compute(simulation_data, self.current_control_dt):
+            actuators_len = len(self.actuators) if self.actuators else 0
+            if (
+                self.has_actuators
+                and (
+                    getattr(self, "_actuators_ref", None) is not self.actuators
+                    or getattr(self, "_actuators_len", -1) != actuators_len
+                )
+            ):
+                self._build_actuation_backend()
 
-            self.current_allocator.allocate(self.spacecraft_data.control_data)
+            if self._cpp_ctrl is not None and self._cpp_alloc is not None:
+                if self._cpp_nav_synced and self._cpp_guid_synced:
+                    force, torque, _ = self._gnc_pipeline.run_control_and_allocate(
+                        self._rcs_bank,
+                        False,
+                    )
+                else:
+                    force, torque, _ = self._gnc_pipeline.run_control_and_allocate_from_python(
+                        self.spacecraft_data.navigation_data,
+                        self.spacecraft_data.guidance_data,
+                        self._rcs_bank,
+                        False,
+                    )
+                self.spacecraft_data.control_data = ControlOutput(
+                    force=force,
+                    torque=torque,
+                )
+                if self._non_rcs_actuator_indices:
+                    commands = self._gnc_pipeline.get_actuator_commands()
+                    for idx in self._non_rcs_actuator_indices:
+                        self.actuators[idx].set_command(float(commands[idx]))
+            elif self._cpp_alloc is not None:
+                self.spacecraft_data.control_data = self.current_control_law.compute_control(
+                    self.spacecraft_data.navigation_data,
+                    self.spacecraft_data.guidance_data,
+                )
+                self._gnc_pipeline.run_allocate_only_from_python(
+                    self.spacecraft_data.control_data,
+                    self._rcs_bank,
+                )
+                if self._non_rcs_actuator_indices:
+                    commands = self._gnc_pipeline.get_actuator_commands()
+                    for idx in self._non_rcs_actuator_indices:
+                        self.actuators[idx].set_command(float(commands[idx]))
+            else:
+                self.spacecraft_data.control_data = self.current_control_law.compute_control(
+                    self.spacecraft_data.navigation_data,
+                    self.spacecraft_data.guidance_data
+                )
+
+                self.current_allocator.allocate(self.spacecraft_data.control_data)
 
     def _build_actuation_backend(self):
         """Partition spacecraft actuators and attach built-in RCS thrusters to C++ bank."""
@@ -556,6 +746,7 @@ class Spacecraft():
 
         self._rcs_bank = bank
         self._sync_rcs_faults()
+        self._sync_gnc_pipeline_actuators()
 
     def _on_rcs_fault_change(self):
         self._rcs_faults_dirty = True

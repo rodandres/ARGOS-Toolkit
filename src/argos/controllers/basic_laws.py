@@ -1,4 +1,5 @@
 import numpy as np
+from argos import _cpp
 from argos.controllers.controller_base import ControllerBase, ControlAllocatorBase
 from argos.general.dataclasses import ControlOutput
 
@@ -97,12 +98,37 @@ class BasicRCSAllocator(ControlAllocatorBase):
     The allocator determines the component of each actuator direction along
     the requested torque direction and commands actuators that can
     contribute positively to the requested torque.
+
+    Parameters
+    ----------
+    backend : {"cpp", "python"}, optional
+        Execution backend. Defaults to ``"cpp"``.
     """
-    def __init__(self):
+    def __init__(self, backend: str = "cpp"):
+        self.backend = backend
+        self._cpp_impl = None
+        self._synced_actuators_ref = None
+        self._synced_actuators_len = -1
         super().__init__()
+        if self.backend == "cpp":
+            self._cpp_impl = _cpp.CppBasicRCSAllocator()
 
     def _check_initialization(self):
-        pass
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
+
+    def copy(self):
+        cloned = BasicRCSAllocator(backend=self.backend)
+        if hasattr(self, "actuators") and self.actuators is not None:
+            cloned.set_actuators(list(self.actuators))
+        return cloned
+
+    def set_actuators(self, actuators: list):
+        super().set_actuators(actuators)
+        if self._cpp_impl is not None:
+            self._cpp_impl.set_actuators_from_python(actuators)
+            self._synced_actuators_ref = actuators
+            self._synced_actuators_len = len(actuators) if actuators is not None else 0
 
     def allocate(self, control_output: ControlOutput):
         """
@@ -113,7 +139,24 @@ class BasicRCSAllocator(ControlAllocatorBase):
         control_output : ControlOutput
             Control output containing the commanded torque to be allocated.
         """
-        
+        if self._cpp_impl is not None:
+            actuators = self.actuators
+            act_len = len(actuators) if actuators is not None else 0
+            if (
+                self._synced_actuators_ref is not actuators
+                or self._synced_actuators_len != act_len
+            ):
+                self._cpp_impl.set_actuators_from_python(actuators)
+                self._synced_actuators_ref = actuators
+                self._synced_actuators_len = act_len
+            commands = self._cpp_impl.allocate_from_python(control_output)
+            for actuator in actuators:
+                actuator.set_command(0.0)
+            for actuator, cmd in zip(actuators, commands):
+                if cmd != 0.0:
+                    actuator.set_command(float(cmd))
+            return
+
         torque_to_allocate = control_output.torque
         # Extract direction and magnitude of the torque to allocate
         torque_magnitude = np.linalg.norm(torque_to_allocate)
@@ -141,12 +184,37 @@ class MultiRCSAllocator(ControlAllocatorBase):
     along the three Cartesian axes. For each requested component, the
     allocator selects an actuator capable of producing the requested
     direction, preferring the smallest actuator with sufficient capacity.
+
+    Parameters
+    ----------
+    backend : {"cpp", "python"}, optional
+        Execution backend. Defaults to ``"cpp"``.
     """
-    def __init__(self):
+    def __init__(self, backend: str = "cpp"):
+        self.backend = backend
+        self._cpp_impl = None
+        self._synced_actuators_ref = None
+        self._synced_actuators_len = -1
         super().__init__()
+        if self.backend == "cpp":
+            self._cpp_impl = _cpp.CppMultiRCSAllocator()
 
     def _check_initialization(self):
-        pass
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
+
+    def copy(self):
+        cloned = MultiRCSAllocator(backend=self.backend)
+        if hasattr(self, "actuators") and self.actuators is not None:
+            cloned.set_actuators(list(self.actuators))
+        return cloned
+
+    def set_actuators(self, actuators: list):
+        super().set_actuators(actuators)
+        if self._cpp_impl is not None:
+            self._cpp_impl.set_actuators_from_python(actuators)
+            self._synced_actuators_ref = actuators
+            self._synced_actuators_len = len(actuators) if actuators is not None else 0
 
     def _allocate_vector(self, command, actuator_type, actuators):
         command = np.asarray(command, dtype=float)
@@ -237,6 +305,24 @@ class MultiRCSAllocator(ControlAllocatorBase):
         control_output : ControlOutput
             Control output containing the commanded force and torque vectors.
         """
+        if self._cpp_impl is not None:
+            actuators = self.actuators
+            act_len = len(actuators) if actuators is not None else 0
+            if (
+                self._synced_actuators_ref is not actuators
+                or self._synced_actuators_len != act_len
+            ):
+                self._cpp_impl.set_actuators_from_python(actuators)
+                self._synced_actuators_ref = actuators
+                self._synced_actuators_len = act_len
+            commands = self._cpp_impl.allocate_from_python(control_output)
+            for actuator in actuators:
+                actuator.set_command(0.0)
+            for actuator, cmd in zip(actuators, commands):
+                if cmd != 0.0:
+                    actuator.set_command(float(cmd))
+            return
+
         force_to_allocate = np.asarray(control_output.force,dtype=float)
         torque_to_allocate = np.asarray(control_output.torque,dtype=float)
     

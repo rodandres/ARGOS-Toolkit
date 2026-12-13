@@ -1,4 +1,6 @@
+from argos import _cpp
 from argos.controllers.controller_base import ControllerBase
+from argos.cpp.wrappers import cpp_ctrl_to_python
 import numpy as np
 from argos.math import quaternion_error as quat_error
 
@@ -46,7 +48,8 @@ class PDController(ControllerBase):
                  Kp_translational: float | np.ndarray,
                  Kd_translational: float | np.ndarray,
                  minimum_torque=None,
-                 maximum_torque=None):
+                 maximum_torque=None,
+                 backend: str = "cpp"):
 
         if isinstance(Kp_rotational, (int, float)):
             Kp_rotational = np.array([Kp_rotational] * 3)
@@ -63,10 +66,41 @@ class PDController(ControllerBase):
         self.Kd_translational = Kd_translational
         self.minimum_torque = minimum_torque
         self.maximum_torque = maximum_torque
+        self.backend = backend
+        self._cpp_impl = None
 
         super().__init__()
 
+        if (
+            self.backend == "cpp"
+            and self.Kp_rotational.shape == (3,)
+            and self.Kd_rotational.shape == (3,)
+            and self.Kp_translational.shape == (3,)
+            and self.Kd_translational.shape == (3,)
+        ):
+            self._cpp_impl = _cpp.CppPDController(
+                np.asarray(self.Kp_rotational, dtype=np.float64),
+                np.asarray(self.Kd_rotational, dtype=np.float64),
+                np.asarray(self.Kp_translational, dtype=np.float64),
+                np.asarray(self.Kd_translational, dtype=np.float64),
+                None if self.minimum_torque is None else float(self.minimum_torque),
+                None if self.maximum_torque is None else float(self.maximum_torque),
+            )
+
+    def copy(self):
+        return PDController(
+            Kp_rotational=self.Kp_rotational.copy(),
+            Kd_rotational=self.Kd_rotational.copy(),
+            Kp_translational=self.Kp_translational.copy(),
+            Kd_translational=self.Kd_translational.copy(),
+            minimum_torque=self.minimum_torque,
+            maximum_torque=self.maximum_torque,
+            backend=self.backend,
+        )
+
     def _check_initialization(self):
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
         if not isinstance(self.Kp_rotational, (int, float)):
             if not isinstance(self.Kp_rotational, np.ndarray):
                 raise TypeError("Kp_rotational must be a numeric value or a numpy array.")            
@@ -123,6 +157,11 @@ class PDController(ControllerBase):
         ControlOutput
             Control command containing the commanded force [N] and torque [N·m].
         """
+        if self._cpp_impl is not None:
+            return cpp_ctrl_to_python(
+                self._cpp_impl.compute_control_from_python(navigation_output, guidance_output)
+            )
+
         # ==========================================================
         # State retrieval
         # ==========================================================
@@ -258,6 +297,7 @@ class PDAttitudeController(ControllerBase):
         Kd: float | np.ndarray,
         minimum_torque: float | None = None,
         maximum_torque: float | None = None,
+        backend: str = "cpp",
     ):
         self.Kp = Kp
         self.Kd = Kd
@@ -269,11 +309,35 @@ class PDAttitudeController(ControllerBase):
 
         self.minimum_torque = minimum_torque
         self.maximum_torque = maximum_torque
+        self.backend = backend
+        self._cpp_impl = None
 
         super().__init__()
 
+        if (
+            self.backend == "cpp"
+            and self.Kp.shape == (3,)
+            and self.Kd.shape == (3,)
+        ):
+            self._cpp_impl = _cpp.CppPDAttitudeController(
+                np.asarray(self.Kp, dtype=np.float64),
+                np.asarray(self.Kd, dtype=np.float64),
+                None if self.minimum_torque is None else float(self.minimum_torque),
+                None if self.maximum_torque is None else float(self.maximum_torque),
+            )
+
+    def copy(self):
+        return PDAttitudeController(
+            Kp=self.Kp.copy(),
+            Kd=self.Kd.copy(),
+            minimum_torque=self.minimum_torque,
+            maximum_torque=self.maximum_torque,
+            backend=self.backend,
+        )
+
     def _check_initialization(self):
-        
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
         if not isinstance(self.Kp, np.ndarray):
             raise TypeError("Kp must be a numeric value or a numpy array.")            
 
@@ -322,6 +386,10 @@ class PDAttitudeController(ControllerBase):
             Control command containing zero translational force [N] and the
             commanded attitude-control torque [N·m].
         """
+        if self._cpp_impl is not None:
+            return cpp_ctrl_to_python(
+                self._cpp_impl.compute_control_from_python(navigation_output, guidance_output)
+            )
 
         # ==========================================================
         # State retrieval

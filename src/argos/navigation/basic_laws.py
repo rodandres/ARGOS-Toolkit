@@ -1,4 +1,6 @@
 import numpy as np
+from argos import _cpp
+from argos.cpp.wrappers import cpp_nav_to_python
 from argos.navigation.navigation_base import NavigationBase
 from argos.general.dataclasses import NavigationOutput, StateVariables
 
@@ -14,14 +16,26 @@ class IdealNavigation(NavigationBase):
     sensor_to_be_use : int, optional
         One-based index of the absolute sensor to use from the provided
         sensor list. Defaults to 1.
+    backend : {"cpp", "python"}, optional
+        Execution backend. Defaults to ``"cpp"``.
     """
-    def __init__(self, sensor_to_be_use=1):
-        super().__init__()        
+    def __init__(self, sensor_to_be_use=1, backend: str = "cpp"):
         self.sensor_to_be_use = sensor_to_be_use
+        self.backend = backend
+        self._cpp_impl = None
+        super().__init__()
+        if self.backend == "cpp":
+            self._cpp_impl = _cpp.CppIdealNavigation(int(self.sensor_to_be_use))
 
     def _check_initialization(self):
-        # No specific initialization checks for IdealNavigation
-        pass
+        if self.backend not in ("cpp", "python"):
+            raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
+
+    def copy(self):
+        return IdealNavigation(
+            sensor_to_be_use=self.sensor_to_be_use,
+            backend=self.backend,
+        )
 
     def estimate(self, sensors: list) -> NavigationOutput:
         """
@@ -45,7 +59,10 @@ class IdealNavigation(NavigationBase):
         ------
         ValueError
             If the requested absolute sensor is not present in ``sensors``.
-        """      
+        """
+        if self._cpp_impl is not None:
+            return cpp_nav_to_python(self._cpp_impl.estimate_from_python_sensors(sensors))
+
         absolute_sensor = None
         absolute_sensor_count = 0
 

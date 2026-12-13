@@ -238,6 +238,7 @@ It is organized by package:
 - [Cislunar Astrodynamics](api/cislunar_astrodynamics.md)
 - [Controllers](api/controllers.md)
 - [Core](api/core.md)
+- [C++ GNC SDK](api/cpp.md)
 - [Enviroments](api/enviroments.md)
 - [Faults](api/faults.md)
 - [General](api/general.md)

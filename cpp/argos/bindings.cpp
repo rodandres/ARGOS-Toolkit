@@ -3,6 +3,7 @@
 #include <pybind11/stl.h>
 
 #include "actuators/rcs_bank.hpp"
+#include "gnc/gnc_bindings.hpp"
 #include "propagators/propagator.hpp"
 #include "solvers/rk45.hpp"
 
@@ -1299,4 +1300,6 @@ PYBIND11_MODULE(_cpp, m)
         py::arg("adaptive"),
         py::arg("max_iter")
     );
+
+    argos::gnc::bind_gnc(m);
 }
