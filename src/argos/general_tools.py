@@ -442,12 +442,12 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
                 print(f"Exact match found at index {idx} for time {t}")
                 print("On same Chunk")
             return StateVariables(
-                position=spacecraft_history.true_position[idx],
-                velocity=spacecraft_history.true_velocity[idx],
-                acceleration=spacecraft_history.true_acceleration[idx],
-                attitude=spacecraft_history.true_attitude[idx],
-                angular_velocity=spacecraft_history.true_angular_velocity[idx],
-                angular_acceleration=spacecraft_history.true_angular_acceleration[idx],
+                position=spacecraft_history.true_position[idx].copy(),
+                velocity=spacecraft_history.true_velocity[idx].copy(),
+                acceleration=spacecraft_history.true_acceleration[idx].copy(),
+                attitude=spacecraft_history.true_attitude[idx].copy(),
+                angular_velocity=spacecraft_history.true_angular_velocity[idx].copy(),
+                angular_acceleration=spacecraft_history.true_angular_acceleration[idx].copy(),
                 translational_frame=spacecraft_history.true_state_translational_frame[idx],
                 rotational_frame=spacecraft_history.true_state_rotational_frame[idx],
             )            
@@ -543,12 +543,12 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
                 ):
                     # Exact match found in previous chunk
                     return StateVariables(
-                        position=chunk_data["true_position"][idx],
-                        velocity=chunk_data["true_velocity"][idx],
-                        acceleration=chunk_data["true_acceleration"][idx],
-                        attitude=chunk_data["true_attitude"][idx],
-                        angular_velocity=chunk_data["true_angular_velocity"][idx],
-                        angular_acceleration=chunk_data["true_angular_acceleration"][idx],
+                        position=chunk_data["true_position"][idx].copy(),
+                        velocity=chunk_data["true_velocity"][idx].copy(),
+                        acceleration=chunk_data["true_acceleration"][idx].copy(),
+                        attitude=chunk_data["true_attitude"][idx].copy(),
+                        angular_velocity=chunk_data["true_angular_velocity"][idx].copy(),
+                        angular_acceleration=chunk_data["true_angular_acceleration"][idx].copy(),
                         translational_frame=chunk_data["true_state_translational_frame"][idx],
                         rotational_frame=chunk_data["true_state_rotational_frame"][idx],
                     )
@@ -633,12 +633,12 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
             ):
                 # Exact match found in previous chunk
                 return StateVariables(
-                    position=chunk_data["true_position"][idx],
-                    velocity=chunk_data["true_velocity"][idx],
-                    acceleration=chunk_data["true_acceleration"][idx],
-                    attitude=chunk_data["true_attitude"][idx],
-                    angular_velocity=chunk_data["true_angular_velocity"][idx],
-                    angular_acceleration=chunk_data["true_angular_acceleration"][idx],
+                    position=chunk_data["true_position"][idx].copy(),
+                    velocity=chunk_data["true_velocity"][idx].copy(),
+                    acceleration=chunk_data["true_acceleration"][idx].copy(),
+                    attitude=chunk_data["true_attitude"][idx].copy(),
+                    angular_velocity=chunk_data["true_angular_velocity"][idx].copy(),
+                    angular_acceleration=chunk_data["true_angular_acceleration"][idx].copy(),
                     translational_frame=chunk_data["true_state_translational_frame"][idx],
                     rotational_frame=chunk_data["true_state_rotational_frame"][idx],
                 )

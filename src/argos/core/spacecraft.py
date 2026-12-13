@@ -298,10 +298,10 @@ class Spacecraft():
         self.spacecraft_data.perturbation_data.frame = state.rotational_frame        
 
     def _init_state_variables(self, initial_state: np.ndarray):
-        self.spacecraft_data.true_state.position = initial_state[0:3]
-        self.spacecraft_data.true_state.velocity = initial_state[3:6]
-        self.spacecraft_data.true_state.attitude = initial_state[6:10]
-        self.spacecraft_data.true_state.angular_velocity = initial_state[10:]        
+        self.spacecraft_data.true_state.position = np.array(initial_state[0:3], dtype=np.float64, copy=True)
+        self.spacecraft_data.true_state.velocity = np.array(initial_state[3:6], dtype=np.float64, copy=True)
+        self.spacecraft_data.true_state.attitude = np.array(initial_state[6:10], dtype=np.float64, copy=True)
+        self.spacecraft_data.true_state.angular_velocity = np.array(initial_state[10:], dtype=np.float64, copy=True)
 
     def _set_sensors_names(self):
         if not self.has_sensors:
@@ -444,7 +444,7 @@ class Spacecraft():
             print(f"Impulsive maneuver '{maneuver.name}' applied at time {self.spacecraft_data.t:.2f}s.")
             print(f"Delta-v: {maneuver.delta_v}")
             print(f"Previous velocity: {true_state.velocity}")
-        true_state.velocity += maneuver.delta_v
+        true_state.velocity = true_state.velocity + maneuver.delta_v
         if self.verbose:
             print(f"New velocity: {true_state.velocity}")            
 
@@ -660,32 +660,12 @@ class Spacecraft():
             self._build_actuation_backend()
 
         exerted = self.spacecraft_data.exerted_data
-        force = exerted.force
-        if not (
-            isinstance(force, np.ndarray)
-            and force.dtype == np.float64
-            and force.shape == (3,)
-            and force.flags.c_contiguous
-            and force.flags.writeable
-        ):
-            force = np.zeros(3, dtype=float)
-
-        torque = exerted.torque
-        if not (
-            isinstance(torque, np.ndarray)
-            and torque.dtype == np.float64
-            and torque.shape == (3,)
-            and torque.flags.c_contiguous
-            and torque.flags.writeable
-        ):
-            torque = np.zeros(3, dtype=float)
-
         t = float(self.spacecraft_data.t)
 
         if self._rcs_bank is not None:
             if self._rcs_faults_dirty or self._rcs_thrusters_with_faults:
                 self._sync_rcs_faults()
-            self._rcs_bank.update_and_sum_into(t, force, torque)
+            force, torque = self._rcs_bank.update_and_sum(t)
             if self._python_fault_rcs_entries:
                 for idx, act in self._python_fault_rcs_entries:
                     raw_f, raw_tau = self._rcs_bank.get_raw_output(idx)
@@ -696,8 +676,8 @@ class Spacecraft():
                     force += out.force
                     torque += out.torque
         else:
-            force[:] = 0.0
-            torque[:] = 0.0
+            force = np.zeros(3, dtype=np.float64)
+            torque = np.zeros(3, dtype=np.float64)
 
         if self._non_rcs_actuators:
             for actuator in self._non_rcs_actuators:

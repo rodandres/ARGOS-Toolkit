@@ -274,13 +274,13 @@ class AbsoluteSensor(SensorBase):
         """
         
 
-        parent_spacecraft_data_to_return = (            
-            self.spacecraft_data.true_state.position,
-            self.spacecraft_data.true_state.velocity,
-            self.spacecraft_data.true_state.acceleration,
-            self.spacecraft_data.true_state.attitude,
-            self.spacecraft_data.true_state.angular_velocity,
-            self.spacecraft_data.true_state.angular_acceleration
+        parent_spacecraft_data_to_return = (
+            self.spacecraft_data.true_state.position.copy(),
+            self.spacecraft_data.true_state.velocity.copy(),
+            self.spacecraft_data.true_state.acceleration.copy(),
+            self.spacecraft_data.true_state.attitude.copy(),
+            self.spacecraft_data.true_state.angular_velocity.copy(),
+            self.spacecraft_data.true_state.angular_acceleration.copy(),
         )
          
 
@@ -290,13 +290,13 @@ class AbsoluteSensor(SensorBase):
         if self.reference_spacecraft_name is not None:            
 
             reference_state = get_state_at(history= self.simulation_data.simulation_history, spacecraft_name=self.reference_spacecraft_name, t=self.spacecraft_data.t)
-            reference_spacecraft_data_to_return = (            
-                reference_state.position,
-                reference_state.velocity,
-                reference_state.acceleration,
-                reference_state.attitude,
-                reference_state.angular_velocity,
-                reference_state.angular_acceleration
+            reference_spacecraft_data_to_return = (
+                reference_state.position.copy(),
+                reference_state.velocity.copy(),
+                reference_state.acceleration.copy(),
+                reference_state.attitude.copy(),
+                reference_state.angular_velocity.copy(),
+                reference_state.angular_acceleration.copy(),
             )        
 
         else:

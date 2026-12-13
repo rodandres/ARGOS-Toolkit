@@ -28,15 +28,15 @@ _ZERO_VEC3 = np.zeros(3, dtype=np.float64)
 _ZERO_VEC3.flags.writeable = False
 
 
-def _ensure_writable_vec(arr, size: int) -> np.ndarray:
+def _copy_writable_vec(arr, size: int) -> np.ndarray:
+    """Return a fresh writable C-contiguous float64 copy to avoid mutating aliased buffers."""
     if (
         isinstance(arr, np.ndarray)
         and arr.dtype == np.float64
         and arr.shape == (size,)
         and arr.flags.c_contiguous
-        and arr.flags.writeable
     ):
-        return arr
+        return arr.copy()
     return np.ascontiguousarray(arr, dtype=np.float64).copy()
 
 
@@ -193,12 +193,12 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         t_end = min(t_now + dt, float(simulation_data.max_sim_time))
 
         # ================================================================
-        # Fast C++ in-place stepper path
+        # Fast C++ stepper path (copy-isolated outputs to prevent aliasing)
         # ================================================================
         if self.using_cpp:
-            q = _ensure_writable_vec(true_state.attitude, 4)
-            omega = _ensure_writable_vec(true_state.angular_velocity, 3)
-            alpha = _ensure_writable_vec(true_state.angular_acceleration, 3)
+            q = _copy_writable_vec(true_state.attitude, 4)
+            omega = _copy_writable_vec(true_state.angular_velocity, 3)
+            alpha = np.empty(3, dtype=np.float64)
 
             if do_profile:
                 t1_prof = perf_counter()
@@ -680,12 +680,12 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         t_end = min(t_now + dt, float(simulation_data.max_sim_time))
 
         # ================================================================
-        # Fast C++ in-place stepper path
+        # Fast C++ stepper path (copy-isolated outputs to prevent aliasing)
         # ================================================================
         if self.using_cpp:
-            position = _ensure_writable_vec(true_state.position, 3)
-            velocity = _ensure_writable_vec(true_state.velocity, 3)
-            acceleration = _ensure_writable_vec(true_state.acceleration, 3)
+            position = _copy_writable_vec(true_state.position, 3)
+            velocity = _copy_writable_vec(true_state.velocity, 3)
+            acceleration = np.empty(3, dtype=np.float64)
 
             if do_profile:
                 t1_prof = perf_counter()

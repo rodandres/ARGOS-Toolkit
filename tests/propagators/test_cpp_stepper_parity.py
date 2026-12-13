@@ -3,17 +3,24 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from argos import _cpp
+from argos.actuators.RCS import RCSThruster
+from argos.controllers.basic_laws import CustomControlAllocator, CustomController
 from argos.core.mission_manager import MissionManager, MissionPhase
 from argos.core.simulation import Simulation
 from argos.enviroments.environment_base import EnvironmentBase
 from argos.frames.frames import BODY_frame, CR3BP_ROTATING_frame, ECI_frame
 from argos.frames.frames_base import Frame
 from argos.frames.transform_manager import TransformsManager
+from argos.general.dataclasses import ControlOutput, GuidanceOutput, StateVariables
+from argos.guidance.basic_laws import CustomGuidanceLaw
+from argos.maneuvers.impulsive_maneuver import ImpulsiveManeuver
 from argos.math import quaternion_to_DCM
+from argos.navigation.basic_laws import IdealNavigation
 from argos.propagators.native_propagator import (
     NativeRotationalPropagator,
     NativeTranslationalPropagator,
 )
+from argos.sensors.generic_sensor import AbsoluteSensor
 from argos.solvers.solvers_base import (
     get_cpp_rk45_statistics,
     reset_solver_statistics,
@@ -323,4 +330,336 @@ def test_simulation_cpp_vs_python_parity_and_disturbance_torque(tmp_path):
         sc_py.spacecraft_data.true_state.angular_acceleration,
         rtol=1e-12,
         atol=1e-12,
+    )
+
+
+# ============================================================================
+# State-aliasing regression tests (AbsoluteSensor + CPP_RK45 + RCS actuation)
+# ============================================================================
+
+
+def test_cpp_stepper_and_actuation_do_not_mutate_held_references(tmp_path):
+    """Verify held true_state, sensor, navigation, and exerted_data arrays are never aliased."""
+    env = _ConstantTorqueEnv(np.array([0.04, -0.02, 0.01]))
+    sim = Simulation(
+        max_sim_time=1.0,
+        environment=env,
+        auto_save_csv=False,
+        history_data_file_path=str(tmp_path / "alias_check"),
+    )
+
+    sensor = AbsoluteSensor(sample_rate_freq=2.0, name="abs_sensor")  # 0.5 s period
+    thrusters = [
+        RCSThruster(
+            nominal_thrust=20.0,
+            position=np.array([0.0, 0.0, 0.0]),
+            direction=np.array([1.0, 0.0, 0.0]),
+            command_mode="bangbang",
+            activation_threshold=0.1,
+            name="thr_px",
+        ),
+        RCSThruster(
+            nominal_thrust=20.0,
+            position=np.array([0.0, 0.0, 0.0]),
+            direction=np.array([0.0, 1.0, 0.0]),
+            command_mode="bangbang",
+            activation_threshold=0.1,
+            name="thr_py",
+        ),
+    ]
+    phase = MissionPhase(
+        name="track",
+        translational_model=NativeTranslationalPropagator(
+            orbital_model="CR3BP",
+            integration_method="CPP_RK45",
+        ),
+        rotational_model=NativeRotationalPropagator(
+            integration_method="CPP_RK45",
+            propagation_frame=CR3BP_ROTATING_frame,
+        ),
+        navigation=IdealNavigation(),
+        dt_nav=0.5,
+        dt_propagation=0.05,
+    )
+
+    initial_pos = np.array([0.8 * 384400.0e3, 0.05 * 384400.0e3, 0.01 * 384400.0e3])
+    initial_vel = np.array([10.0, -110.0, -15.0])
+    initial_att = Rotation.from_euler("xyz", [0.1, -0.2, 0.3]).as_quat()
+    initial_omega = np.array([0.02, -0.03, 0.01])
+
+    sim.add_spacecraft(
+        name="Chaser",
+        mass=500.0,
+        initial_position=initial_pos,
+        initial_velocity=initial_vel,
+        initial_attitude=initial_att,
+        initial_angular_velocity=initial_omega,
+        inertia_tensor=np.diag([100.0, 120.0, 150.0]),
+        sensors=[sensor],
+        actuators=thrusters,
+        mission_manager=MissionManager(initial_phase=phase),
+    )
+
+    sim._init_simulation()
+    sc = sim.simulation_data.spacecrafts[0]
+    true_state = sc.spacecraft_data.true_state
+
+    # Initial sampling at t = 0.0 s (no faults on sensor)
+    assert not sensor.fault_injector.faults
+    sensor.update()
+    sc.update_navigation(sim.simulation_data)
+
+    # Capture live references to sensor, navigation, true_state, and exerted_data arrays
+    meas_sc = sensor.measurement[0]
+    old_meas_sc = sensor.old_measurement[0]
+    nav_sc = sc.spacecraft_data.navigation_data.spacecraft_state
+
+    held_true_refs = (
+        true_state.position,
+        true_state.velocity,
+        true_state.acceleration,
+        true_state.attitude,
+        true_state.angular_velocity,
+        true_state.angular_acceleration,
+    )
+    expected_t0 = tuple(arr.copy() for arr in held_true_refs)
+
+    for meas_arr, true_arr in zip(meas_sc, held_true_refs):
+        assert not np.shares_memory(meas_arr, true_arr)
+
+    thrusters[0].set_command(20.0)
+    sc.compute_actuation(sim.simulation_data)
+    held_force_t0 = sc.spacecraft_data.exerted_data.force
+    held_torque_t0 = sc.spacecraft_data.exerted_data.torque
+    expected_force_t0 = held_force_t0.copy()
+    expected_torque_t0 = held_torque_t0.copy()
+    np.testing.assert_allclose(expected_force_t0, np.array([20.0, 0.0, 0.0]))
+
+    # Advance 5 propagation substeps (dt = 0.05 s < sample_rate_sec = 0.5 s)
+    # including an impulsive maneuver and a change in thruster firing
+    maneuver = ImpulsiveManeuver(
+        name="dv_test",
+        time=0.05,
+        delta_v=np.array([0.0, 5.0, 0.0]),
+    )
+    for step in range(5):
+        if step == 1:
+            sc.apply_impulsive_maneuver(maneuver)
+            thrusters[0].set_command(0.0)
+            thrusters[1].set_command(20.0)
+            sc.compute_actuation(sim.simulation_data)
+
+        sc.translational_model.propagate(sc, sim.simulation_data, env)
+        sc.rotational_model.propagate(sc, sim.simulation_data, env)
+        sc.transforms_manager.invalidate_dynamic()
+        sc.spacecraft_data.t += 0.05
+        sc.spacecraft_data.tick += 1
+
+        # Non-sampling sensor update must retain the exact t = 0.0 s sample
+        sensor.update()
+
+    # True state and exerted force actually moved/changed
+    assert np.linalg.norm(true_state.position - expected_t0[0]) > 1.0
+    assert np.linalg.norm(true_state.velocity - expected_t0[1]) > 1.0
+    assert not np.allclose(true_state.attitude, expected_t0[3], rtol=0.0, atol=1e-6)
+    assert not np.allclose(true_state.angular_velocity, expected_t0[4], rtol=0.0, atol=1e-6)
+    np.testing.assert_allclose(sc.spacecraft_data.exerted_data.force, np.array([0.0, 20.0, 0.0]))
+
+    # Every previously held reference must be bit-for-bit untouched
+    for actual, expected in zip(held_true_refs, expected_t0):
+        np.testing.assert_array_equal(actual, expected)
+    for actual, expected in zip(meas_sc, expected_t0):
+        np.testing.assert_array_equal(actual, expected)
+    for actual, expected in zip(old_meas_sc, expected_t0):
+        np.testing.assert_array_equal(actual, expected)
+    for actual, expected in zip(sensor.measurement[0], expected_t0):
+        np.testing.assert_array_equal(actual, expected)
+
+    nav_arrays = (
+        nav_sc.position,
+        nav_sc.velocity,
+        nav_sc.acceleration,
+        nav_sc.attitude,
+        nav_sc.angular_velocity,
+        nav_sc.angular_acceleration,
+    )
+    for actual, expected in zip(nav_arrays, expected_t0):
+        np.testing.assert_array_equal(actual, expected)
+
+    np.testing.assert_array_equal(held_force_t0, expected_force_t0)
+    np.testing.assert_array_equal(held_torque_t0, expected_torque_t0)
+
+
+def test_closed_loop_absolute_sensor_cpp_vs_native_rk45_parity(tmp_path):
+    """Closed-loop CR3BP rendezvous with AbsoluteSensor (no faults) + RCS matches NATIVE_RK45."""
+    target_pos0 = np.array([0.8 * 384400.0e3, 0.05 * 384400.0e3, 0.01 * 384400.0e3])
+    target_vel0 = np.array([10.0, -106.9, -15.0])
+    chaser_pos0 = target_pos0 + np.array([5.0, -20.0, 2.0])
+    chaser_vel0 = target_vel0 + np.array([-0.1, 0.5, -0.05])
+
+    def guidance_fn(nav_data, sim_data):
+        return GuidanceOutput(
+            state=StateVariables(
+                position=nav_data.target_state.position.copy(),
+                velocity=nav_data.target_state.velocity.copy(),
+            ),
+            frame=CR3BP_ROTATING_frame,
+        )
+
+    def control_fn(nav_data, guid_data):
+        err_p = guid_data.state.position - nav_data.spacecraft_state.position
+        err_v = guid_data.state.velocity - nav_data.spacecraft_state.velocity
+        force = 2.0 * err_p + 10.0 * err_v
+        return ControlOutput(force=force, torque=np.zeros(3), frame=BODY_frame)
+
+    def allocate_fn(ctrl_out, actuators):
+        f = ctrl_out.force
+        actuators[0].set_command(max(0.0, float(f[0])))
+        actuators[1].set_command(max(0.0, float(-f[0])))
+        actuators[2].set_command(max(0.0, float(f[1])))
+        actuators[3].set_command(max(0.0, float(-f[1])))
+        actuators[4].set_command(max(0.0, float(f[2])))
+        actuators[5].set_command(max(0.0, float(-f[2])))
+
+    def make_rcs():
+        axes = [
+            ("px", [1.0, 0.0, 0.0]),
+            ("nx", [-1.0, 0.0, 0.0]),
+            ("py", [0.0, 1.0, 0.0]),
+            ("ny", [0.0, -1.0, 0.0]),
+            ("pz", [0.0, 0.0, 1.0]),
+            ("nz", [0.0, 0.0, -1.0]),
+        ]
+        return [
+            RCSThruster(
+                nominal_thrust=50.0,
+                position=np.zeros(3),
+                direction=np.array(d),
+                command_mode="PWM",
+                modulation_window=0.1,
+                minimum_on_time=0.01,
+                name=f"rcs_{name}",
+            )
+            for name, d in axes
+        ]
+
+    def run_sim(method):
+        env = _ConstantTorqueEnv(np.zeros(3))
+        sim = Simulation(
+            max_sim_time=2.0,
+            environment=env,
+            auto_save_csv=False,
+            history_data_file_path=str(tmp_path / f"closed_loop_{method}"),
+        )
+
+        target_phase = MissionPhase(
+            name="orbit",
+            translational_model=NativeTranslationalPropagator(
+                orbital_model="CR3BP",
+                integration_method=method,
+            ),
+            rotational_model=NativeRotationalPropagator(
+                integration_method=method,
+                propagation_frame=CR3BP_ROTATING_frame,
+            ),
+            dt_propagation=0.05,
+        )
+        sim.add_spacecraft(
+            name="Target",
+            mass=1000.0,
+            initial_position=target_pos0,
+            initial_velocity=target_vel0,
+            initial_attitude=np.array([0.0, 0.0, 0.0, 1.0]),
+            initial_angular_velocity=np.zeros(3),
+            inertia_tensor=np.diag([200.0, 200.0, 200.0]),
+            mission_manager=MissionManager(initial_phase=target_phase),
+        )
+
+        # Sensor samples at 2 Hz (0.5 s), while nav/guidance/control run at 10 Hz (0.1 s)
+        # and propagation runs at 20 Hz (0.05 s) -> exercises non-sampling control ticks.
+        chaser_sensor = AbsoluteSensor(sample_rate_freq=2.0, name="chaser_abs")
+        chaser_phase = MissionPhase(
+            name="rendezvous",
+            translational_model=NativeTranslationalPropagator(
+                orbital_model="CR3BP",
+                integration_method=method,
+            ),
+            rotational_model=NativeRotationalPropagator(
+                integration_method=method,
+                propagation_frame=CR3BP_ROTATING_frame,
+            ),
+            navigation=IdealNavigation(),
+            guidance=CustomGuidanceLaw(guidance_fn),
+            controller=CustomController(control_fn),
+            allocator=CustomControlAllocator(allocate_fn),
+            dt_nav=0.1,
+            dt_guid=0.1,
+            dt_control=0.1,
+            dt_propagation=0.05,
+        )
+        sim.add_spacecraft(
+            name="Chaser",
+            mass=500.0,
+            initial_position=chaser_pos0,
+            initial_velocity=chaser_vel0,
+            initial_attitude=np.array([0.0, 0.0, 0.0, 1.0]),
+            initial_angular_velocity=np.zeros(3),
+            inertia_tensor=np.diag([100.0, 120.0, 150.0]),
+            sensors=[chaser_sensor],
+            actuators=make_rcs(),
+            mission_manager=MissionManager(initial_phase=chaser_phase),
+            target_name="Target",
+        )
+        metadata = sim.simulate(profile=False)
+
+        chunk = np.load(f"{metadata.data_file_path}/Chaser_history_chunk_0.npz")
+        return sim.simulation_data.spacecrafts[1], dict(chunk)
+
+    sc_cpp, hist_cpp = run_sim("CPP_RK45")
+    sc_py, hist_py = run_sim("NATIVE_RK45")
+
+    # Between sensor samples (ticks 0..9, t = 0.00..0.45 s), estimated_sc_position must stay held
+    # at the t = 0.0 s sample rather than tracking live true_position.
+    for k in range(1, 10):
+        np.testing.assert_array_equal(
+            hist_cpp["estimated_sc_position"][k],
+            hist_cpp["estimated_sc_position"][0],
+        )
+        assert np.linalg.norm(
+            hist_cpp["true_position"][k] - hist_cpp["estimated_sc_position"][k]
+        ) > 1.0
+
+    # Full trajectory parity between CPP_RK45 and NATIVE_RK45 across all closed-loop channels
+    np.testing.assert_allclose(hist_cpp["true_position"], hist_py["true_position"], rtol=1e-11, atol=1e-9)
+    np.testing.assert_allclose(hist_cpp["true_velocity"], hist_py["true_velocity"], rtol=1e-11, atol=1e-9)
+    np.testing.assert_allclose(
+        hist_cpp["estimated_sc_position"],
+        hist_py["estimated_sc_position"],
+        rtol=1e-11,
+        atol=1e-9,
+    )
+    np.testing.assert_allclose(
+        hist_cpp["estimated_target_position"],
+        hist_py["estimated_target_position"],
+        rtol=1e-11,
+        atol=1e-9,
+    )
+    np.testing.assert_allclose(hist_cpp["control_force"], hist_py["control_force"], rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(
+        hist_cpp["current_force_exerted"],
+        hist_py["current_force_exerted"],
+        rtol=1e-12,
+        atol=1e-12,
+    )
+    np.testing.assert_allclose(
+        sc_cpp.spacecraft_data.true_state.position,
+        sc_py.spacecraft_data.true_state.position,
+        rtol=1e-11,
+        atol=1e-9,
+    )
+    np.testing.assert_allclose(
+        sc_cpp.spacecraft_data.true_state.velocity,
+        sc_py.spacecraft_data.true_state.velocity,
+        rtol=1e-11,
+        atol=1e-9,
     )
