@@ -4,6 +4,7 @@
 
 #include "actuators/rcs_bank.hpp"
 #include "gnc/gnc_bindings.hpp"
+#include "mission/mission_bindings.hpp"
 #include "propagators/propagator.hpp"
 #include "solvers/rk45.hpp"
 
@@ -1302,4 +1303,5 @@ PYBIND11_MODULE(_cpp, m)
     );
 
     argos::gnc::bind_gnc(m);
+    argos::mission::bind_mission(m);
 }

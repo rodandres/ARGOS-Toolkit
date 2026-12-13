@@ -463,3 +463,17 @@ def load_allocator(
     build_kwargs, merged_params = _split_build_and_params(params, kwargs)
     lib_path = _resolve_library_path(path_or_sources, build_kwargs)
     return CppControlAllocator.from_library(lib_path, params=merged_params)
+
+
+def load_transition(
+    path_or_sources: str | os.PathLike | Sequence[str | os.PathLike],
+    *,
+    params: dict | None = None,
+    **kwargs,
+):
+    """Load a C++ MissionManager transition plugin from a ``.cpp`` source file (JIT-compiled & cached) or shared library."""
+    from argos.core.transitions import CppTransitionCondition
+
+    build_kwargs, merged_params = _split_build_and_params(params, kwargs)
+    lib_path = _resolve_library_path(path_or_sources, build_kwargs)
+    return CppTransitionCondition.from_library(lib_path, params=merged_params)

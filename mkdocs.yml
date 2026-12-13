@@ -31,6 +31,7 @@ nav:
   - Home: index.md
   - Guides:
       - C++ GNC & Custom Algorithms: guides/cpp_gnc.md
+      - C++ MissionManager & Transitions: guides/cpp_mission_manager.md
   - API Reference:
       - Overview: api/index.md
       - Actuators: api/actuators.md

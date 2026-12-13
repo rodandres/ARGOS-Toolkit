@@ -212,6 +212,20 @@ std::shared_ptr<ControlAllocatorBase> load_allocator_plugin(
     );
 }
 
+std::shared_ptr<argos::mission::TransitionConditionBase> load_transition_plugin(
+    const std::string& library_path,
+    const Params& params
+) {
+    return load_plugin_impl<argos::mission::TransitionConditionBase>(
+        library_path,
+        params,
+        "argos_transition_abi_version",
+        "argos_create_transition",
+        "argos_destroy_transition",
+        "argos_free_transition_error"
+    );
+}
+
 std::shared_ptr<NavigationBase> clone_navigation(const std::shared_ptr<NavigationBase>& ptr) {
     return clone_impl(ptr);
 }
@@ -225,6 +239,12 @@ std::shared_ptr<ControllerBase> clone_controller(const std::shared_ptr<Controlle
 }
 
 std::shared_ptr<ControlAllocatorBase> clone_allocator(const std::shared_ptr<ControlAllocatorBase>& ptr) {
+    return clone_impl(ptr);
+}
+
+std::shared_ptr<argos::mission::TransitionConditionBase> clone_transition(
+    const std::shared_ptr<argos::mission::TransitionConditionBase>& ptr
+) {
     return clone_impl(ptr);
 }
 

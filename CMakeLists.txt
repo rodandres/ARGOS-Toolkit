@@ -18,6 +18,9 @@ pybind11_add_module(_cpp
     cpp/argos/gnc/gnc_bindings.cpp
     cpp/argos/gnc/pipeline.cpp
     cpp/argos/gnc/plugin_loader.cpp
+    cpp/argos/mission/builtins.cpp
+    cpp/argos/mission/mission_bindings.cpp
+    cpp/argos/mission/mission_manager.cpp
     cpp/argos/solvers/rk45.cpp
     cpp/argos/propagators/dynamic_models.cpp
     cpp/argos/propagators/dynamics_factory.cpp

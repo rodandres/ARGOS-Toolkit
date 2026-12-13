@@ -4,6 +4,7 @@
 #include "argos/gnc/controller_base.hpp"
 #include "argos/gnc/guidance_base.hpp"
 #include "argos/gnc/navigation_base.hpp"
+#include "argos/mission/transition_base.hpp"
 #include "argos/params.hpp"
 
 #include <cstring>
@@ -146,6 +147,31 @@ BaseType* create_plugin_instance(
     }                                                                          \
     ARGOS_PLUGIN_EXPORT void argos_destroy_allocator(                          \
         ::argos::gnc::ControlAllocatorBase* ptr                                \
+    ) {                                                                        \
+        delete ptr;                                                            \
+    }                                                                          \
+    }
+
+#define ARGOS_REGISTER_TRANSITION(ClassName)                                   \
+    extern "C" {                                                               \
+    ARGOS_PLUGIN_EXPORT int argos_transition_abi_version() {                   \
+        return ARGOS_PLUGIN_ABI_VERSION;                                       \
+    }                                                                          \
+    ARGOS_PLUGIN_EXPORT void argos_free_transition_error(char* msg) {          \
+        delete[] msg;                                                          \
+    }                                                                          \
+    ARGOS_PLUGIN_EXPORT ::argos::mission::TransitionConditionBase*             \
+    argos_create_transition(                                                   \
+        const ::argos::gnc::Params* params,                                    \
+        char** error_out                                                       \
+    ) {                                                                        \
+        return ::argos::gnc::detail::create_plugin_instance<                   \
+            ::argos::mission::TransitionConditionBase, ClassName>(             \
+            params, error_out                                                  \
+        );                                                                     \
+    }                                                                          \
+    ARGOS_PLUGIN_EXPORT void argos_destroy_transition(                         \
+        ::argos::mission::TransitionConditionBase* ptr                         \
     ) {                                                                        \
         delete ptr;                                                            \
     }                                                                          \

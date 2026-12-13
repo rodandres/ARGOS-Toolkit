@@ -4,6 +4,10 @@
 
 ::: argos.core.mission_manager
 
+## Transitions
+
+::: argos.core.transitions
+
 ## Simulation
 
 ::: argos.core.simulation

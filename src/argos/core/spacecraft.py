@@ -485,7 +485,10 @@ class Spacecraft():
         if self.has_mission_manager is False:
             return
 
-        phase_changed, update_info = self.mission_manager.update(simulation_data)
+        phase_changed, update_info = self.mission_manager.update(
+            simulation_data,
+            spacecraft=self,
+        )
         
         if phase_changed:
             self._check_and_update_phase_info(self.mission_manager.current_phase, update_info)            
