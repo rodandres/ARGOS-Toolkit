@@ -27,6 +27,8 @@ void CppMissionManager::add_cpp_transition(
         throw std::invalid_argument("C++ transition condition must not be null.");
     }
     auto& edges = transitions_[from_phase];
+    const std::uint32_t req = condition->required_context_fields();
+    phase_required_fields_[from_phase] |= req;
     edges.push_back(TransitionEdge{
         transition_name,
         target_phase,
@@ -75,6 +77,14 @@ bool CppMissionManager::can_fast_path_current_phase() const {
     return true;
 }
 
+std::uint32_t CppMissionManager::current_phase_required_fields() const noexcept {
+    const auto it = phase_required_fields_.find(current_phase_);
+    if (it == phase_required_fields_.end()) {
+        return static_cast<std::uint32_t>(ContextField::ALL);
+    }
+    return it->second;
+}
+
 void CppMissionManager::fire_on_phase_enter(
     const std::string& phase_name,
     const TransitionContext& base_ctx
@@ -103,21 +113,26 @@ std::optional<TransitionFireResult> CppMissionManager::evaluate_cpp_transitions(
         return std::nullopt;
     }
 
-    TransitionContext eval_ctx = ctx;
-    eval_ctx.current_phase_name = current_phase_;
-    eval_ctx.phase_entry_time = phase_entry_time_;
-    eval_ctx.time_in_phase = eval_ctx.t - phase_entry_time_;
+    const TransitionContext* eval_ptr = &ctx;
+    TransitionContext local_ctx;
+    if (ctx.current_phase_name != current_phase_ || ctx.phase_entry_time != phase_entry_time_) {
+        local_ctx = ctx;
+        local_ctx.current_phase_name = current_phase_;
+        local_ctx.phase_entry_time = phase_entry_time_;
+        local_ctx.time_in_phase = local_ctx.t - phase_entry_time_;
+        eval_ptr = &local_ctx;
+    }
 
     for (auto& edge : it->second) {
-        if (!edge.is_python && edge.condition && edge.condition->evaluate(eval_ctx)) {
+        if (!edge.is_python && edge.condition && edge.condition->evaluate(*eval_ptr)) {
             TransitionFireResult res{
                 current_phase_,
                 edge.target_phase,
                 edge.name,
             };
             current_phase_ = edge.target_phase;
-            phase_entry_time_ = eval_ctx.t;
-            fire_on_phase_enter(current_phase_, eval_ctx);
+            phase_entry_time_ = eval_ptr->t;
+            fire_on_phase_enter(current_phase_, *eval_ptr);
             return res;
         }
     }

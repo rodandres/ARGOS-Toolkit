@@ -11,6 +11,33 @@
 namespace argos::mission {
 
 /**
+ * Bitmask flags declaring which TransitionContext fields a condition reads.
+ * Conditions that override required_context_fields() allow CppMissionManager
+ * to skip marshaling unused Python telemetry on every simulation tick.
+ */
+enum class ContextField : std::uint32_t {
+    NONE              = 0u,
+    SELF_TRUE_STATE   = 1u << 0,
+    SELF_NAVIGATION   = 1u << 1,
+    SELF_GUIDANCE     = 1u << 2,
+    SELF_CONTROL      = 1u << 3,
+    SELF_EXERTED      = 1u << 4,
+    OTHER_SPACECRAFTS = 1u << 5,
+    MASS_INERTIA      = 1u << 6,
+    ALL               = 0xFFFFFFFFu,
+};
+
+constexpr std::uint32_t operator|(ContextField a, ContextField b) noexcept {
+    return static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b);
+}
+constexpr std::uint32_t operator|(std::uint32_t a, ContextField b) noexcept {
+    return a | static_cast<std::uint32_t>(b);
+}
+constexpr bool has_context_field(std::uint32_t mask, ContextField f) noexcept {
+    return (mask & static_cast<std::uint32_t>(f)) != 0u;
+}
+
+/**
  * Pure-C++ telemetry snapshot of the owning spacecraft for mission transitions.
  */
 struct SpacecraftTelemetry {
@@ -71,6 +98,14 @@ public:
      * Evaluate whether the transition should trigger at the current tick.
      */
     virtual bool evaluate(const TransitionContext& ctx) = 0;
+
+    /**
+     * Declare which TransitionContext fields this condition reads.
+     * Defaults to ContextField::ALL for full backward compatibility.
+     */
+    virtual std::uint32_t required_context_fields() const noexcept {
+        return static_cast<std::uint32_t>(ContextField::ALL);
+    }
 };
 
 }  // namespace argos::mission

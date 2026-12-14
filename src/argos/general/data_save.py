@@ -926,43 +926,59 @@ def save_simulation_history_csv(
                     )
 
                 # ==============================================================
-                # Write CSV
+                # Write CSV (vectorized via pandas when available, csv fallback)
                 # ==============================================================
 
-                with open(
-                    output_file,
-                    "a" if not first_chunk else "w",
-                    newline="",
-                    encoding="utf-8",
-                ) as file:
+                try:
+                    import pandas as _pd
+                except ImportError:
+                    _pd = None
 
-                    writer = csv.writer(file)
+                if _pd is not None:
+                    col_data = {}
+                    col_idx = 0
+                    for array in arrays:
+                        if array.ndim == 1:
+                            col_data[columns[col_idx]] = array
+                            col_idx += 1
+                        else:
+                            for j in range(array.shape[1]):
+                                col_data[columns[col_idx]] = array[:, j]
+                                col_idx += 1
+                    df = _pd.DataFrame(col_data, copy=False)
+                    df.to_csv(
+                        output_file,
+                        mode="w" if first_chunk else "a",
+                        header=first_chunk,
+                        index=False,
+                    )
+                else:
+                    with open(
+                        output_file,
+                        "a" if not first_chunk else "w",
+                        newline="",
+                        encoding="utf-8",
+                    ) as file:
 
-                    # ----------------------------------------------------------
-                    # Header
-                    # ----------------------------------------------------------
+                        writer = csv.writer(file)
 
-                    if first_chunk:
-                        writer.writerow(columns)
+                        if first_chunk:
+                            writer.writerow(columns)
 
-                    # ----------------------------------------------------------
-                    # Data rows
-                    # ----------------------------------------------------------
+                        for row_index in range(number_of_records):
 
-                    for row_index in range(number_of_records):
+                            row = []
 
-                        row = []
+                            for array in arrays:
 
-                        for array in arrays:
+                                values = array[row_index]
 
-                            values = array[row_index]
+                                if np.ndim(values) == 0:
+                                    row.append(values.item())
+                                else:
+                                    row.extend(values.tolist())
 
-                            if np.ndim(values) == 0:
-                                row.append(values.item())
-                            else:
-                                row.extend(values.tolist())
-
-                        writer.writerow(row)
+                            writer.writerow(row)
 
             first_chunk = False
 

@@ -30,7 +30,62 @@ using argos::gnc::SpacecraftSnapshot;
 using argos::gnc::StateVariables;
 using argos::gnc::Vec3;
 
-Vec3 py_to_vec3(py::handle obj, const char* name) {
+// Interned attribute name cache for zero-allocation CPython attribute lookups
+struct AttrKeys {
+    py::str t{"t"};
+    py::str dt_master{"dt_master"};
+    py::str tick{"tick"};
+    py::str max_sim_time{"max_sim_time"};
+    py::str spacecrafts{"spacecrafts"};
+    py::str name{"name"};
+    py::str mass{"mass"};
+    py::str inertia_tensor{"inertia_tensor"};
+    py::str inertia_tensor_inv{"inertia_tensor_inv"};
+    py::str spacecraft_data{"spacecraft_data"};
+    py::str true_state{"true_state"};
+    py::str target_name{"target_name"};
+    py::str navigation_data{"navigation_data"};
+    py::str guidance_data{"guidance_data"};
+    py::str control_data{"control_data"};
+    py::str exerted_data{"exerted_data"};
+    py::str spacecraft_state{"spacecraft_state"};
+    py::str target_state{"target_state"};
+    py::str state{"state"};
+    py::str frame{"frame"};
+    py::str position{"position"};
+    py::str velocity{"velocity"};
+    py::str acceleration{"acceleration"};
+    py::str attitude{"attitude"};
+    py::str angular_velocity{"angular_velocity"};
+    py::str angular_acceleration{"angular_acceleration"};
+    py::str translational_frame{"translational_frame"};
+    py::str rotational_frame{"rotational_frame"};
+    py::str force{"force"};
+    py::str torque{"torque"};
+};
+
+const AttrKeys& attr_keys() {
+    static AttrKeys* keys = new AttrKeys();
+    return *keys;
+}
+
+inline py::object getattr_opt(py::handle obj, const py::str& key) {
+    PyObject* res = PyObject_GetAttr(obj.ptr(), key.ptr());
+    if (!res) {
+        PyErr_Clear();
+        return py::none();
+    }
+    return py::reinterpret_steal<py::object>(res);
+}
+
+inline Vec3 py_to_vec3(py::handle obj, const char* name) {
+    if (py::isinstance<py::array_t<double, py::array::c_style>>(obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double, py::array::c_style>>(obj);
+        if (arr.ndim() == 1 && arr.shape(0) == 3) {
+            const double* p = arr.data();
+            return {p[0], p[1], p[2]};
+        }
+    }
     py::array_t<double, py::array::c_style | py::array::forcecast> arr =
         py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(obj);
     if (!arr || arr.ndim() != 1 || arr.shape(0) != 3) {
@@ -42,7 +97,14 @@ Vec3 py_to_vec3(py::handle obj, const char* name) {
     return {p[0], p[1], p[2]};
 }
 
-Quat py_to_quat(py::handle obj, const char* name) {
+inline Quat py_to_quat(py::handle obj, const char* name) {
+    if (py::isinstance<py::array_t<double, py::array::c_style>>(obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double, py::array::c_style>>(obj);
+        if (arr.ndim() == 1 && arr.shape(0) == 4) {
+            const double* p = arr.data();
+            return {p[0], p[1], p[2], p[3]};
+        }
+    }
     py::array_t<double, py::array::c_style | py::array::forcecast> arr =
         py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(obj);
     if (!arr || arr.ndim() != 1 || arr.shape(0) != 4) {
@@ -54,7 +116,14 @@ Quat py_to_quat(py::handle obj, const char* name) {
     return {p[0], p[1], p[2], p[3]};
 }
 
-Mat3 py_to_mat3(py::handle obj, const char* name) {
+inline Mat3 py_to_mat3(py::handle obj, const char* name) {
+    if (py::isinstance<py::array_t<double, py::array::c_style>>(obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double, py::array::c_style>>(obj);
+        if (arr.ndim() == 2 && arr.shape(0) == 3 && arr.shape(1) == 3) {
+            const double* p = arr.data();
+            return {{{p[0], p[1], p[2]}, {p[3], p[4], p[5]}, {p[6], p[7], p[8]}}};
+        }
+    }
     py::array_t<double, py::array::c_style | py::array::forcecast> arr =
         py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(obj);
     if (!arr || arr.ndim() != 2 || arr.shape(0) != 3 || arr.shape(1) != 3) {
@@ -73,40 +142,44 @@ std::string frame_name_from_py(py::handle frame_obj) {
     if (py::isinstance<py::str>(frame_obj)) {
         return frame_obj.cast<std::string>();
     }
-    if (py::hasattr(frame_obj, "name")) {
-        return frame_obj.attr("name").cast<std::string>();
+    py::object nm = getattr_opt(frame_obj, attr_keys().name);
+    if (!nm.is_none()) {
+        return nm.cast<std::string>();
     }
     return "NONE";
 }
 
-StateVariables py_state_to_cpp(py::handle obj) {
+StateVariables py_state_to_cpp(py::handle obj, bool include_frames_and_accel = true) {
     StateVariables s{};
     if (!obj || obj.is_none()) {
         return s;
     }
-    if (py::hasattr(obj, "position") && !obj.attr("position").is_none()) {
-        s.position = py_to_vec3(obj.attr("position"), "position");
+    const auto& k = attr_keys();
+    if (py::object v = getattr_opt(obj, k.position); !v.is_none()) {
+        s.position = py_to_vec3(v, "position");
     }
-    if (py::hasattr(obj, "velocity") && !obj.attr("velocity").is_none()) {
-        s.velocity = py_to_vec3(obj.attr("velocity"), "velocity");
+    if (py::object v = getattr_opt(obj, k.velocity); !v.is_none()) {
+        s.velocity = py_to_vec3(v, "velocity");
     }
-    if (py::hasattr(obj, "acceleration") && !obj.attr("acceleration").is_none()) {
-        s.acceleration = py_to_vec3(obj.attr("acceleration"), "acceleration");
+    if (py::object v = getattr_opt(obj, k.attitude); !v.is_none()) {
+        s.attitude = py_to_quat(v, "attitude");
     }
-    if (py::hasattr(obj, "attitude") && !obj.attr("attitude").is_none()) {
-        s.attitude = py_to_quat(obj.attr("attitude"), "attitude");
+    if (py::object v = getattr_opt(obj, k.angular_velocity); !v.is_none()) {
+        s.angular_velocity = py_to_vec3(v, "angular_velocity");
     }
-    if (py::hasattr(obj, "angular_velocity") && !obj.attr("angular_velocity").is_none()) {
-        s.angular_velocity = py_to_vec3(obj.attr("angular_velocity"), "angular_velocity");
-    }
-    if (py::hasattr(obj, "angular_acceleration") && !obj.attr("angular_acceleration").is_none()) {
-        s.angular_acceleration = py_to_vec3(obj.attr("angular_acceleration"), "angular_acceleration");
-    }
-    if (py::hasattr(obj, "translational_frame")) {
-        s.translational_frame = frame_name_from_py(obj.attr("translational_frame"));
-    }
-    if (py::hasattr(obj, "rotational_frame")) {
-        s.rotational_frame = frame_name_from_py(obj.attr("rotational_frame"));
+    if (include_frames_and_accel) {
+        if (py::object v = getattr_opt(obj, k.acceleration); !v.is_none()) {
+            s.acceleration = py_to_vec3(v, "acceleration");
+        }
+        if (py::object v = getattr_opt(obj, k.angular_acceleration); !v.is_none()) {
+            s.angular_acceleration = py_to_vec3(v, "angular_acceleration");
+        }
+        if (py::object v = getattr_opt(obj, k.translational_frame); !v.is_none()) {
+            s.translational_frame = frame_name_from_py(v);
+        }
+        if (py::object v = getattr_opt(obj, k.rotational_frame); !v.is_none()) {
+            s.rotational_frame = frame_name_from_py(v);
+        }
     }
     return s;
 }
@@ -116,14 +189,11 @@ NavigationOutput py_nav_to_cpp(py::handle obj) {
     if (!obj || obj.is_none()) {
         return out;
     }
-    if (py::hasattr(obj, "spacecraft_state")) {
-        out.spacecraft_state = py_state_to_cpp(obj.attr("spacecraft_state"));
-    }
-    if (py::hasattr(obj, "target_state")) {
-        out.target_state = py_state_to_cpp(obj.attr("target_state"));
-    }
-    if (py::hasattr(obj, "frame")) {
-        out.frame = frame_name_from_py(obj.attr("frame"));
+    const auto& k = attr_keys();
+    out.spacecraft_state = py_state_to_cpp(getattr_opt(obj, k.spacecraft_state), false);
+    out.target_state = py_state_to_cpp(getattr_opt(obj, k.target_state), false);
+    if (py::object v = getattr_opt(obj, k.frame); !v.is_none()) {
+        out.frame = frame_name_from_py(v);
     }
     return out;
 }
@@ -133,11 +203,10 @@ GuidanceOutput py_guid_to_cpp(py::handle obj) {
     if (!obj || obj.is_none()) {
         return out;
     }
-    if (py::hasattr(obj, "state")) {
-        out.state = py_state_to_cpp(obj.attr("state"));
-    }
-    if (py::hasattr(obj, "frame")) {
-        out.frame = frame_name_from_py(obj.attr("frame"));
+    const auto& k = attr_keys();
+    out.state = py_state_to_cpp(getattr_opt(obj, k.state), true);
+    if (py::object v = getattr_opt(obj, k.frame); !v.is_none()) {
+        out.frame = frame_name_from_py(v);
     }
     return out;
 }
@@ -147,133 +216,259 @@ ControlOutput py_ctrl_to_cpp(py::handle obj) {
     if (!obj || obj.is_none()) {
         return out;
     }
-    if (py::hasattr(obj, "force") && !obj.attr("force").is_none()) {
-        out.force = py_to_vec3(obj.attr("force"), "force");
+    const auto& k = attr_keys();
+    if (py::object v = getattr_opt(obj, k.force); !v.is_none()) {
+        out.force = py_to_vec3(v, "force");
     }
-    if (py::hasattr(obj, "torque") && !obj.attr("torque").is_none()) {
-        out.torque = py_to_vec3(obj.attr("torque"), "torque");
+    if (py::object v = getattr_opt(obj, k.torque); !v.is_none()) {
+        out.torque = py_to_vec3(v, "torque");
     }
-    if (py::hasattr(obj, "frame")) {
-        out.frame = frame_name_from_py(obj.attr("frame"));
+    if (py::object v = getattr_opt(obj, k.frame); !v.is_none()) {
+        out.frame = frame_name_from_py(v);
     }
     return out;
 }
 
-SpacecraftSnapshot py_spacecraft_to_snapshot(py::handle sc) {
+SpacecraftSnapshot py_spacecraft_to_snapshot(
+    py::handle sc,
+    bool include_mass_inertia = true,
+    bool include_true_state = true
+) {
     SpacecraftSnapshot snap{};
     if (!sc || sc.is_none()) {
         return snap;
     }
-    if (py::hasattr(sc, "name") && !sc.attr("name").is_none()) {
-        snap.name = sc.attr("name").cast<std::string>();
+    const auto& k = attr_keys();
+    if (py::object v = getattr_opt(sc, k.name); !v.is_none()) {
+        snap.name = v.cast<std::string>();
     }
-    if (py::hasattr(sc, "mass") && !sc.attr("mass").is_none()) {
-        snap.mass = sc.attr("mass").cast<double>();
-    }
-    if (py::hasattr(sc, "inertia_tensor") && !sc.attr("inertia_tensor").is_none()) {
-        snap.inertia_tensor = py_to_mat3(sc.attr("inertia_tensor"), "inertia_tensor");
-    }
-    if (py::hasattr(sc, "inertia_tensor_inv") && !sc.attr("inertia_tensor_inv").is_none()) {
-        snap.inertia_tensor_inv = py_to_mat3(sc.attr("inertia_tensor_inv"), "inertia_tensor_inv");
-    }
-    if (py::hasattr(sc, "spacecraft_data") && !sc.attr("spacecraft_data").is_none()) {
-        py::object sd = sc.attr("spacecraft_data");
-        if (py::hasattr(sd, "t") && !sd.attr("t").is_none()) {
-            snap.t = sd.attr("t").cast<double>();
+    if (include_mass_inertia) {
+        if (py::object v = getattr_opt(sc, k.mass); !v.is_none()) {
+            snap.mass = v.cast<double>();
         }
-        if (py::hasattr(sd, "tick") && !sd.attr("tick").is_none()) {
-            snap.tick = sd.attr("tick").cast<std::uint64_t>();
+        if (py::object v = getattr_opt(sc, k.inertia_tensor); !v.is_none()) {
+            snap.inertia_tensor = py_to_mat3(v, "inertia_tensor");
         }
-        if (py::hasattr(sd, "true_state")) {
-            snap.true_state = py_state_to_cpp(sd.attr("true_state"));
+        if (py::object v = getattr_opt(sc, k.inertia_tensor_inv); !v.is_none()) {
+            snap.inertia_tensor_inv = py_to_mat3(v, "inertia_tensor_inv");
         }
-        if (py::hasattr(sd, "target_name") && !sd.attr("target_name").is_none()) {
-            snap.target_name = sd.attr("target_name").cast<std::string>();
+    }
+    if (py::object sd = getattr_opt(sc, k.spacecraft_data); !sd.is_none()) {
+        if (py::object v = getattr_opt(sd, k.t); !v.is_none()) {
+            snap.t = v.cast<double>();
+        }
+        if (py::object v = getattr_opt(sd, k.tick); !v.is_none()) {
+            snap.tick = v.cast<std::uint64_t>();
+        }
+        if (include_true_state) {
+            if (py::object v = getattr_opt(sd, k.true_state); !v.is_none()) {
+                snap.true_state = py_state_to_cpp(v, false);
+            }
+        }
+        if (py::object v = getattr_opt(sd, k.target_name); !v.is_none()) {
+            snap.target_name = v.cast<std::string>();
         }
     }
     return snap;
 }
 
-SpacecraftTelemetry py_spacecraft_to_telemetry(py::handle sc) {
-    SpacecraftTelemetry tel{};
-    if (!sc || sc.is_none()) {
-        return tel;
-    }
-    tel.snapshot = py_spacecraft_to_snapshot(sc);
-    if (py::hasattr(sc, "spacecraft_data") && !sc.attr("spacecraft_data").is_none()) {
-        py::object sd = sc.attr("spacecraft_data");
-        if (py::hasattr(sd, "navigation_data")) {
-            tel.navigation_data = py_nav_to_cpp(sd.attr("navigation_data"));
-        }
-        if (py::hasattr(sd, "guidance_data")) {
-            tel.guidance_data = py_guid_to_cpp(sd.attr("guidance_data"));
-        }
-        if (py::hasattr(sd, "control_data")) {
-            tel.control_data = py_ctrl_to_cpp(sd.attr("control_data"));
-        }
-        if (py::hasattr(sd, "exerted_data") && !sd.attr("exerted_data").is_none()) {
-            py::object ex = sd.attr("exerted_data");
-            if (py::hasattr(ex, "force") && !ex.attr("force").is_none()) {
-                tel.exerted_force = py_to_vec3(ex.attr("force"), "exerted_force");
-            }
-            if (py::hasattr(ex, "torque") && !ex.attr("torque").is_none()) {
-                tel.exerted_torque = py_to_vec3(ex.attr("torque"), "exerted_torque");
-            }
+// Per-CppMissionManager pointer-identity cache (skips re-converting unchanged Nav/Guid/Ctrl objects)
+struct MissionBindingCache {
+    py::object last_nav_obj = py::none();
+    NavigationOutput last_nav_cpp{};
+    py::object last_guid_obj = py::none();
+    GuidanceOutput last_guid_cpp{};
+    py::object last_ctrl_obj = py::none();
+    ControlOutput last_ctrl_cpp{};
+
+    ~MissionBindingCache() {
+        if (!Py_IsInitialized()) {
+            last_nav_obj.release();
+            last_guid_obj.release();
+            last_ctrl_obj.release();
         }
     }
-    return tel;
+};
+
+MissionBindingCache& get_binding_cache(CppMissionManager& mm) {
+    auto& slot = mm.binding_cache();
+    if (!slot) {
+        slot = std::make_shared<MissionBindingCache>();
+    }
+    return *static_cast<MissionBindingCache*>(slot.get());
+}
+
+void fill_transition_context_from_python(
+    TransitionContext& ctx,
+    MissionBindingCache* cache,
+    py::handle sim_data,
+    py::handle self_sc,
+    const std::string& current_phase_name,
+    double phase_entry_time,
+    std::uint32_t fields_mask
+) {
+    const auto& k = attr_keys();
+    ctx.current_phase_name = current_phase_name;
+    ctx.phase_entry_time = phase_entry_time;
+
+    const bool need_true = has_context_field(fields_mask, ContextField::SELF_TRUE_STATE);
+    const bool need_nav = has_context_field(fields_mask, ContextField::SELF_NAVIGATION);
+    const bool need_guid = has_context_field(fields_mask, ContextField::SELF_GUIDANCE);
+    const bool need_ctrl = has_context_field(fields_mask, ContextField::SELF_CONTROL);
+    const bool need_exert = has_context_field(fields_mask, ContextField::SELF_EXERTED);
+    const bool need_others = has_context_field(fields_mask, ContextField::OTHER_SPACECRAFTS);
+    const bool need_mass = has_context_field(fields_mask, ContextField::MASS_INERTIA);
+
+    py::object effective_self = (self_sc && !self_sc.is_none())
+        ? py::reinterpret_borrow<py::object>(self_sc)
+        : py::none();
+
+    if (sim_data && !sim_data.is_none()) {
+        if (py::object v = getattr_opt(sim_data, k.t); !v.is_none()) {
+            ctx.t = v.cast<double>();
+        }
+        if (py::object v = getattr_opt(sim_data, k.dt_master); !v.is_none()) {
+            ctx.dt_master = v.cast<double>();
+        }
+        if (py::object v = getattr_opt(sim_data, k.tick); !v.is_none()) {
+            ctx.tick = v.cast<std::uint64_t>();
+        }
+        if (py::object v = getattr_opt(sim_data, k.max_sim_time); !v.is_none()) {
+            ctx.max_sim_time = v.cast<double>();
+        }
+        if (effective_self.is_none()) {
+            if (py::object scs_obj = getattr_opt(sim_data, k.spacecrafts); !scs_obj.is_none()) {
+                py::sequence scs = py::reinterpret_borrow<py::sequence>(scs_obj);
+                if (scs.size() == 1) {
+                    effective_self = scs[0];
+                }
+            }
+        }
+    }
+
+    // Populate self spacecraft telemetry according to fields_mask
+    if (!effective_self.is_none()) {
+        py::object sd = getattr_opt(effective_self, k.spacecraft_data);
+        if (!sd.is_none()) {
+            if (py::object v = getattr_opt(sd, k.t); !v.is_none()) {
+                ctx.self.snapshot.t = v.cast<double>();
+                ctx.t = ctx.self.snapshot.t;
+            }
+            if (py::object v = getattr_opt(sd, k.tick); !v.is_none()) {
+                ctx.self.snapshot.tick = v.cast<std::uint64_t>();
+                ctx.tick = ctx.self.snapshot.tick;
+            }
+            if (need_true || need_others) {
+                if (py::object v = getattr_opt(effective_self, k.name); !v.is_none()) {
+                    ctx.self.snapshot.name = v.cast<std::string>();
+                }
+                if (py::object v = getattr_opt(sd, k.target_name); !v.is_none()) {
+                    ctx.self.snapshot.target_name = v.cast<std::string>();
+                }
+            }
+            if (need_mass) {
+                if (py::object v = getattr_opt(effective_self, k.mass); !v.is_none()) {
+                    ctx.self.snapshot.mass = v.cast<double>();
+                }
+                if (py::object v = getattr_opt(effective_self, k.inertia_tensor); !v.is_none()) {
+                    ctx.self.snapshot.inertia_tensor = py_to_mat3(v, "inertia_tensor");
+                }
+                if (py::object v = getattr_opt(effective_self, k.inertia_tensor_inv); !v.is_none()) {
+                    ctx.self.snapshot.inertia_tensor_inv = py_to_mat3(v, "inertia_tensor_inv");
+                }
+            }
+            if (need_true) {
+                ctx.self.snapshot.true_state = py_state_to_cpp(getattr_opt(sd, k.true_state), false);
+            }
+            if (need_nav) {
+                py::object nav_obj = getattr_opt(sd, k.navigation_data);
+                if (cache && nav_obj.ptr() == cache->last_nav_obj.ptr()) {
+                    ctx.self.navigation_data = cache->last_nav_cpp;
+                } else {
+                    ctx.self.navigation_data = py_nav_to_cpp(nav_obj);
+                    if (cache) {
+                        cache->last_nav_obj = std::move(nav_obj);
+                        cache->last_nav_cpp = ctx.self.navigation_data;
+                    }
+                }
+            }
+            if (need_guid) {
+                py::object guid_obj = getattr_opt(sd, k.guidance_data);
+                if (cache && guid_obj.ptr() == cache->last_guid_obj.ptr()) {
+                    ctx.self.guidance_data = cache->last_guid_cpp;
+                } else {
+                    ctx.self.guidance_data = py_guid_to_cpp(guid_obj);
+                    if (cache) {
+                        cache->last_guid_obj = std::move(guid_obj);
+                        cache->last_guid_cpp = ctx.self.guidance_data;
+                    }
+                }
+            }
+            if (need_ctrl) {
+                py::object ctrl_obj = getattr_opt(sd, k.control_data);
+                if (cache && ctrl_obj.ptr() == cache->last_ctrl_obj.ptr()) {
+                    ctx.self.control_data = cache->last_ctrl_cpp;
+                } else {
+                    ctx.self.control_data = py_ctrl_to_cpp(ctrl_obj);
+                    if (cache) {
+                        cache->last_ctrl_obj = std::move(ctrl_obj);
+                        cache->last_ctrl_cpp = ctx.self.control_data;
+                    }
+                }
+            }
+            if (need_exert) {
+                py::object ex = getattr_opt(sd, k.exerted_data);
+                if (!ex.is_none()) {
+                    if (py::object v = getattr_opt(ex, k.force); !v.is_none()) {
+                        ctx.self.exerted_force = py_to_vec3(v, "exerted_force");
+                    } else {
+                        ctx.self.exerted_force = argos::gnc::zero_vec3();
+                    }
+                    if (py::object v = getattr_opt(ex, k.torque); !v.is_none()) {
+                        ctx.self.exerted_torque = py_to_vec3(v, "exerted_torque");
+                    } else {
+                        ctx.self.exerted_torque = argos::gnc::zero_vec3();
+                    }
+                } else {
+                    ctx.self.exerted_force = argos::gnc::zero_vec3();
+                    ctx.self.exerted_torque = argos::gnc::zero_vec3();
+                }
+            }
+        }
+    }
+
+    // Populate ctx.spacecrafts only when requested, reusing self.snapshot without duplicate conversion
+    ctx.spacecrafts.clear();
+    if (need_others && sim_data && !sim_data.is_none()) {
+        if (py::object scs_obj = getattr_opt(sim_data, k.spacecrafts); !scs_obj.is_none()) {
+            py::sequence scs = py::reinterpret_borrow<py::sequence>(scs_obj);
+            ctx.spacecrafts.reserve(scs.size());
+            for (py::handle sc : scs) {
+                if (!effective_self.is_none() && sc.ptr() == effective_self.ptr()) {
+                    ctx.spacecrafts.push_back(ctx.self.snapshot);
+                } else {
+                    ctx.spacecrafts.push_back(
+                        py_spacecraft_to_snapshot(sc, need_mass, true)
+                    );
+                }
+            }
+        }
+    }
+
+    ctx.time_in_phase = ctx.t - ctx.phase_entry_time;
 }
 
 TransitionContext py_transition_context_to_cpp(
     py::handle sim_data,
     py::handle self_sc,
     const std::string& current_phase_name,
-    double phase_entry_time
+    double phase_entry_time,
+    std::uint32_t fields_mask = static_cast<std::uint32_t>(ContextField::ALL)
 ) {
     TransitionContext ctx{};
-    ctx.current_phase_name = current_phase_name;
-    ctx.phase_entry_time = phase_entry_time;
-
-    if (sim_data && !sim_data.is_none()) {
-        if (py::hasattr(sim_data, "t") && !sim_data.attr("t").is_none()) {
-            ctx.t = sim_data.attr("t").cast<double>();
-        }
-        if (py::hasattr(sim_data, "dt_master") && !sim_data.attr("dt_master").is_none()) {
-            ctx.dt_master = sim_data.attr("dt_master").cast<double>();
-        }
-        if (py::hasattr(sim_data, "tick") && !sim_data.attr("tick").is_none()) {
-            ctx.tick = sim_data.attr("tick").cast<std::uint64_t>();
-        }
-        if (py::hasattr(sim_data, "max_sim_time") && !sim_data.attr("max_sim_time").is_none()) {
-            ctx.max_sim_time = sim_data.attr("max_sim_time").cast<double>();
-        }
-        if (py::hasattr(sim_data, "spacecrafts") && !sim_data.attr("spacecrafts").is_none()) {
-            py::sequence scs = py::reinterpret_borrow<py::sequence>(sim_data.attr("spacecrafts"));
-            ctx.spacecrafts.reserve(scs.size());
-            for (py::handle sc : scs) {
-                ctx.spacecrafts.push_back(py_spacecraft_to_snapshot(sc));
-            }
-        }
-    }
-
-    if (self_sc && !self_sc.is_none()) {
-        ctx.self = py_spacecraft_to_telemetry(self_sc);
-        ctx.t = ctx.self.snapshot.t;
-        ctx.tick = ctx.self.snapshot.tick;
-    } else if (
-        sim_data && !sim_data.is_none()
-        && py::hasattr(sim_data, "spacecrafts")
-        && !sim_data.attr("spacecrafts").is_none()
-    ) {
-        py::sequence scs = py::reinterpret_borrow<py::sequence>(sim_data.attr("spacecrafts"));
-        if (scs.size() == 1) {
-            ctx.self = py_spacecraft_to_telemetry(scs[0]);
-            ctx.t = ctx.self.snapshot.t;
-            ctx.tick = ctx.self.snapshot.tick;
-        }
-    }
-
-    ctx.time_in_phase = ctx.t - ctx.phase_entry_time;
+    fill_transition_context_from_python(
+        ctx, nullptr, sim_data, self_sc, current_phase_name, phase_entry_time, fields_mask
+    );
     return ctx;
 }
 
@@ -344,7 +539,11 @@ void bind_mission(py::module_& m) {
             ) {
                 return self.evaluate(
                     py_transition_context_to_cpp(
-                        sim_data, self_sc, current_phase_name, phase_entry_time
+                        sim_data,
+                        self_sc,
+                        current_phase_name,
+                        phase_entry_time,
+                        self.required_context_fields()
                     )
                 );
             },
@@ -531,11 +730,18 @@ void bind_mission(py::module_& m) {
         .def(
             "evaluate_cpp_from_python",
             [](CppMissionManager& self, py::handle sim_data, py::handle self_sc) {
-                return self.evaluate_cpp_transitions(
-                    py_transition_context_to_cpp(
-                        sim_data, self_sc, self.current_phase(), self.phase_entry_time()
-                    )
+                auto& ctx = self.scratch_context();
+                auto& cache = get_binding_cache(self);
+                fill_transition_context_from_python(
+                    ctx,
+                    &cache,
+                    sim_data,
+                    self_sc,
+                    self.current_phase(),
+                    self.phase_entry_time(),
+                    self.current_phase_required_fields()
                 );
+                return self.evaluate_cpp_transitions(ctx);
             },
             py::arg("simulation_data"),
             py::arg("self_spacecraft") = py::none()

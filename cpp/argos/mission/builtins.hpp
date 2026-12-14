@@ -27,6 +27,9 @@ public:
     );
 
     void configure(const argos::gnc::Params& params) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        return static_cast<std::uint32_t>(ContextField::NONE);
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 
@@ -43,6 +46,9 @@ public:
     );
 
     void configure(const argos::gnc::Params& params) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        return static_cast<std::uint32_t>(ContextField::NONE);
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 
@@ -62,6 +68,14 @@ public:
     );
 
     void configure(const argos::gnc::Params& params) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        if (use_navigation_) {
+            return static_cast<std::uint32_t>(ContextField::SELF_NAVIGATION);
+        }
+        return reference_point_.has_value()
+            ? static_cast<std::uint32_t>(ContextField::SELF_TRUE_STATE)
+            : (ContextField::SELF_TRUE_STATE | ContextField::OTHER_SPACECRAFTS);
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 
@@ -84,6 +98,14 @@ public:
     );
 
     void configure(const argos::gnc::Params& params) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        if (use_navigation_) {
+            return static_cast<std::uint32_t>(ContextField::SELF_NAVIGATION);
+        }
+        return reference_velocity_.has_value()
+            ? static_cast<std::uint32_t>(ContextField::SELF_TRUE_STATE)
+            : (ContextField::SELF_TRUE_STATE | ContextField::OTHER_SPACECRAFTS);
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 
@@ -103,6 +125,13 @@ public:
 
     void reset() override;
     void on_phase_enter(const TransitionContext& ctx) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        std::uint32_t mask = 0u;
+        for (const auto& c : conditions_) {
+            if (c) mask |= c->required_context_fields();
+        }
+        return mask;
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 
@@ -118,6 +147,13 @@ public:
 
     void reset() override;
     void on_phase_enter(const TransitionContext& ctx) override;
+    std::uint32_t required_context_fields() const noexcept override {
+        std::uint32_t mask = 0u;
+        for (const auto& c : conditions_) {
+            if (c) mask |= c->required_context_fields();
+        }
+        return mask;
+    }
     std::unique_ptr<TransitionConditionBase> clone() const override;
     bool evaluate(const TransitionContext& ctx) override;
 

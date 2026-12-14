@@ -48,6 +48,10 @@ public:
 
     bool has_outgoing_transitions() const;
     bool can_fast_path_current_phase() const;
+    std::uint32_t current_phase_required_fields() const noexcept;
+
+    TransitionContext& scratch_context() noexcept { return scratch_ctx_; }
+    std::shared_ptr<void>& binding_cache() noexcept { return binding_cache_; }
 
     /**
      * Evaluate all outgoing C++ transitions of current_phase in registration order.
@@ -98,7 +102,10 @@ private:
     std::string current_phase_;
     double phase_entry_time_ = 0.0;
     std::unordered_map<std::string, std::vector<TransitionEdge>> transitions_;
+    std::unordered_map<std::string, std::uint32_t> phase_required_fields_;
     std::vector<ManeuverEntry> maneuvers_;
+    TransitionContext scratch_ctx_{};
+    std::shared_ptr<void> binding_cache_;
 
     void fire_on_phase_enter(
         const std::string& phase_name,

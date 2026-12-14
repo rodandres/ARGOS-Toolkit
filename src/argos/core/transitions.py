@@ -10,7 +10,6 @@ from typing import Iterable, Sequence
 import numpy as np
 
 from argos import _cpp
-from argos.cpp.compiler import compile_plugin
 
 
 _VALID_COMPARISONS = ("<", "<=", ">", ">=")
@@ -655,6 +654,8 @@ class CppTransitionCondition(TransitionConditionBase):
         force_rebuild: bool = False,
         **param_kwargs,
     ) -> CppTransitionCondition:
+        from argos.cpp.compiler import compile_plugin
+
         lib_path = compile_plugin(
             sources,
             output_dir=output_dir,
