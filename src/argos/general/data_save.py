@@ -12,7 +12,53 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from argos.general.dataclasses import SpacecraftData
 
+from argos import _cpp
+
 FRAME_NAME_DTYPE = "<U128"
+
+
+class _FrameColumnView:
+    """Lazy view over an integer-encoded frame column in ``HistoryChunkBuffer``."""
+
+    __slots__ = ("_buf", "_col", "_ids")
+
+    def __init__(self, buf: "_cpp.HistoryChunkBuffer", col: int, ids: np.ndarray):
+        self._buf = buf
+        self._col = col
+        self._ids = ids
+
+    def __len__(self) -> int:
+        return int(self._ids.shape[0])
+
+    def __getitem__(self, key):
+        if isinstance(key, (int, np.integer)):
+            idx = int(key)
+            if idx < 0:
+                idx += int(self._ids.shape[0])
+            return self._buf.get_frame_name(self._col, idx)
+        ids_slice = self._ids[key]
+        return self._decode_ids(ids_slice)
+
+    def _decode_ids(self, ids_slice: np.ndarray) -> np.ndarray:
+        count = int(ids_slice.shape[0])
+        if count == 0:
+            return np.empty(0, dtype="<U1")
+        names = self._buf.frame_names()
+        first_id = int(ids_slice[0])
+        if bool(np.all(ids_slice == first_id)):
+            name = names[first_id]
+            return np.full(count, name, dtype=f"<U{max(1, len(name))}")
+        used_ids = np.unique(ids_slice)
+        max_len = 1
+        for uid in used_ids:
+            length = len(names[int(uid)])
+            if length > max_len:
+                max_len = length
+        lut = np.array(names, dtype=f"<U{max_len}")
+        return lut[ids_slice]
+
+    def to_shrunk_array(self, count: int) -> np.ndarray:
+        return self._decode_ids(self._ids[:count])
 
 
 def _shrink_string_array(arr: np.ndarray) -> np.ndarray:
@@ -406,65 +452,84 @@ class SpacecraftHistory:
 
         self.chunk_index = 0
         self.index = 0
+        self.static_rest = False
+        self._static_rest_captured = False
 
-        self.set_to_zero_all_arrays()
+        self._buf = _cpp.HistoryChunkBuffer(self.chunk_size)
+        self._bind_buffer_views()
 
         # Events
         self.events = []  # List of TransitionEventInfo objects
 
-    def set_to_zero_all_arrays(self):
-        self.t = np.zeros(self.chunk_size, dtype=np.float64)
-        self.tick = np.zeros(self.chunk_size, dtype=np.int64)
+    def set_static_rest(self, enabled: bool):
+        """Enable or disable static rest-of-data recording for passive spacecraft."""
+        enabled = bool(enabled)
+        if self.static_rest and not enabled:
+            if self._static_rest_captured and self.index > 1:
+                self._buf.replicate_rest_from_row0(self.index)
+            self._static_rest_captured = False
+        self.static_rest = enabled
+
+    def _bind_buffer_views(self):
+        views = self._buf.views()
+        self.t = views["t"]
+        self.tick = views["tick"]
 
         # True state
-        self.true_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.true_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.true_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.true_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.true_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.true_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.true_state_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.true_state_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.true_position = views["true_position"]
+        self.true_velocity = views["true_velocity"]
+        self.true_acceleration = views["true_acceleration"]
+        self.true_attitude = views["true_attitude"]
+        self.true_angular_velocity = views["true_angular_velocity"]
+        self.true_angular_acceleration = views["true_angular_acceleration"]
 
         # Estimated data
-        self.estimated_sc_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.estimated_sc_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_sc_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.estimated_sc_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.estimated_sc_position = views["estimated_sc_position"]
+        self.estimated_sc_velocity = views["estimated_sc_velocity"]
+        self.estimated_sc_acceleration = views["estimated_sc_acceleration"]
+        self.estimated_sc_attitude = views["estimated_sc_attitude"]
+        self.estimated_sc_angular_velocity = views["estimated_sc_angular_velocity"]
+        self.estimated_sc_angular_acceleration = views["estimated_sc_angular_acceleration"]
 
-        self.estimated_target_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.estimated_target_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.estimated_target_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.estimated_target_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.estimated_target_position = views["estimated_target_position"]
+        self.estimated_target_velocity = views["estimated_target_velocity"]
+        self.estimated_target_acceleration = views["estimated_target_acceleration"]
+        self.estimated_target_attitude = views["estimated_target_attitude"]
+        self.estimated_target_angular_velocity = views["estimated_target_angular_velocity"]
+        self.estimated_target_angular_acceleration = views["estimated_target_angular_acceleration"]
 
         # Guidance data
-        self.guidance_position = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_attitude = np.zeros((self.chunk_size, 4), dtype=np.float64)  # Quaternion
-        self.guidance_angular_velocity = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_angular_acceleration = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.guidance_translational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
-        self.guidance_rotational_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.guidance_position = views["guidance_position"]
+        self.guidance_velocity = views["guidance_velocity"]
+        self.guidance_acceleration = views["guidance_acceleration"]
+        self.guidance_attitude = views["guidance_attitude"]
+        self.guidance_angular_velocity = views["guidance_angular_velocity"]
+        self.guidance_angular_acceleration = views["guidance_angular_acceleration"]
 
         # Control output data
-        self.control_force = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.control_torque = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.control_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        self.control_force = views["control_force"]
+        self.control_torque = views["control_torque"]
 
-        # Excerted forces and torques
-        self.current_force_exerted = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.current_torque_exerted = np.zeros((self.chunk_size, 3), dtype=np.float64)
-        self.exerted_data_frame = np.zeros(self.chunk_size, dtype=FRAME_NAME_DTYPE)
+        # Exerted forces and torques
+        self.current_force_exerted = views["current_force_exerted"]
+        self.current_torque_exerted = views["current_torque_exerted"]
 
+        # Frame column views (integer-encoded in C++ buffer)
+        frame_ids = views["frame_ids"]
+        self.true_state_translational_frame = _FrameColumnView(self._buf, 0, frame_ids[0])
+        self.true_state_rotational_frame = _FrameColumnView(self._buf, 1, frame_ids[1])
+        self.estimated_sc_translational_frame = _FrameColumnView(self._buf, 2, frame_ids[2])
+        self.estimated_sc_rotational_frame = _FrameColumnView(self._buf, 3, frame_ids[3])
+        self.estimated_target_translational_frame = _FrameColumnView(self._buf, 4, frame_ids[4])
+        self.estimated_target_rotational_frame = _FrameColumnView(self._buf, 5, frame_ids[5])
+        self.guidance_translational_frame = _FrameColumnView(self._buf, 6, frame_ids[6])
+        self.guidance_rotational_frame = _FrameColumnView(self._buf, 7, frame_ids[7])
+        self.control_frame = _FrameColumnView(self._buf, 8, frame_ids[8])
+        self.exerted_data_frame = _FrameColumnView(self._buf, 9, frame_ids[9])
+
+    def set_to_zero_all_arrays(self):
+        self._buf.reset()
+        self._static_rest_captured = False
 
     def record(self, data: SpacecraftData):
         """
@@ -479,125 +544,30 @@ class SpacecraftHistory:
         data : SpacecraftData
             Spacecraft simulation data to record.
         """
-        # True state
-        self.true_position[self.index] = data.true_state.position
-        self.true_velocity[self.index] = data.true_state.velocity
-        self.true_acceleration[self.index] = data.true_state.acceleration
-        self.true_attitude[self.index] = data.true_state.attitude
-        self.true_angular_velocity[self.index] = data.true_state.angular_velocity
-        self.true_angular_acceleration[self.index] = data.true_state.angular_acceleration
-        self.true_state_translational_frame[self.index] = data.true_state.translational_frame.name
-        self.true_state_rotational_frame[self.index] = data.true_state.rotational_frame.name
+        idx = self.index
+        self._buf.record_all(idx, data)
+        idx += 1
+        self.index = idx
 
-        # Estimated data
-        self.estimated_sc_position[self.index] = data.navigation_data.spacecraft_state.position
-        self.estimated_sc_velocity[self.index] = data.navigation_data.spacecraft_state.velocity
-        self.estimated_sc_acceleration[self.index] = data.navigation_data.spacecraft_state.acceleration
-        self.estimated_sc_attitude[self.index] = data.navigation_data.spacecraft_state.attitude
-        self.estimated_sc_angular_velocity[self.index] = data.navigation_data.spacecraft_state.angular_velocity
-        self.estimated_sc_angular_acceleration[self.index] = data.navigation_data.spacecraft_state.angular_acceleration
-        self.estimated_sc_translational_frame[self.index] = data.navigation_data.spacecraft_state.translational_frame.name
-        self.estimated_sc_rotational_frame[self.index] = data.navigation_data.spacecraft_state.rotational_frame.name
-
-        self.estimated_target_position[self.index] = data.navigation_data.target_state.position
-        self.estimated_target_velocity[self.index] = data.navigation_data.target_state.velocity
-        self.estimated_target_acceleration[self.index] = data.navigation_data.target_state.acceleration
-        self.estimated_target_attitude[self.index] = data.navigation_data.target_state.attitude
-        self.estimated_target_angular_velocity[self.index] = data.navigation_data.target_state.angular_velocity
-        self.estimated_target_angular_acceleration[self.index] = data.navigation_data.target_state.angular_acceleration
-        self.estimated_target_translational_frame[self.index] = data.navigation_data.target_state.translational_frame.name
-        self.estimated_target_rotational_frame[self.index] = data.navigation_data.target_state.rotational_frame.name
-
-        # Guidance data
-        self.guidance_position[self.index] = data.guidance_data.state.position
-        self.guidance_velocity[self.index] = data.guidance_data.state.velocity
-        self.guidance_acceleration[self.index] = data.guidance_data.state.acceleration
-        self.guidance_attitude[self.index] = data.guidance_data.state.attitude
-        self.guidance_angular_velocity[self.index] = data.guidance_data.state.angular_velocity
-        self.guidance_angular_acceleration[self.index] = data.guidance_data.state.angular_acceleration
-        self.guidance_translational_frame[self.index] = data.guidance_data.state.translational_frame.name
-        self.guidance_rotational_frame[self.index] = data.guidance_data.state.rotational_frame.name
-
-        # Control output data
-        self.control_force[self.index] = data.control_data.force
-        self.control_torque[self.index] = data.control_data.torque
-        self.control_frame[self.index] = data.control_data.frame.name
-
-        # Excerted forces and torques
-        self.current_force_exerted[self.index] = data.exerted_data.force
-        self.current_torque_exerted[self.index] = data.exerted_data.torque
-        self.exerted_data_frame[self.index] = data.exerted_data.frame.name
-
-        self.t[self.index] = data.t
-        self.tick[self.index] = data.tick
-
-        self.index += 1
-
-        if self.index >= self.chunk_size:
+        if idx >= self.chunk_size:
             self.flush()
 
     def record_true_state(self, data: SpacecraftData):
-
-        # NOTE print("## Entered to Record True State ##")
-        # NOTE print(f"Recording time: {data.t}")
-        self.t[self.index] = data.t
-        self.tick[self.index] = data.tick
-
-        # True state
-        self.true_position[self.index] = data.true_state.position
-        self.true_velocity[self.index] = data.true_state.velocity
-        self.true_acceleration[self.index] = data.true_state.acceleration
-        self.true_attitude[self.index] = data.true_state.attitude
-        self.true_angular_velocity[self.index] = data.true_state.angular_velocity
-        self.true_angular_acceleration[self.index] = data.true_state.angular_acceleration
-        self.true_state_translational_frame[self.index] = data.true_state.translational_frame.name
-        self.true_state_rotational_frame[self.index] = data.true_state.rotational_frame.name
+        self._buf.record_true_state(self.index, data)
 
     def record_rest_of_data(self, data: SpacecraftData):
-        # Estimated data
-        self.estimated_sc_position[self.index] = data.navigation_data.spacecraft_state.position
-        self.estimated_sc_velocity[self.index] = data.navigation_data.spacecraft_state.velocity
-        self.estimated_sc_acceleration[self.index] = data.navigation_data.spacecraft_state.acceleration
-        self.estimated_sc_attitude[self.index] = data.navigation_data.spacecraft_state.attitude
-        self.estimated_sc_angular_velocity[self.index] = data.navigation_data.spacecraft_state.angular_velocity
-        self.estimated_sc_angular_acceleration[self.index] = data.navigation_data.spacecraft_state.angular_acceleration
-        self.estimated_sc_translational_frame[self.index] = data.navigation_data.spacecraft_state.translational_frame.name
-        self.estimated_sc_rotational_frame[self.index] = data.navigation_data.spacecraft_state.rotational_frame.name
+        idx = self.index
+        if self.static_rest:
+            if not self._static_rest_captured:
+                self._buf.record_rest_of_data(0, data)
+                self._static_rest_captured = True
+        else:
+            self._buf.record_rest_of_data(idx, data)
 
-        self.estimated_target_position[self.index] = data.navigation_data.target_state.position
-        self.estimated_target_velocity[self.index] = data.navigation_data.target_state.velocity
-        self.estimated_target_acceleration[self.index] = data.navigation_data.target_state.acceleration
-        self.estimated_target_attitude[self.index] = data.navigation_data.target_state.attitude
-        self.estimated_target_angular_velocity[self.index] = data.navigation_data.target_state.angular_velocity
-        self.estimated_target_angular_acceleration[self.index] = data.navigation_data.target_state.angular_acceleration
-        self.estimated_target_translational_frame[self.index] = data.navigation_data.target_state.translational_frame.name
-        self.estimated_target_rotational_frame[self.index] = data.navigation_data.target_state.rotational_frame.name
+        idx += 1
+        self.index = idx
 
-        # Guidance data
-        self.guidance_position[self.index] = data.guidance_data.state.position
-        self.guidance_velocity[self.index] = data.guidance_data.state.velocity
-        self.guidance_acceleration[self.index] = data.guidance_data.state.acceleration
-        self.guidance_attitude[self.index] = data.guidance_data.state.attitude
-        self.guidance_angular_velocity[self.index] = data.guidance_data.state.angular_velocity
-        self.guidance_angular_acceleration[self.index] = data.guidance_data.state.angular_acceleration
-        self.guidance_translational_frame[self.index] = data.guidance_data.state.translational_frame.name
-        self.guidance_rotational_frame[self.index] = data.guidance_data.state.rotational_frame.name
-
-        # Control output data
-        self.control_force[self.index] = data.control_data.force
-        self.control_torque[self.index] = data.control_data.torque
-        self.control_frame[self.index] = data.control_data.frame.name
-
-        # Excerted forces and torques
-        self.current_force_exerted[self.index] = data.exerted_data.force
-        self.current_torque_exerted[self.index] = data.exerted_data.torque
-        self.exerted_data_frame[self.index] = data.exerted_data.frame.name        
-
-        # NOTE print("$$ Entered to Record Rest Data $$")
-        # NOTE print(f"Current Index inside History before adding 1: {self.index}, t at this index = {self.t[self.index]}")
-        self.index += 1
-
-        if self.index >= self.chunk_size:
+        if idx >= self.chunk_size:
             self.flush()
 
     def record_event(self, event: TransitionEventInfo):
@@ -638,67 +608,71 @@ class SpacecraftHistory:
         if self.index == 0:
             return  # Nothing to flush
 
+        if self.static_rest and self._static_rest_captured and self.index > 1:
+            self._buf.replicate_rest_from_row0(self.index)
+
         filename = os.path.join(
            self.data_file_path,
              f"{self.spacecraft_name}_history_chunk_{self.chunk_index}.npz"
-        )        
+        )
 
+        n = self.index
         np.savez(
             filename,
 
             # Time
-            t=self.t[:self.index],
-            tick=self.tick[:self.index],
+            t=self.t[:n],
+            tick=self.tick[:n],
 
             # True state
-            true_position=self.true_position[:self.index],
-            true_velocity=self.true_velocity[:self.index],
-            true_acceleration=self.true_acceleration[:self.index],
-            true_attitude=self.true_attitude[:self.index],
-            true_angular_velocity=self.true_angular_velocity[:self.index],
-            true_angular_acceleration=self.true_angular_acceleration[:self.index],
-            true_translational_frame=_shrink_string_array(self.true_state_translational_frame[:self.index]),
-            true_rotational_frame=_shrink_string_array(self.true_state_rotational_frame[:self.index]),
+            true_position=self.true_position[:n],
+            true_velocity=self.true_velocity[:n],
+            true_acceleration=self.true_acceleration[:n],
+            true_attitude=self.true_attitude[:n],
+            true_angular_velocity=self.true_angular_velocity[:n],
+            true_angular_acceleration=self.true_angular_acceleration[:n],
+            true_translational_frame=self.true_state_translational_frame.to_shrunk_array(n),
+            true_rotational_frame=self.true_state_rotational_frame.to_shrunk_array(n),
 
             # Estimated spacecraft state
-            estimated_sc_position=self.estimated_sc_position[:self.index],
-            estimated_sc_velocity=self.estimated_sc_velocity[:self.index],
-            estimated_sc_acceleration=self.estimated_sc_acceleration[:self.index],
-            estimated_sc_attitude=self.estimated_sc_attitude[:self.index],
-            estimated_sc_angular_velocity=self.estimated_sc_angular_velocity[:self.index],
-            estimated_sc_angular_acceleration=self.estimated_sc_angular_acceleration[:self.index],
-            estimated_sc_translational_frame=_shrink_string_array(self.estimated_sc_translational_frame[:self.index]),
-            estimated_sc_rotational_frame=_shrink_string_array(self.estimated_sc_rotational_frame[:self.index]),
+            estimated_sc_position=self.estimated_sc_position[:n],
+            estimated_sc_velocity=self.estimated_sc_velocity[:n],
+            estimated_sc_acceleration=self.estimated_sc_acceleration[:n],
+            estimated_sc_attitude=self.estimated_sc_attitude[:n],
+            estimated_sc_angular_velocity=self.estimated_sc_angular_velocity[:n],
+            estimated_sc_angular_acceleration=self.estimated_sc_angular_acceleration[:n],
+            estimated_sc_translational_frame=self.estimated_sc_translational_frame.to_shrunk_array(n),
+            estimated_sc_rotational_frame=self.estimated_sc_rotational_frame.to_shrunk_array(n),
 
             # Estimated target state
-            estimated_target_position=self.estimated_target_position[:self.index],
-            estimated_target_velocity=self.estimated_target_velocity[:self.index],
-            estimated_target_acceleration=self.estimated_target_acceleration[:self.index],
-            estimated_target_attitude=self.estimated_target_attitude[:self.index],
-            estimated_target_angular_velocity=self.estimated_target_angular_velocity[:self.index],
-            estimated_target_angular_acceleration=self.estimated_target_angular_acceleration[:self.index],
-            estimated_target_translational_frame=_shrink_string_array(self.estimated_target_translational_frame[:self.index]),
-            estimated_target_rotational_frame=_shrink_string_array(self.estimated_target_rotational_frame[:self.index]),
+            estimated_target_position=self.estimated_target_position[:n],
+            estimated_target_velocity=self.estimated_target_velocity[:n],
+            estimated_target_acceleration=self.estimated_target_acceleration[:n],
+            estimated_target_attitude=self.estimated_target_attitude[:n],
+            estimated_target_angular_velocity=self.estimated_target_angular_velocity[:n],
+            estimated_target_angular_acceleration=self.estimated_target_angular_acceleration[:n],
+            estimated_target_translational_frame=self.estimated_target_translational_frame.to_shrunk_array(n),
+            estimated_target_rotational_frame=self.estimated_target_rotational_frame.to_shrunk_array(n),
 
             # Guidance
-            guidance_position=self.guidance_position[:self.index],
-            guidance_velocity=self.guidance_velocity[:self.index],
-            guidance_acceleration=self.guidance_acceleration[:self.index],
-            guidance_attitude=self.guidance_attitude[:self.index],
-            guidance_angular_velocity=self.guidance_angular_velocity[:self.index],
-            guidance_angular_acceleration=self.guidance_angular_acceleration[:self.index],
-            guidance_translational_frame=_shrink_string_array(self.guidance_translational_frame[:self.index]),
-            guidance_rotational_frame=_shrink_string_array(self.guidance_rotational_frame[:self.index]),
+            guidance_position=self.guidance_position[:n],
+            guidance_velocity=self.guidance_velocity[:n],
+            guidance_acceleration=self.guidance_acceleration[:n],
+            guidance_attitude=self.guidance_attitude[:n],
+            guidance_angular_velocity=self.guidance_angular_velocity[:n],
+            guidance_angular_acceleration=self.guidance_angular_acceleration[:n],
+            guidance_translational_frame=self.guidance_translational_frame.to_shrunk_array(n),
+            guidance_rotational_frame=self.guidance_rotational_frame.to_shrunk_array(n),
 
             # Control
-            control_force=self.control_force[:self.index],
-            control_torque=self.control_torque[:self.index],
-            control_frame=_shrink_string_array(self.control_frame[:self.index]),
+            control_force=self.control_force[:n],
+            control_torque=self.control_torque[:n],
+            control_frame=self.control_frame.to_shrunk_array(n),
 
             # Exerted
-            current_force_exerted=self.current_force_exerted[:self.index],
-            current_torque_exerted=self.current_torque_exerted[:self.index],
-            exerted_data_frame=_shrink_string_array(self.exerted_data_frame[:self.index])
+            current_force_exerted=self.current_force_exerted[:n],
+            current_torque_exerted=self.current_torque_exerted[:n],
+            exerted_data_frame=self.exerted_data_frame.to_shrunk_array(n)
         )
 
         self.chunk_index += 1

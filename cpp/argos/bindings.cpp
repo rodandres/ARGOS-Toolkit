@@ -4,8 +4,10 @@
 
 #include "actuators/rcs_bank.hpp"
 #include "gnc/gnc_bindings.hpp"
+#include "history/history_buffer.hpp"
 #include "mission/mission_bindings.hpp"
 #include "propagators/propagator.hpp"
+#include "sensors/absolute_sensor_bank.hpp"
 #include "solvers/rk45.hpp"
 
 #include <array>
@@ -265,6 +267,156 @@ argos::Vector3 read_vector3_fast(
         *reinterpret_cast<const double*>(base + stride),
         *reinterpret_cast<const double*>(base + 2 * stride)
     };
+}
+
+struct PropAttrKeys {
+    PyObject* position = nullptr;
+    PyObject* velocity = nullptr;
+    PyObject* acceleration = nullptr;
+    PyObject* attitude = nullptr;
+    PyObject* angular_velocity = nullptr;
+    PyObject* angular_acceleration = nullptr;
+    PyObject* transform_vector = nullptr;
+
+    static const PropAttrKeys& get() {
+        static PropAttrKeys keys = []() {
+            PropAttrKeys k;
+            k.position = PyUnicode_InternFromString("position");
+            k.velocity = PyUnicode_InternFromString("velocity");
+            k.acceleration = PyUnicode_InternFromString("acceleration");
+            k.attitude = PyUnicode_InternFromString("attitude");
+            k.angular_velocity = PyUnicode_InternFromString("angular_velocity");
+            k.angular_acceleration = PyUnicode_InternFromString("angular_acceleration");
+            k.transform_vector = PyUnicode_InternFromString("transform_vector");
+            return k;
+        }();
+        return keys;
+    }
+};
+
+inline py::object get_prop_attr(PyObject* obj, PyObject* key) {
+    PyObject* raw = PyObject_GetAttr(obj, key);
+    if (!raw) {
+        throw py::error_already_set();
+    }
+    return py::reinterpret_steal<py::object>(raw);
+}
+
+inline argos::Vector3 read_py_vec3_any(PyObject* obj, const char* name) {
+    if (py::array_t<double>::check_(obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double>>(obj);
+        if (arr.ndim() == 1 && arr.shape(0) == 3) {
+            const py::ssize_t stride = arr.strides(0);
+            const double* ptr = arr.data();
+            if (stride == static_cast<py::ssize_t>(sizeof(double))) {
+                return {ptr[0], ptr[1], ptr[2]};
+            }
+            const auto* base = reinterpret_cast<const char*>(ptr);
+            return {
+                *reinterpret_cast<const double*>(base),
+                *reinterpret_cast<const double*>(base + stride),
+                *reinterpret_cast<const double*>(base + 2 * stride)
+            };
+        }
+    }
+    auto arr = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(obj);
+    if (!arr || arr.ndim() != 1 || arr.shape(0) != 3) {
+        throw std::invalid_argument(std::string(name) + " must be a 1D array of length 3.");
+    }
+    const double* p = arr.data();
+    return {p[0], p[1], p[2]};
+}
+
+inline argos::Vector4 read_py_vec4_any(PyObject* obj, const char* name) {
+    if (py::array_t<double>::check_(obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double>>(obj);
+        if (arr.ndim() == 1 && arr.shape(0) == 4) {
+            const py::ssize_t stride = arr.strides(0);
+            const double* ptr = arr.data();
+            if (stride == static_cast<py::ssize_t>(sizeof(double))) {
+                return {ptr[0], ptr[1], ptr[2], ptr[3]};
+            }
+            const auto* base = reinterpret_cast<const char*>(ptr);
+            return {
+                *reinterpret_cast<const double*>(base),
+                *reinterpret_cast<const double*>(base + stride),
+                *reinterpret_cast<const double*>(base + 2 * stride),
+                *reinterpret_cast<const double*>(base + 3 * stride)
+            };
+        }
+    }
+    auto arr = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(obj);
+    if (!arr || arr.ndim() != 1 || arr.shape(0) != 4) {
+        throw std::invalid_argument(std::string(name) + " must be a 1D array of length 4.");
+    }
+    const double* p = arr.data();
+    return {p[0], p[1], p[2], p[3]};
+}
+
+inline void write_cow_vec3(
+    PyObject* parent,
+    PyObject* key,
+    py::object& current_attr,
+    const argos::Vector3& value
+) {
+    PyObject* ptr_obj = current_attr.ptr();
+    if (Py_REFCNT(ptr_obj) == 2 && py::array_t<double>::check_(ptr_obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double>>(ptr_obj);
+        if (
+            arr.writeable()
+            && arr.ndim() == 1
+            && arr.shape(0) == 3
+            && arr.strides(0) == static_cast<py::ssize_t>(sizeof(double))
+        ) {
+            double* dst = arr.mutable_data();
+            dst[0] = value[0];
+            dst[1] = value[1];
+            dst[2] = value[2];
+            return;
+        }
+    }
+    py::array_t<double> fresh(3);
+    double* dst = fresh.mutable_data();
+    dst[0] = value[0];
+    dst[1] = value[1];
+    dst[2] = value[2];
+    if (PyObject_SetAttr(parent, key, fresh.ptr()) != 0) {
+        throw py::error_already_set();
+    }
+}
+
+inline void write_cow_vec4(
+    PyObject* parent,
+    PyObject* key,
+    py::object& current_attr,
+    const argos::Vector4& value
+) {
+    PyObject* ptr_obj = current_attr.ptr();
+    if (Py_REFCNT(ptr_obj) == 2 && py::array_t<double>::check_(ptr_obj)) {
+        auto arr = py::reinterpret_borrow<py::array_t<double>>(ptr_obj);
+        if (
+            arr.writeable()
+            && arr.ndim() == 1
+            && arr.shape(0) == 4
+            && arr.strides(0) == static_cast<py::ssize_t>(sizeof(double))
+        ) {
+            double* dst = arr.mutable_data();
+            dst[0] = value[0];
+            dst[1] = value[1];
+            dst[2] = value[2];
+            dst[3] = value[3];
+            return;
+        }
+    }
+    py::array_t<double> fresh(4);
+    double* dst = fresh.mutable_data();
+    dst[0] = value[0];
+    dst[1] = value[1];
+    dst[2] = value[2];
+    dst[3] = value[3];
+    if (PyObject_SetAttr(parent, key, fresh.ptr()) != 0) {
+        throw py::error_already_set();
+    }
 }
 
 argos::Matrix3 read_matrix3_fast(
@@ -1302,6 +1454,188 @@ PYBIND11_MODULE(_cpp, m)
         py::arg("max_iter")
     );
 
+    m.def(
+        "step_translational_state",
+        [](
+            py::handle true_state,
+            double t0,
+            double tf,
+            double mass,
+            py::handle exerted_force,
+            bool same_frame,
+            py::handle transforms_manager,
+            py::handle source_frame,
+            py::handle target_frame,
+            const py::array_t<double>& disturbance_force,
+            int orbital_model_code,
+            double mu,
+            double length_factor,
+            double time_factor,
+            double h0,
+            double h_min,
+            double h_max,
+            double rtol,
+            double atol,
+            bool adaptive,
+            std::size_t max_iter,
+            bool return_stats
+        ) -> py::object {
+            const auto& k = PropAttrKeys::get();
+            PyObject* ts_ptr = true_state.ptr();
+
+            argos::Vector3 cpp_applied_force = read_py_vec3_any(exerted_force.ptr(), "exerted_force");
+            if (
+                !same_frame
+                && (cpp_applied_force[0] != 0.0 || cpp_applied_force[1] != 0.0 || cpp_applied_force[2] != 0.0)
+            ) {
+                py::object transformed = transforms_manager.attr("transform_vector")(
+                    exerted_force,
+                    py::arg("source_frame") = source_frame,
+                    py::arg("target_frame") = target_frame
+                );
+                cpp_applied_force = read_py_vec3_any(transformed.ptr(), "exerted_force_transformed");
+            }
+
+            const argos::Vector3 cpp_disturbance_force =
+                read_vector3_fast(disturbance_force, "disturbance_force");
+
+            py::object pos_obj = get_prop_attr(ts_ptr, k.position);
+            py::object vel_obj = get_prop_attr(ts_ptr, k.velocity);
+            py::object acc_obj = get_prop_attr(ts_ptr, k.acceleration);
+
+            const argos::Vector3 cpp_pos = read_py_vec3_any(pos_obj.ptr(), "position");
+            const argos::Vector3 cpp_vel = read_py_vec3_any(vel_obj.ptr(), "velocity");
+
+            argos::RK45Options options;
+            options.h0 = h0;
+            options.h_min = h_min;
+            options.h_max = h_max;
+            options.rtol = rtol;
+            options.atol = atol;
+            options.adaptive = adaptive;
+            options.max_iter = max_iter;
+            options.verbose = false;
+
+            const auto result = argos::step_translational(
+                cpp_pos,
+                cpp_vel,
+                t0,
+                tf,
+                mass,
+                cpp_applied_force,
+                cpp_disturbance_force,
+                orbital_model_code,
+                mu,
+                length_factor,
+                time_factor,
+                options
+            );
+
+            write_cow_vec3(ts_ptr, k.position, pos_obj, result.position);
+            write_cow_vec3(ts_ptr, k.velocity, vel_obj, result.velocity);
+            write_cow_vec3(ts_ptr, k.acceleration, acc_obj, result.acceleration);
+
+            if (return_stats) {
+                return py::make_tuple(
+                    result.stats.nfev,
+                    result.stats.accepted_steps,
+                    result.stats.rejected_steps
+                );
+            }
+            return py::none();
+        }
+    );
+
+    m.def(
+        "step_rotational_state",
+        [](
+            py::handle true_state,
+            double t0,
+            double tf,
+            const py::array_t<double>& inertia_matrix,
+            const py::array_t<double>& inverse_inertia_matrix,
+            py::handle exerted_torque,
+            bool same_frame,
+            py::handle transforms_manager,
+            py::handle source_frame,
+            py::handle target_frame,
+            const py::array_t<double>& disturbance_torque,
+            double h0,
+            double h_min,
+            double h_max,
+            double rtol,
+            double atol,
+            bool adaptive,
+            std::size_t max_iter,
+            bool return_stats
+        ) -> py::object {
+            const auto& k = PropAttrKeys::get();
+            PyObject* ts_ptr = true_state.ptr();
+
+            argos::Vector3 cpp_applied_torque = read_py_vec3_any(exerted_torque.ptr(), "exerted_torque");
+            if (
+                !same_frame
+                && (cpp_applied_torque[0] != 0.0 || cpp_applied_torque[1] != 0.0 || cpp_applied_torque[2] != 0.0)
+            ) {
+                py::object transformed = transforms_manager.attr("transform_vector")(
+                    exerted_torque,
+                    py::arg("source_frame") = source_frame,
+                    py::arg("target_frame") = target_frame
+                );
+                cpp_applied_torque = read_py_vec3_any(transformed.ptr(), "exerted_torque_transformed");
+            }
+
+            const argos::Matrix3 cpp_I = read_matrix3_fast(inertia_matrix, "inertia_matrix");
+            const argos::Matrix3 cpp_I_inv = read_matrix3_fast(inverse_inertia_matrix, "inverse_inertia_matrix");
+            const argos::Vector3 cpp_disturbance_torque =
+                read_vector3_fast(disturbance_torque, "disturbance_torque");
+
+            py::object att_obj = get_prop_attr(ts_ptr, k.attitude);
+            py::object omega_obj = get_prop_attr(ts_ptr, k.angular_velocity);
+            py::object alpha_obj = get_prop_attr(ts_ptr, k.angular_acceleration);
+
+            const argos::Vector4 cpp_att = read_py_vec4_any(att_obj.ptr(), "attitude");
+            const argos::Vector3 cpp_omega = read_py_vec3_any(omega_obj.ptr(), "angular_velocity");
+
+            argos::RK45Options options;
+            options.h0 = h0;
+            options.h_min = h_min;
+            options.h_max = h_max;
+            options.rtol = rtol;
+            options.atol = atol;
+            options.adaptive = adaptive;
+            options.max_iter = max_iter;
+            options.verbose = false;
+
+            const auto result = argos::step_rotational(
+                cpp_att,
+                cpp_omega,
+                t0,
+                tf,
+                cpp_I,
+                cpp_I_inv,
+                cpp_applied_torque,
+                cpp_disturbance_torque,
+                options
+            );
+
+            write_cow_vec4(ts_ptr, k.attitude, att_obj, result.attitude);
+            write_cow_vec3(ts_ptr, k.angular_velocity, omega_obj, result.angular_velocity);
+            write_cow_vec3(ts_ptr, k.angular_acceleration, alpha_obj, result.angular_acceleration);
+
+            if (return_stats) {
+                return py::make_tuple(
+                    result.stats.nfev,
+                    result.stats.accepted_steps,
+                    result.stats.rejected_steps
+                );
+            }
+            return py::none();
+        }
+    );
+
     argos::gnc::bind_gnc(m);
+    argos::history::bind_history(m);
     argos::mission::bind_mission(m);
+    argos::sensors::bind_sensors(m);
 }

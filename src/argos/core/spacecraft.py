@@ -4,8 +4,10 @@ import numpy as np
 from argos import _cpp
 from argos.cpp.wrappers import cpp_guid_to_python, cpp_nav_to_python
 from argos.general.dataclasses import SpacecraftData, ActuatorOutput, ControlOutput
+from argos.general_tools import get_state_at
 from argos.core.mission_manager import MissionManager
 from argos.sensors.sensor_base import SensorBase
+from argos.sensors.generic_sensor import AbsoluteSensor
 from argos.actuators.actuators_base import ActuatorBase
 from argos.actuators.RCS import RCSThruster
 from argos.faults.fault_manager import FaultManager
@@ -118,9 +120,17 @@ class Spacecraft():
         self._cpp_guid_synced = False
         self._non_rcs_actuator_indices = []
         self._rcs_bank = None
+        self._abs_sensor_bank = None
+        self._abs_sensor_entries = []
+        self._python_sensors = []
+        self._sensors_ref = None
+        self._sensors_len = -1
+        self._cached_target_name = None
+        self._cached_target_sc = None
 
         self._check_initialization()
         self._build_actuation_backend()
+        self._build_sensor_backend()
         self._init_state_variables(initial_state)
         self._set_sensors_names()
         self._set_actuators_names()
@@ -204,6 +214,20 @@ class Spacecraft():
         self._update_true_state_frames()
         self._update_propagator_transforms()
         self._sync_gnc_pipeline()
+
+        if self.parent is not None:
+            sim_hist = getattr(getattr(self.parent, "simulation_data", None), "simulation_history", None)
+            if sim_hist is not None:
+                sc_hist = getattr(sim_hist, "spacecrafts_history", {}).get(self.name)
+                if sc_hist is not None and hasattr(sc_hist, "set_static_rest"):
+                    is_passive = not (
+                        self.has_sensors
+                        or self.has_actuators
+                        or self.has_navigation_law
+                        or self.has_guidance_law
+                        or self.has_control_law
+                    )
+                    sc_hist.set_static_rest(is_passive)
 
         self.spacecraft_data.current_propagation_dt = phase.dt_propagation        
         
@@ -495,13 +519,122 @@ class Spacecraft():
 
         return
     
+    def _build_sensor_backend(self):
+        """Partition spacecraft sensors and attach built-in AbsoluteSensors to C++ bank."""
+        for s in getattr(self, "_abs_sensor_entries", ()):
+            s._detach_cpp_bank()
+
+        self._sensors_ref = self.sensors
+        self._sensors_len = len(self.sensors) if self.sensors else 0
+        self._abs_sensor_bank = None
+        self._abs_sensor_entries = []
+        self._python_sensors = []
+
+        if not getattr(self, "has_sensors", False) or not self.sensors:
+            return
+
+        bank = None
+        for sensor in self.sensors:
+            if (
+                type(sensor) is AbsoluteSensor
+                and getattr(sensor, "use_cpp", True)
+                and not sensor.verbose
+                and len(self._abs_sensor_entries) < 64
+            ):
+                if bank is None:
+                    seed = sensor.random_seed
+                    if seed is None:
+                        seed = int(np.random.randint(0, 2**31 - 1))
+                    bank = _cpp.AbsoluteSensorBank(int(seed))
+                idx = bank.add_sensor(
+                    float(sensor.sample_rate_sec),
+                    float(sensor.last_measurement_time),
+                    sensor._component_error_configs(),
+                )
+                sensor._attach_cpp_bank(bank, idx)
+                self._abs_sensor_entries.append(sensor)
+            else:
+                self._python_sensors.append(sensor)
+
+        self._abs_sensor_bank = bank
+
     def update_sensors(self, simulation_data):
         if self.has_sensors is False:
             return
-    
-        for sensor in self.sensors:
-            if self._should_compute(simulation_data, sensor.sample_rate_sec):
-                sensor.update()
+
+        sensors_len = len(self.sensors) if self.sensors else 0
+        if (
+            self._sensors_ref is not self.sensors
+            or self._sensors_len != sensors_len
+        ):
+            self._build_sensor_backend()
+
+        bank = self._abs_sensor_bank
+        if bank is not None:
+            sc_data = self.spacecraft_data
+            t_now = float(sc_data.t)
+            due_mask = bank.get_due_mask(
+                sc_data.tick,
+                float(sc_data.current_master_dt),
+                t_now,
+            )
+            if due_mask:
+                target_name = sc_data.target_name
+                if target_name is not None:
+                    if self._cached_target_name != target_name:
+                        self._cached_target_name = target_name
+                        self._cached_target_sc = None
+                        for candidate in simulation_data.spacecrafts:
+                            if candidate.name == target_name:
+                                self._cached_target_sc = candidate
+                                break
+                    target_sc = self._cached_target_sc
+                    if (
+                        target_sc is not None
+                        and abs(float(target_sc.spacecraft_data.t) - t_now) <= 1e-9
+                    ):
+                        target_true_state = target_sc.spacecraft_data.true_state
+                    else:
+                        target_true_state = get_state_at(
+                            history=simulation_data.simulation_history,
+                            spacecraft_name=target_name,
+                            t=t_now,
+                        )
+                else:
+                    target_true_state = None
+
+                sampled = bank.sample_due(
+                    due_mask,
+                    t_now,
+                    float(sc_data.current_propagation_dt),
+                    sc_data.true_state,
+                    target_true_state,
+                )
+                entries = self._abs_sensor_entries
+                for idx, measurement in sampled:
+                    sensor = entries[idx]
+                    sensor.reference_spacecraft_name = target_name
+                    faults = sensor.fault_injector.faults
+                    if faults and any(f.active for f in faults):
+                        context = {
+                            "history": simulation_data.simulation_history,
+                            "parent_spacecraft": self,
+                            "spacecraft_data": sc_data,
+                            "simulation_data": simulation_data,
+                            "type": sensor.type,
+                        }
+                        measurement = sensor.fault_injector.apply(
+                            measurement,
+                            context=context,
+                        )
+                    sensor.old_measurement = measurement
+                    sensor.measurement = measurement
+                    sensor._last_measurement_time = t_now
+
+        if self._python_sensors:
+            for sensor in self._python_sensors:
+                if self._should_compute(simulation_data, sensor.sample_rate_sec):
+                    sensor.update()
     
     def _sync_gnc_pipeline(self):
         """Attach active C++ GNC component handles to the spacecraft's GncPipeline."""

@@ -186,7 +186,14 @@ class AbsoluteSensor(SensorBase):
                  sample_rate_freq: float,
                  error_model_configuration:AbsoluteSensorErrorModelConfig  = AbsoluteSensorErrorModelConfig(),
                  name: str = None,
-                 verbose=False):
+                 verbose=False,
+                 use_cpp: bool = True,
+                 random_seed: int | None = None):
+
+        self._cpp_bank = None
+        self._cpp_index = -1
+        self.use_cpp = bool(use_cpp)
+        self.random_seed = random_seed
 
         super().__init__(
             type="AbsoluteSensor",
@@ -254,6 +261,53 @@ class AbsoluteSensor(SensorBase):
                 error_models[component_name] = models
 
         self.error_models = error_models
+
+    @property
+    def sample_rate_sec(self) -> float:
+        return self._sample_rate_sec
+
+    @sample_rate_sec.setter
+    def sample_rate_sec(self, value: float) -> None:
+        self._sample_rate_sec = value
+        bank = getattr(self, "_cpp_bank", None)
+        if bank is not None and self._cpp_index >= 0:
+            bank.set_sample_rate_sec(self._cpp_index, float(value))
+
+    @property
+    def last_measurement_time(self) -> float:
+        return self._last_measurement_time
+
+    @last_measurement_time.setter
+    def last_measurement_time(self, value: float) -> None:
+        self._last_measurement_time = value
+        bank = getattr(self, "_cpp_bank", None)
+        if bank is not None and self._cpp_index >= 0:
+            bank.set_last_measurement_time(self._cpp_index, float(value))
+
+    def _component_error_configs(self) -> tuple:
+        cfg = self.error_model_config
+        return (
+            cfg.sc_position_error_model_config,
+            cfg.sc_velocity_error_model_config,
+            cfg.sc_acceleration_error_model_config,
+            cfg.sc_attitude_error_model_config,
+            cfg.sc_angular_velocity_error_model_config,
+            cfg.sc_angular_acceleration_error_model_config,
+            cfg.target_position_error_model_config,
+            cfg.target_velocity_error_model_config,
+            cfg.target_acceleration_error_model_config,
+            cfg.target_attitude_error_model_config,
+            cfg.target_angular_velocity_error_model_config,
+            cfg.target_angular_acceleration_error_model_config,
+        )
+
+    def _attach_cpp_bank(self, bank, index: int) -> None:
+        self._cpp_bank = bank
+        self._cpp_index = index
+
+    def _detach_cpp_bank(self) -> None:
+        self._cpp_bank = None
+        self._cpp_index = -1
     
 
     def get_ideal_measurement(self) -> tuple:

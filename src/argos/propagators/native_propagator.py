@@ -174,51 +174,48 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         I_inv = spacecraft.inertia_tensor_inv
         exerted_torque = exerted_data.torque
         exerted_torque_frame = exerted_data.frame
-
         prop_frame = self.propagation_frame
-        if exerted_torque_frame is prop_frame or _is_zero_vec3(exerted_torque):
-            exerted_torque_transformed = exerted_torque
-        else:
-            exerted_torque_transformed = spacecraft.transforms_manager.transform_vector(
-                exerted_torque,
-                source_frame=exerted_torque_frame,
-                target_frame=prop_frame,
-            )
 
         disturbance_torque = environment.get_perturbation_torque()
-        disturbance_torque_transformed = disturbance_torque
 
         t_now = float(sc_data.t)
         dt = float(sc_data.current_propagation_dt)
-        t_end = min(t_now + dt, float(simulation_data.max_sim_time))
+        t_end = t_now + dt
+        max_t = float(simulation_data.max_sim_time)
+        if t_end > max_t:
+            t_end = max_t
 
         # ================================================================
-        # Fast C++ stepper path (copy-isolated outputs to prevent aliasing)
+        # Fast C++ stepper path (copy-on-write isolation via refcount check)
         # ================================================================
         if self.using_cpp:
-            q = _copy_writable_vec(true_state.attitude, 4)
-            omega = _copy_writable_vec(true_state.angular_velocity, 3)
-            alpha = np.empty(3, dtype=np.float64)
-
             if do_profile:
                 t1_prof = perf_counter()
                 self.profile["prepare"] += t1_prof - t0_prof
 
-            h_max = max(abs(t_end - t_now), dt, 1e-6)
+            diff = t_end - t_now
+            if diff < 0.0:
+                diff = -diff
+            h_max = diff if diff > dt else dt
+            if h_max < 1e-6:
+                h_max = 1e-6
+
             record_stats = self.record_solver_stats
             if record_stats:
                 t_solve_start = perf_counter()
 
-            nfev, accepted_steps, rejected_steps = _cpp.step_rotational_into(
-                q,
-                omega,
-                alpha,
+            stats = _cpp.step_rotational_state(
+                true_state,
                 t_now,
                 t_end,
                 I,
                 I_inv,
-                exerted_torque_transformed,
-                disturbance_torque_transformed,
+                exerted_torque,
+                exerted_torque_frame is prop_frame,
+                spacecraft.transforms_manager,
+                exerted_torque_frame,
+                prop_frame,
+                disturbance_torque,
                 dt,
                 1e-6,
                 h_max,
@@ -226,19 +223,17 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
                 1e-9,
                 False,
                 100000,
+                record_stats,
             )
 
-            if record_stats:
+            if record_stats and stats is not None:
+                nfev, accepted_steps, rejected_steps = stats
                 CPP_RK45_STATS.add(
                     nfev=int(nfev),
                     accepted_steps=int(accepted_steps),
                     rejected_steps=int(rejected_steps),
                     elapsed_time=perf_counter() - t_solve_start,
                 )
-
-            true_state.attitude = q
-            true_state.angular_velocity = omega
-            true_state.angular_acceleration = alpha
 
             if do_profile:
                 t2_prof = perf_counter()
@@ -249,6 +244,15 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         # ================================================================
         # Pure-Python / SciPy solver path
         # ================================================================
+        if exerted_torque_frame is prop_frame or _is_zero_vec3(exerted_torque):
+            exerted_torque_transformed = exerted_torque
+        else:
+            exerted_torque_transformed = spacecraft.transforms_manager.transform_vector(
+                exerted_torque,
+                source_frame=exerted_torque_frame,
+                target_frame=prop_frame,
+            )
+        disturbance_torque_transformed = disturbance_torque
         q = true_state.attitude
         omega = true_state.angular_velocity
         state = np.concatenate((q, omega))
@@ -662,49 +666,45 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         mass = float(spacecraft.mass)
         exerted_force = exerted_data.force
         exerted_force_frame = exerted_data.frame
-
         prop_frame = self.propagation_frame
-        if exerted_force_frame is prop_frame or _is_zero_vec3(exerted_force):
-            exerted_force_transformed = exerted_force
-        else:
-            exerted_force_transformed = spacecraft.transforms_manager.transform_vector(
-                exerted_force,
-                source_frame=exerted_force_frame,
-                target_frame=prop_frame,
-            )
-
-        disturbance_force_transformed = _ZERO_VEC3
 
         t_now = float(sc_data.t)
         dt = float(sc_data.current_propagation_dt)
-        t_end = min(t_now + dt, float(simulation_data.max_sim_time))
+        t_end = t_now + dt
+        max_t = float(simulation_data.max_sim_time)
+        if t_end > max_t:
+            t_end = max_t
 
         # ================================================================
-        # Fast C++ stepper path (copy-isolated outputs to prevent aliasing)
+        # Fast C++ stepper path (copy-on-write isolation via refcount check)
         # ================================================================
         if self.using_cpp:
-            position = _copy_writable_vec(true_state.position, 3)
-            velocity = _copy_writable_vec(true_state.velocity, 3)
-            acceleration = np.empty(3, dtype=np.float64)
-
             if do_profile:
                 t1_prof = perf_counter()
                 self.profile["prepare"] += t1_prof - t0_prof
 
-            h_max = max(abs(t_end - t_now), dt, 1e-6)
+            diff = t_end - t_now
+            if diff < 0.0:
+                diff = -diff
+            h_max = diff if diff > dt else dt
+            if h_max < 1e-6:
+                h_max = 1e-6
+
             record_stats = self.record_solver_stats
             if record_stats:
                 t_solve_start = perf_counter()
 
-            nfev, accepted_steps, rejected_steps = _cpp.step_translational_into(
-                position,
-                velocity,
-                acceleration,
+            stats = _cpp.step_translational_state(
+                true_state,
                 t_now,
                 t_end,
                 mass,
-                exerted_force_transformed,
-                disturbance_force_transformed,
+                exerted_force,
+                exerted_force_frame is prop_frame,
+                spacecraft.transforms_manager,
+                exerted_force_frame,
+                prop_frame,
+                _ZERO_VEC3,
                 self._cpp_orbital_model_code,
                 self._cpp_mu,
                 self._cpp_length_factor,
@@ -716,19 +716,17 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
                 1e-9,
                 True,
                 100000,
+                record_stats,
             )
 
-            if record_stats:
+            if record_stats and stats is not None:
+                nfev, accepted_steps, rejected_steps = stats
                 CPP_RK45_STATS.add(
                     nfev=int(nfev),
                     accepted_steps=int(accepted_steps),
                     rejected_steps=int(rejected_steps),
                     elapsed_time=perf_counter() - t_solve_start,
                 )
-
-            true_state.position = position
-            true_state.velocity = velocity
-            true_state.acceleration = acceleration
 
             if do_profile:
                 t2_prof = perf_counter()
@@ -739,6 +737,15 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         # ================================================================
         # Pure-Python / SciPy solver path
         # ================================================================
+        if exerted_force_frame is prop_frame or _is_zero_vec3(exerted_force):
+            exerted_force_transformed = exerted_force
+        else:
+            exerted_force_transformed = spacecraft.transforms_manager.transform_vector(
+                exerted_force,
+                source_frame=exerted_force_frame,
+                target_frame=prop_frame,
+            )
+        disturbance_force_transformed = _ZERO_VEC3
         position = true_state.position
         velocity = true_state.velocity
         state = np.concatenate((position, velocity))

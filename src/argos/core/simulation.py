@@ -277,7 +277,18 @@ class Simulation:
             spacecraft.init_sensors_parameters(self.simulation_data)
 
             # Register faults in injectors
-            spacecraft.fault_manager.set_faults()        
+            spacecraft.fault_manager.set_faults()
+
+            sc_hist = self.simulation_data.simulation_history.spacecrafts_history.get(spacecraft.name)
+            if sc_hist is not None and hasattr(sc_hist, "set_static_rest"):
+                is_passive = not (
+                    spacecraft.has_sensors
+                    or spacecraft.has_actuators
+                    or spacecraft.has_navigation_law
+                    or spacecraft.has_guidance_law
+                    or spacecraft.has_control_law
+                )
+                sc_hist.set_static_rest(is_passive)
 
         if self.verbose:
             print("Simulation initialized.")
@@ -312,41 +323,18 @@ class Simulation:
         # Profiling setup
         # ---------------------------------------------------------
 
-        profile_data = defaultdict(lambda: {
-            "total_time": 0.0,
-            "calls": 0,
-        })
-
-        total_start = time.perf_counter()
+        perf_counter = time.perf_counter
+        total_start = perf_counter()
 
         # ---------------------------------------------------------
-        # Helper for timing individual modules
+        # Simulation setup
         # ---------------------------------------------------------
 
-        def timed_call(name, function, *args):
-            """
-            Execute a function and record its execution time.
-            """
+        sim_data = self.simulation_data
+        sim_history = sim_data.simulation_history
+        env = self.environment
+        sc_list = sim_data.spacecrafts
 
-            if profile:
-                start = time.perf_counter()
-
-                result = function(*args)
-
-                elapsed = time.perf_counter() - start
-
-                profile_data[name]["total_time"] += elapsed
-                profile_data[name]["calls"] += 1
-
-                return result
-
-            return function(*args)
-
-        # ---------------------------------------------------------
-        # Simulation
-        # ---------------------------------------------------------
-
-        sc_list = self.simulation_data.spacecrafts
         for sc in sc_list:
             mm = getattr(sc, "mission_manager", None)
             phases = getattr(mm, "phases", None)
@@ -370,121 +358,286 @@ class Simulation:
             if r_model is not None and hasattr(r_model, "enable_profiling"):
                 r_model.enable_profiling = profile
 
-        propagated = {sc.name: True for sc in sc_list}
+        sc_histories_map = getattr(sim_history, "spacecrafts_history", None)
+        if not isinstance(sc_histories_map, dict):
+            sc_histories_map = {}
+
+        # Pre-bind per-spacecraft tuples: (idx, sc, name, sc_data, sc_hist)
+        sc_entries = [
+            (i, sc, sc.name, sc.spacecraft_data, sc_histories_map.get(sc.name))
+            for i, sc in enumerate(sc_list)
+        ]
+        propagated = [True] * len(sc_entries)
+        stepping = []
         EPS = 1e-9
-        max_t = self.simulation_data.max_sim_time
+        max_t = sim_data.max_sim_time
 
-        while True:
-            if profile:
-                iteration_start = time.perf_counter()
-            active = [sc for sc in sc_list if sc.spacecraft_data.t < max_t]
-            if not active:
-                break
-
-            t_now = min(sc.spacecraft_data.t for sc in active)
-            # solo avanzan las naves que están en el instante global
-            stepping = [sc for sc in active if sc.spacecraft_data.t <= t_now + EPS]
-
-            # 3. Historial Only True State: snapshot coherente ANTES de propagar            
-            for sc in stepping:
-                if propagated[sc.name]:
-                    # NOTE print("--- ENTERED TO STEP 3: RECORDING TRUE STATE ---")
-                    # NOTE print(f"From sim file, before recording true state for sc {sc.name} t is: {sc.spacecraft_data.t}")
-                    timed_call("history_recording_true_state",
-                            self.simulation_data.simulation_history.record_spacecraft_true_state,
-                            sc.name, sc.spacecraft_data)
-                    
-            # 1. Mission manager (puede modificar dts de otras naves)
-            for sc in stepping:         
-                # NOTE print(f"Entered to mission manager update for sc: {sc.name}")       
-                timed_call("mission_manager", sc.update_mission_manager, self.simulation_data)
-
-            for sc in stepping:
-                # Update Fault Manager for each spacecraft
-                # NOTE print(f"Entered to fault manager update for sc: {sc.name}")
-                timed_call("fault_manager", sc.fault_manager.update, self.simulation_data)
-
-            # 2. Maniobras impulsivas
-            for sc in stepping:
-                # NOTE print(f"Entered to impulsivas update for sc: {sc.name}")       
-                for m in sc.mission_manager.get_due_impulsive_maneuvers(sc.spacecraft_data.t):
-                    timed_call("impulsive_maneuver", sc.apply_impulsive_maneuver, m)
-
-
-            # 4. Sensores -> navegación -> guidance -> control -> actuación
-            for sc in stepping:
-                # NOTE print(f"Entered to sensors update for sc: {sc.name}")       
-                timed_call("sensors", sc.update_sensors, self.simulation_data)
-
-            if len(stepping) == 1 and stepping[0].can_use_fused_cpp_gnc():
-                sc = stepping[0]
-                timing = sc.step_gnc_cpp(self.simulation_data, profile=profile)
-                if profile and timing is not None:
-                    if timing.ran_nav:
-                        profile_data["navigation"]["total_time"] += timing.nav_seconds
-                        profile_data["navigation"]["calls"] += 1
-                    if timing.ran_guid:
-                        profile_data["guidance"]["total_time"] += timing.guid_seconds
-                        profile_data["guidance"]["calls"] += 1
-                    if timing.ran_ctrl:
-                        profile_data["control"]["total_time"] += timing.ctrl_seconds
-                        profile_data["control"]["calls"] += 1
-            else:
-                for sc in stepping:
-                    # NOTE print(f"Entered to navigation update for sc: {sc.name}")       
-                    timed_call("navigation", sc.update_navigation, self.simulation_data)
-                for sc in stepping:
-                    # NOTE print(f"Entered to guidance update for sc: {sc.name}")       
-                    timed_call("guidance", sc.update_guidance, self.simulation_data)
-                for sc in stepping:
-                    # NOTE print(f"Entered to control update for sc: {sc.name}")       
-                    timed_call("control", sc.update_control, self.simulation_data)
-
-            for sc in stepping:
-                # NOTE print(f"Entered to actuation update for sc: {sc.name}")       
-                timed_call("actuation", sc.compute_actuation, self.simulation_data)
-
-            # 5. Historial Only True State: snapshot coherente ANTES de propagar
-            for sc in stepping:
-                if propagated[sc.name]:
-                    # NOTE print("?? Entered to Step 5 - REcord rest data ??")
-                    timed_call("history_recording_rest_of_data",
-                            self.simulation_data.simulation_history.record_spacecraft_rest_of_data,
-                            sc.name, sc.spacecraft_data)                
-
-            # 6. Propagación
-            for sc in stepping:
-                tr = timed_call("translation_propagation", sc.propagate_translational,
-                                self.simulation_data, self.environment)
-                ro = timed_call("rotation_propagation", sc.propagate_rotational,
-                                self.simulation_data, self.environment)
-                propagated[sc.name] = bool(tr or ro)
-
-            # 7. Avance de reloj (al final, para todas)
-            for sc in stepping:
-                sc.spacecraft_data.t += sc.spacecraft_data.current_master_dt
-                # NOTE print("&& Entered To Step 7. adding dt and end of iteration &&")
-                # NOTE print(f"From sim file, t for sc {sc.name} is t={sc.spacecraft_data.t}")
-                sc.spacecraft_data.tick += 1        
-
+        if not profile:
             # -----------------------------------------------------
-            # Loop overhead
+            # Fast unprofiled loop (zero timing/closure overhead)
             # -----------------------------------------------------
+            while True:
+                t_now = None
+                for entry in sc_entries:
+                    t_sc = entry[3].t
+                    if t_sc < max_t:
+                        if t_now is None or t_sc < t_now:
+                            t_now = t_sc
+                if t_now is None:
+                    break
 
-            if profile:
-                iteration_elapsed = time.perf_counter() - iteration_start
+                t_lim = t_now + EPS
+                stepping.clear()
+                for entry in sc_entries:
+                    if entry[3].t <= t_lim:
+                        stepping.append(entry)
 
-                profile_data["simulation_iteration"]["total_time"] += (
-                    iteration_elapsed
-                )
+                # 1. Record true state snapshot before propagation
+                for idx, sc, name, sc_data, sc_hist in stepping:
+                    if propagated[idx]:
+                        if sc_hist is not None:
+                            sc_hist.record_true_state(sc_data)
+                        else:
+                            sim_history.record_spacecraft_true_state(name, sc_data)
 
-                profile_data["simulation_iteration"]["calls"] += 1
+                # 2. Mission manager
+                for _, sc, _, _, _ in stepping:
+                    mm = sc.mission_manager
+                    if mm is not None and mm.transitions:
+                        sc.update_mission_manager(sim_data)
+
+                # 3. Fault manager
+                for _, sc, _, _, _ in stepping:
+                    fm = sc.fault_manager
+                    if fm.fault_events:
+                        fm.update(sim_data)
+
+                # 4. Impulsive maneuvers
+                for _, sc, _, sc_data, _ in stepping:
+                    mm = sc.mission_manager
+                    if mm is not None and mm.impulsive_maneuvers:
+                        for m in mm.get_due_impulsive_maneuvers(sc_data.t):
+                            sc.apply_impulsive_maneuver(m)
+
+                # 5. Sensors -> navigation -> guidance -> control -> actuation
+                gnc_sc = None
+                gnc_count = 0
+                for _, sc, _, _, _ in stepping:
+                    if sc.has_sensors:
+                        sc.update_sensors(sim_data)
+                    if sc.has_navigation_law or sc.has_guidance_law or sc.has_control_law:
+                        gnc_sc = sc
+                        gnc_count += 1
+
+                if gnc_count == 1 and gnc_sc.can_use_fused_cpp_gnc():
+                    gnc_sc.step_gnc_cpp(sim_data, profile=False)
+                elif gnc_count > 0:
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_navigation_law:
+                            sc.update_navigation(sim_data)
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_guidance_law:
+                            sc.update_guidance(sim_data)
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_control_law:
+                            sc.update_control(sim_data)
+
+                for _, sc, _, _, _ in stepping:
+                    if sc.has_actuators:
+                        sc.compute_actuation(sim_data)
+
+                # 6. Record rest of data
+                for idx, sc, name, sc_data, sc_hist in stepping:
+                    if propagated[idx]:
+                        if sc_hist is not None:
+                            sc_hist.record_rest_of_data(sc_data)
+                        else:
+                            sim_history.record_spacecraft_rest_of_data(name, sc_data)
+
+                # 7. Propagation
+                for idx, sc, _, _, _ in stepping:
+                    tr = sc.propagate_translational(sim_data, env) if sc.has_translational_model else False
+                    ro = sc.propagate_rotational(sim_data, env) if sc.has_rotational_model else False
+                    propagated[idx] = bool(tr or ro)
+
+                # 8. Advance clocks
+                for _, _, _, sc_data, _ in stepping:
+                    sc_data.t += sc_data.current_master_dt
+                    sc_data.tick += 1
+        else:
+            # -----------------------------------------------------
+            # Profiled loop (direct per-module timing, no closures)
+            # -----------------------------------------------------
+            profile_data = defaultdict(lambda: {
+                "total_time": 0.0,
+                "calls": 0,
+            })
+
+            p_hist_true = profile_data["history_recording_true_state"]
+            p_mm = profile_data["mission_manager"]
+            p_fm = profile_data["fault_manager"]
+            p_imp = profile_data["impulsive_maneuver"]
+            p_sens = profile_data["sensors"]
+            p_nav = profile_data["navigation"]
+            p_guid = profile_data["guidance"]
+            p_ctrl = profile_data["control"]
+            p_act = profile_data["actuation"]
+            p_hist_rest = profile_data["history_recording_rest_of_data"]
+            p_trans = profile_data["translation_propagation"]
+            p_rot = profile_data["rotation_propagation"]
+            p_iter = profile_data["simulation_iteration"]
+
+            while True:
+                iteration_start = perf_counter()
+                t_now = None
+                for entry in sc_entries:
+                    t_sc = entry[3].t
+                    if t_sc < max_t:
+                        if t_now is None or t_sc < t_now:
+                            t_now = t_sc
+                if t_now is None:
+                    break
+
+                t_lim = t_now + EPS
+                stepping.clear()
+                for entry in sc_entries:
+                    if entry[3].t <= t_lim:
+                        stepping.append(entry)
+
+                # 1. Record true state
+                for idx, sc, name, sc_data, sc_hist in stepping:
+                    if propagated[idx]:
+                        t0 = perf_counter()
+                        if sc_hist is not None:
+                            sc_hist.record_true_state(sc_data)
+                        else:
+                            sim_history.record_spacecraft_true_state(name, sc_data)
+                        p_hist_true["total_time"] += perf_counter() - t0
+                        p_hist_true["calls"] += 1
+
+                # 2. Mission manager
+                for _, sc, _, _, _ in stepping:
+                    mm = sc.mission_manager
+                    if mm is not None and mm.transitions:
+                        t0 = perf_counter()
+                        sc.update_mission_manager(sim_data)
+                        p_mm["total_time"] += perf_counter() - t0
+                        p_mm["calls"] += 1
+
+                # 3. Fault manager
+                for _, sc, _, _, _ in stepping:
+                    fm = sc.fault_manager
+                    if fm.fault_events:
+                        t0 = perf_counter()
+                        fm.update(sim_data)
+                        p_fm["total_time"] += perf_counter() - t0
+                        p_fm["calls"] += 1
+
+                # 4. Impulsive maneuvers
+                for _, sc, _, sc_data, _ in stepping:
+                    mm = sc.mission_manager
+                    if mm is not None and mm.impulsive_maneuvers:
+                        for m in mm.get_due_impulsive_maneuvers(sc_data.t):
+                            t0 = perf_counter()
+                            sc.apply_impulsive_maneuver(m)
+                            p_imp["total_time"] += perf_counter() - t0
+                            p_imp["calls"] += 1
+
+                # 5. Sensors -> navigation -> guidance -> control -> actuation
+                gnc_sc = None
+                gnc_count = 0
+                for _, sc, _, _, _ in stepping:
+                    if sc.has_sensors:
+                        t0 = perf_counter()
+                        sc.update_sensors(sim_data)
+                        p_sens["total_time"] += perf_counter() - t0
+                        p_sens["calls"] += 1
+                    if sc.has_navigation_law or sc.has_guidance_law or sc.has_control_law:
+                        gnc_sc = sc
+                        gnc_count += 1
+
+                if gnc_count == 1 and gnc_sc.can_use_fused_cpp_gnc():
+                    timing = gnc_sc.step_gnc_cpp(sim_data, profile=True)
+                    if timing is not None:
+                        if timing.ran_nav:
+                            p_nav["total_time"] += timing.nav_seconds
+                            p_nav["calls"] += 1
+                        if timing.ran_guid:
+                            p_guid["total_time"] += timing.guid_seconds
+                            p_guid["calls"] += 1
+                        if timing.ran_ctrl:
+                            p_ctrl["total_time"] += timing.ctrl_seconds
+                            p_ctrl["calls"] += 1
+                elif gnc_count > 0:
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_navigation_law:
+                            t0 = perf_counter()
+                            sc.update_navigation(sim_data)
+                            p_nav["total_time"] += perf_counter() - t0
+                            p_nav["calls"] += 1
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_guidance_law:
+                            t0 = perf_counter()
+                            sc.update_guidance(sim_data)
+                            p_guid["total_time"] += perf_counter() - t0
+                            p_guid["calls"] += 1
+                    for _, sc, _, _, _ in stepping:
+                        if sc.has_control_law:
+                            t0 = perf_counter()
+                            sc.update_control(sim_data)
+                            p_ctrl["total_time"] += perf_counter() - t0
+                            p_ctrl["calls"] += 1
+
+                for _, sc, _, _, _ in stepping:
+                    if sc.has_actuators:
+                        t0 = perf_counter()
+                        sc.compute_actuation(sim_data)
+                        p_act["total_time"] += perf_counter() - t0
+                        p_act["calls"] += 1
+
+                # 6. Record rest of data
+                for idx, sc, name, sc_data, sc_hist in stepping:
+                    if propagated[idx]:
+                        t0 = perf_counter()
+                        if sc_hist is not None:
+                            sc_hist.record_rest_of_data(sc_data)
+                        else:
+                            sim_history.record_spacecraft_rest_of_data(name, sc_data)
+                        p_hist_rest["total_time"] += perf_counter() - t0
+                        p_hist_rest["calls"] += 1
+
+                # 7. Propagation
+                for idx, sc, _, _, _ in stepping:
+                    if sc.has_translational_model:
+                        t0 = perf_counter()
+                        tr = sc.propagate_translational(sim_data, env)
+                        p_trans["total_time"] += perf_counter() - t0
+                        p_trans["calls"] += 1
+                    else:
+                        tr = False
+                    if sc.has_rotational_model:
+                        t0 = perf_counter()
+                        ro = sc.propagate_rotational(sim_data, env)
+                        p_rot["total_time"] += perf_counter() - t0
+                        p_rot["calls"] += 1
+                    else:
+                        ro = False
+                    propagated[idx] = bool(tr or ro)
+
+                # 8. Advance clocks
+                for _, _, _, sc_data, _ in stepping:
+                    sc_data.t += sc_data.current_master_dt
+                    sc_data.tick += 1
+
+                p_iter["total_time"] += perf_counter() - iteration_start
+                p_iter["calls"] += 1
 
         # ---------------------------------------------------------
         # Finalization
         # ---------------------------------------------------------
 
-        simulation_time = time.perf_counter() - total_start
+        simulation_time = perf_counter() - total_start
+        self.last_simulation_time = simulation_time
 
         if self.verbose:
             print("Simulation completed.")
