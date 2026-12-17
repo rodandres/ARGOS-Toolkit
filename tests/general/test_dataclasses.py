@@ -298,12 +298,12 @@ def test_spacecraft_data_defaults():
     )
 
     assert np.array_equal(
-        data.current_force_exerted,
+        data.exerted_data.force,
         np.zeros(3),
     )
 
     assert np.array_equal(
-        data.current_torque_exerted,
+        data.exerted_data.torque,
         np.zeros(3),
     )
 
@@ -318,13 +318,13 @@ def test_spacecraft_data_nested_defaults_are_independent():
     data_1.navigation_data.spacecraft_state.position[0] = 200.0
     data_1.guidance_data.state.position[0] = 300.0
     data_1.control_data.force[0] = 400.0
-    data_1.current_force_exerted[0] = 500.0
+    data_1.exerted_data.force[0] = 500.0
 
     assert data_2.true_state.position[0] == 0.0
     assert data_2.navigation_data.spacecraft_state.position[0] == 0.0
     assert data_2.guidance_data.state.position[0] == 0.0
     assert data_2.control_data.force[0] == 0.0
-    assert data_2.current_force_exerted[0] == 0.0
+    assert data_2.exerted_data.force[0] == 0.0
 
 
 def test_spacecraft_data_stores_values():

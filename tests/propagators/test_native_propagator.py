@@ -23,9 +23,20 @@ from argos.propagators.dynamic_models import (
 def test_translational_propagator_default_initialization():
     propagator = NativeTranslationalPropagator()
 
-    assert propagator.integration_method == "NATIVE_RK45"
+    assert propagator.integration_method == "CPP_RK45"
+    assert propagator.using_cpp is True
     assert propagator.orbital_model is None
     assert propagator.orbital_model_arguments == ()
+    assert propagator.dynamic_model == "NEWTON"
+
+
+@pytest.mark.parametrize("method", ["NATIVE_RK45", "SCIPY_RK45"])
+def test_translational_propagator_python_backends(method):
+    propagator = NativeTranslationalPropagator("REL2BP", integration_method=method)
+
+    assert propagator.integration_method == method
+    assert propagator.using_cpp is False
+    assert propagator.orbital_model == rel2bp
     assert propagator.dynamic_model == newton
 
 
@@ -38,14 +49,14 @@ def test_translational_propagator_accepts_supported_orbital_model(
     if orbital_model == "NEWTON":
         assert propagator.orbital_model is None
         assert propagator.orbital_model_arguments == ()
-        assert propagator.dynamic_model == newton
+        assert propagator.dynamic_model == "NEWTON"
 
     elif orbital_model == "REL2BP":
-        assert propagator.orbital_model == rel2bp
+        assert propagator.orbital_model == "REL2BP"
         assert len(propagator.orbital_model_arguments) == 1
 
     elif orbital_model == "CR3BP":
-        assert propagator.orbital_model == cr3bp
+        assert propagator.orbital_model == "CR3BP"
         assert len(propagator.orbital_model_arguments) == 3
 
 
@@ -64,7 +75,7 @@ def test_set_orbital_model_rel2bp():
 
     propagator._set_orbital_model("REL2BP")
 
-    assert propagator.orbital_model == rel2bp
+    assert propagator.orbital_model == "REL2BP"
     assert len(propagator.orbital_model_arguments) == 1
 
     mu = propagator.orbital_model_arguments[0]
@@ -77,7 +88,7 @@ def test_set_orbital_model_cr3bp():
 
     propagator._set_orbital_model("CR3BP")
 
-    assert propagator.orbital_model == cr3bp
+    assert propagator.orbital_model == "CR3BP"
     assert len(propagator.orbital_model_arguments) == 3
 
     mu, length_factor, time_factor = propagator.orbital_model_arguments
@@ -90,7 +101,7 @@ def test_set_orbital_model_cr3bp():
 def test_newton_is_used_as_default_dynamic_model():
     propagator = NativeTranslationalPropagator()
 
-    assert propagator.dynamic_model == newton
+    assert propagator.dynamic_model == "NEWTON"
 
 
 def test_newton_is_used_with_newton_orbital_model():
@@ -98,7 +109,7 @@ def test_newton_is_used_with_newton_orbital_model():
 
     assert propagator.orbital_model is None
     assert propagator.orbital_model_arguments == ()
-    assert propagator.dynamic_model == newton
+    assert propagator.dynamic_model == "NEWTON"
 
 
 # ============================================================================
@@ -336,7 +347,17 @@ def test_cr3bp_returns_velocity_and_acceleration():
 def test_rotational_propagator_default_initialization():
     propagator = NativeRotationalPropagator()
 
-    assert propagator.integration_method == "NATIVE_RK45"
+    assert propagator.integration_method == "CPP_RK45"
+    assert propagator.using_cpp is True
+    assert propagator.dynamic_model == "QUATERNION_DYNAMICS"
+
+
+@pytest.mark.parametrize("method", ["NATIVE_RK45", "SCIPY_RK45"])
+def test_rotational_propagator_python_backends(method):
+    propagator = NativeRotationalPropagator(method)
+
+    assert propagator.integration_method == method
+    assert propagator.using_cpp is False
     assert propagator.dynamic_model == quaternion_dynamics
 
 

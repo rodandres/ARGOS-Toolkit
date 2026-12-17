@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 import numpy as np
 
 from argos.sensors.sensor_base import SensorBase
@@ -18,10 +19,11 @@ class DummySensor(SensorBase):
             rotation=rotation,
             **kwargs,
         )
-        self._ideal_measurement = np.asarray(measurement)
+        self._ideal_measurement = np.asarray(measurement, dtype=float)
 
-    def get_ideal_measurement(self, spacecraft_data, simulation_data):
+    def get_ideal_measurement(self):
         return self._ideal_measurement.copy()
+
 
 class DummySpacecraftData:
     def __init__(
@@ -31,6 +33,16 @@ class DummySpacecraftData:
     ):
         self.t = t
         self.current_propagation_dt = current_propagation_dt
+
+
+def _bind_sensor(sensor, spacecraft_data, simulation_data=None):
+    sensor.spacecraft_data = spacecraft_data
+    sensor.simulation_data = (
+        simulation_data
+        if simulation_data is not None
+        else SimpleNamespace(simulation_history=None)
+    )
+    return sensor
 
 
 # ============================================================================
@@ -73,11 +85,6 @@ def test_sensor_initializes_identity_orientation():
         [0.0, 0.0, 0.0, 1.0],
     )
 
-    assert np.allclose(
-        sensor.DCM_sensor_to_body,
-        np.eye(3),
-    )
-
 
 # ============================================================================
 # Measurement updates
@@ -90,12 +97,8 @@ def test_sensor_takes_first_measurement_at_initial_time():
         sample_rate_freq=10.0,
     )
 
-    spacecraft_data = DummySpacecraftData(t=0.0)
-
-    sensor.update(
-        spacecraft_data,
-        simulation_data=None,
-    )
+    _bind_sensor(sensor, DummySpacecraftData(t=0.0))
+    sensor.update()
 
     assert np.allclose(
         sensor.measurement,
@@ -109,19 +112,13 @@ def test_sensor_retains_previous_measurement_before_next_sample():
         sample_rate_freq=10.0,
     )
 
-    sensor.update(
-        DummySpacecraftData(t=0.0),
-        None,
-    )
+    sc_data = DummySpacecraftData(t=0.0)
+    _bind_sensor(sensor, sc_data)
+    sensor.update()
 
-    sensor._ideal_measurement = np.array(
-        [10.0, 20.0, 30.0]
-    )
-
-    sensor.update(
-        DummySpacecraftData(t=0.05),
-        None,
-    )
+    sensor._ideal_measurement = np.array([10.0, 20.0, 30.0])
+    sc_data.t = 0.05
+    sensor.update()
 
     assert np.allclose(
         sensor.measurement,
@@ -135,19 +132,13 @@ def test_sensor_updates_at_sampling_period():
         sample_rate_freq=10.0,
     )
 
-    sensor.update(
-        DummySpacecraftData(t=0.0),
-        None,
-    )
+    sc_data = DummySpacecraftData(t=0.0)
+    _bind_sensor(sensor, sc_data)
+    sensor.update()
 
-    sensor._ideal_measurement = np.array(
-        [10.0, 20.0, 30.0]
-    )
-
-    sensor.update(
-        DummySpacecraftData(t=0.1),
-        None,
-    )
+    sensor._ideal_measurement = np.array([10.0, 20.0, 30.0])
+    sc_data.t = 0.1
+    sensor.update()
 
     assert np.allclose(
         sensor.measurement,
@@ -170,10 +161,8 @@ def test_sensor_applies_error_models():
         ),
     )
 
-    sensor.update(
-        DummySpacecraftData(t=0.0),
-        None,
-    )
+    _bind_sensor(sensor, DummySpacecraftData(t=0.0))
+    sensor.update()
 
     assert np.allclose(
         sensor.measurement,
@@ -186,10 +175,8 @@ def test_sensor_get_measurement_returns_current_measurement():
         [1.0, 2.0, 3.0],
     )
 
-    sensor.update(
-        DummySpacecraftData(t=0.0),
-        None,
-    )
+    _bind_sensor(sensor, DummySpacecraftData(t=0.0))
+    sensor.update()
 
     assert np.allclose(
         sensor.get_measurement(),

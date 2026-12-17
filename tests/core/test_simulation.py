@@ -33,6 +33,21 @@ def make_mock_spacecraft(
     spacecraft.spacecraft_data.current_master_dt = dt_master
 
     spacecraft.get_dts.return_value = dts
+    spacecraft.mission_manager.phases = {}
+    spacecraft.mission_manager.transitions = [Mock()]
+    spacecraft.mission_manager.impulsive_maneuvers = []
+    spacecraft.fault_manager.fault_events = []
+
+    spacecraft.has_sensors = True
+    spacecraft.has_navigation_law = True
+    spacecraft.has_guidance_law = True
+    spacecraft.has_control_law = True
+    spacecraft.has_actuators = True
+    spacecraft.has_translational_model = True
+    spacecraft.has_rotational_model = True
+    spacecraft.can_use_fused_cpp_gnc.return_value = False
+    spacecraft.propagate_translational.return_value = True
+    spacecraft.propagate_rotational.return_value = True
 
     return spacecraft
 
@@ -399,10 +414,10 @@ def test_init_simulation_records_initial_spacecraft_state():
 
     simulation._init_simulation()
 
-    history.record_spacecraft.assert_called_once_with(
-        spacecraft.name,
-        spacecraft.spacecraft_data,
+    spacecraft.init_sensors_parameters.assert_called_once_with(
+        simulation.simulation_data
     )
+    spacecraft.fault_manager.set_faults.assert_called_once()
 
 
 def test_init_simulation_records_all_spacecrafts():
@@ -421,21 +436,15 @@ def test_init_simulation_records_all_spacecrafts():
     simulation.simulation_data.spacecrafts = [sc1, sc2]
 
     history = Mock()
+    history.spacecrafts_history = {}
     simulation.simulation_data.simulation_history = history
 
     simulation._init_simulation()
 
-    assert history.record_spacecraft.call_count == 2
-
-    history.record_spacecraft.assert_any_call(
-        "SC1",
-        sc1.spacecraft_data,
-    )
-
-    history.record_spacecraft.assert_any_call(
-        "SC2",
-        sc2.spacecraft_data,
-    )
+    sc1.init_sensors_parameters.assert_called_once_with(simulation.simulation_data)
+    sc2.init_sensors_parameters.assert_called_once_with(simulation.simulation_data)
+    sc1.fault_manager.set_faults.assert_called_once()
+    sc2.fault_manager.set_faults.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -529,8 +538,9 @@ def test_simulate_records_spacecraft_state_each_step():
 
     simulation.simulate()
 
-    # One initial record plus one record per simulation step.
-    assert history.record_spacecraft.call_count == 3
+    # True state and rest of data are recorded at each simulation step (t=0, t=1).
+    assert history.record_spacecraft_true_state.call_count == 2
+    assert history.record_spacecraft_rest_of_data.call_count == 2
 
 
 def test_simulate_finalizes_history_and_returns_metadata():
@@ -564,10 +574,28 @@ def test_simulate_initializes_simulation_time_and_tick():
     simulation.simulation_data.spacecrafts = [spacecraft]
     simulation.simulation_data.simulation_history = Mock()
 
-    simulation.simulate()
+    simulation.simulate(profile=False)
 
-    assert np.isnan(simulation.simulation_data.t)
-    assert np.isnan(simulation.simulation_data.tick)
+    assert simulation.simulation_data.t == 0.0
+    assert simulation.simulation_data.tick == 0
+
+
+def test_simulate_uses_fused_cpp_gnc_path_when_eligible():
+    simulation = make_simulation(max_sim_time=1.0)
+
+    spacecraft = make_mock_spacecraft()
+    spacecraft.can_use_fused_cpp_gnc.return_value = True
+    spacecraft.step_gnc_cpp.return_value = None
+
+    simulation.simulation_data.spacecrafts = [spacecraft]
+    simulation.simulation_data.simulation_history = Mock()
+
+    simulation.simulate(profile=False)
+
+    spacecraft.step_gnc_cpp.assert_called_once()
+    spacecraft.update_navigation.assert_not_called()
+    spacecraft.update_guidance.assert_not_called()
+    spacecraft.update_control.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -609,15 +637,16 @@ def test_simulate_records_all_spacecrafts():
 
     simulation.simulate()
 
-    # Initial state + one simulation step for each spacecraft.
-    assert history.record_spacecraft.call_count == 4
+    # One simulation step recorded for each spacecraft (true state + rest of data).
+    assert history.record_spacecraft_true_state.call_count == 2
+    assert history.record_spacecraft_rest_of_data.call_count == 2
 
-    history.record_spacecraft.assert_any_call(
+    history.record_spacecraft_true_state.assert_any_call(
         "SC1",
         sc1.spacecraft_data,
     )
 
-    history.record_spacecraft.assert_any_call(
+    history.record_spacecraft_true_state.assert_any_call(
         "SC2",
         sc2.spacecraft_data,
     )
@@ -675,3 +704,40 @@ def test_simulation_verbose_prints_initialization_and_completion(capsys):
     assert "Starting simulation..." in captured.out
     assert "Simulation initialized." in captured.out
     assert "Simulation completed." in captured.out
+
+
+def test_simulation_verbose_false_produces_no_stdout(capsys):
+    simulation = make_simulation(
+        max_sim_time=1.0,
+        verbose=False,
+    )
+
+    spacecraft = make_mock_spacecraft()
+    simulation.simulation_data.spacecrafts = [spacecraft]
+    simulation.simulation_data.simulation_history = Mock()
+
+    simulation.simulate(profile=False)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+
+
+def test_simulation_show_info(capsys):
+    simulation = make_simulation(max_sim_time=5.0, verbose=False)
+    spacecraft = make_mock_spacecraft(name="Chaser")
+    spacecraft.current_phase = Mock()
+    spacecraft.current_phase.name = "Cruise"
+    spacecraft.spacecraft_data.target_name = "Target"
+    simulation.simulation_data.spacecrafts = [spacecraft]
+
+    simulation.show_info(detailed=False)
+    output = capsys.readouterr().out
+    assert "SIMULATION INFORMATION" in output
+    assert "5.0 s" in output
+    assert "Chaser" in output
+    assert "Cruise" in output
+    spacecraft.show_spacecraft_all_info.assert_not_called()
+
+    simulation.show_info(detailed=True)
+    capsys.readouterr()
+    spacecraft.show_spacecraft_all_info.assert_called_once()

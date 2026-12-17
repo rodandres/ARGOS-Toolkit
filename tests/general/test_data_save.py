@@ -255,7 +255,7 @@ def test_record_spacecraft_data(tmp_path):
     )
 
     data.control_data.force = np.array([7.0, 8.0, 9.0])
-    data.current_force_exerted = np.array([11.0, 12.0, 13.0])
+    data.exerted_data.force = np.array([11.0, 12.0, 13.0])
 
     history.record(data)
 

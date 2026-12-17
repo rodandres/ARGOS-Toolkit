@@ -1,10 +1,10 @@
 import pytest
 
+from argos.faults.fault_base import FaultMode
+from argos.faults.fault_injector import FaultInjector
 from argos.faults.fault_manager import (
     FaultEvent,
-    FaultInjector,
     FaultManager,
-    FaultMode,
 )
 
 
@@ -89,7 +89,7 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
 
         assert manager.fault_events == [event]
 
@@ -113,7 +113,7 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event([event_1, event_2])
+        manager.add_fault_events([event_1, event_2])
 
         assert manager.fault_events == [
             event_1,
@@ -136,7 +136,7 @@ class TestFaultManager:
             TypeError,
             match="Activation condition",
         ):
-            manager.add_fault_event(event)
+            manager.add_fault_events(event)
 
     def test_add_fault_event_rejects_non_callable_deactivation_condition(self):
         manager, spacecraft = make_manager()
@@ -155,7 +155,7 @@ class TestFaultManager:
             TypeError,
             match="Deactivation condition",
         ):
-            manager.add_fault_event(event)
+            manager.add_fault_events(event)
 
     def test_add_fault_event_rejects_invalid_fault_mode_for_sensor(self):
         manager, spacecraft = make_manager()
@@ -173,7 +173,7 @@ class TestFaultManager:
             TypeError,
             match="Fault mode for sensor",
         ):
-            manager.add_fault_event(event)
+            manager.add_fault_events(event)
 
     def test_add_fault_event_rejects_invalid_fault_mode_for_actuator(self):
         manager, spacecraft = make_manager()
@@ -191,7 +191,7 @@ class TestFaultManager:
             TypeError,
             match="Fault mode for actuator",
         ):
-            manager.add_fault_event(event)
+            manager.add_fault_events(event)
 
     def test_add_same_event_object_twice_raises(self):
         manager, spacecraft = make_manager()
@@ -205,13 +205,13 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
 
         with pytest.raises(
             ValueError,
             match="already added",
         ):
-            manager.add_fault_event(event)
+            manager.add_fault_events(event)
 
     def test_add_event_with_duplicate_name_raises(self):
         manager, spacecraft = make_manager()
@@ -233,13 +233,13 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event_1)
+        manager.add_fault_events(event_1)
 
         with pytest.raises(
             ValueError,
             match="already exists",
         ):
-            manager.add_fault_event(event_2)
+            manager.add_fault_events(event_2)
 
     def test_remove_fault_event(self):
         manager, spacecraft = make_manager()
@@ -253,7 +253,7 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
         manager.remove_fault_event(event)
 
         assert manager.fault_events == []
@@ -318,7 +318,8 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         simulation_data = object()
 
@@ -342,12 +343,13 @@ class TestFaultManager:
             activation_condition=lambda data: False,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         manager.update(object())
 
         assert event.active is False
-        assert component.fault_injector.faults == []
+        assert fault.active is False
 
     def test_update_does_not_activate_already_active_fault(self):
         manager, spacecraft = make_manager()
@@ -364,12 +366,14 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         manager.update(object())
         manager.update(object())
 
         assert event.active is True
+        assert fault.activate_calls == 1
         assert component.fault_injector.faults == [fault]
 
     def test_update_deactivates_fault(self):
@@ -388,7 +392,8 @@ class TestFaultManager:
             deactivation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         manager.update(object())
 
@@ -398,7 +403,8 @@ class TestFaultManager:
         manager.update(object())
 
         assert event.active is False
-        assert component.fault_injector.faults == []
+        assert fault.active is False
+        assert event not in manager.fault_events
 
     def test_update_does_not_deactivate_when_condition_is_false(self):
         manager, spacecraft = make_manager()
@@ -416,7 +422,8 @@ class TestFaultManager:
             deactivation_condition=lambda data: False,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         manager.update(object())
         manager.update(object())
@@ -443,7 +450,8 @@ class TestFaultManager:
             activation_condition=activation_condition,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         simulation_data = object()
 
@@ -471,7 +479,8 @@ class TestFaultManager:
             deactivation_condition=deactivation_condition,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
 
         simulation_data = object()
 
@@ -503,7 +512,7 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
 
         manager.show_faults_info()
 
@@ -527,7 +536,8 @@ class TestFaultManager:
             activation_condition=lambda data: True,
         )
 
-        manager.add_fault_event(event)
+        manager.add_fault_events(event)
+        manager.set_faults()
         manager.update(object())
 
         manager.show_faults_info()

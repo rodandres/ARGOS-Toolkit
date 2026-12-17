@@ -7,6 +7,7 @@ from argos.core.mission_manager import MissionManager
 from argos.general.dataclasses import MissionPhase
 
 from argos.environments.environments import ClassicalEnvironment
+from argos.frames.frames import ECI_frame
 
 from argos.propagators.native_propagator import (
     NativeTranslationalPropagator,
@@ -31,7 +32,9 @@ def create_gnc_simulation(tmp_path, max_sim_time=1.0):
 
 
 def create_gnc_spacecraft(simulation):
-    translational_propagator = NativeTranslationalPropagator()
+    translational_propagator = NativeTranslationalPropagator(
+        propagation_frame=ECI_frame,
+    )
 
     sensor = AbsoluteSensor(
         sample_rate_freq=10.0,
@@ -155,7 +158,7 @@ def test_gnc_pipeline_exerts_translational_force(tmp_path):
 
     simulation.simulate()
 
-    force = spacecraft.spacecraft_data.current_force_exerted
+    force = spacecraft.spacecraft_data.exerted_data.force
 
     assert force.shape == (3,)
     assert np.linalg.norm(force) > 0.0
@@ -255,7 +258,7 @@ def test_gnc_pipeline_exerts_translational_force(tmp_path):
 
     simulation.simulate()
 
-    force = spacecraft.spacecraft_data.current_force_exerted
+    force = spacecraft.spacecraft_data.exerted_data.force
 
     assert force.shape == (3,)
     assert np.linalg.norm(force) > 0.0

@@ -1,4 +1,5 @@
-from argos.faults.fault_manager import FaultMode, FaultInjector
+from argos.faults.fault_base import FaultMode
+from argos.faults.fault_injector import FaultInjector
 
 
 class AddFault(FaultMode):
@@ -158,8 +159,10 @@ class TestFaultInjector:
 
     def test_apply_single_fault(self):
         injector = FaultInjector()
+        fault = AddFault(5)
 
-        injector.add_fault(AddFault(5))
+        injector.add_fault(fault)
+        injector.activate_fault(fault)
 
         result = injector.apply(10)
 
@@ -167,9 +170,13 @@ class TestFaultInjector:
 
     def test_apply_faults_sequentially(self):
         injector = FaultInjector()
+        fault_1 = AddFault(2)
+        fault_2 = AddFault(3)
 
-        injector.add_fault(AddFault(2))
-        injector.add_fault(AddFault(3))
+        injector.add_fault(fault_1)
+        injector.add_fault(fault_2)
+        injector.activate_fault(fault_1)
+        injector.activate_fault(fault_2)
 
         result = injector.apply(10)
 
@@ -187,9 +194,13 @@ class TestFaultInjector:
                 return value * 2
 
         injector = FaultInjector()
+        fault_1 = AddFault(3)
+        fault_2 = MultiplyFault()
 
-        injector.add_fault(AddFault(3))
-        injector.add_fault(MultiplyFault())
+        injector.add_fault(fault_1)
+        injector.add_fault(fault_2)
+        injector.activate_fault(fault_1)
+        injector.activate_fault(fault_2)
 
         result = injector.apply(10)
 
@@ -200,6 +211,7 @@ class TestFaultInjector:
         fault = ContextFault()
 
         injector.add_fault(fault)
+        injector.activate_fault(fault)
 
         context = object()
 
