@@ -24,7 +24,7 @@ from argos.core.transitions import (
     TransitionConditionBase,
 )
 from argos.cpp import compile_plugin, load_controller, load_transition
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 from argos.frames.frames import ECI_frame
 from argos.general.dataclasses import (
     ControlOutput,

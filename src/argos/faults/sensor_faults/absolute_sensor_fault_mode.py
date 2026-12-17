@@ -59,7 +59,7 @@ class AbsoluteSensorCompleteLoss(FaultMode):
         ----------
         value : np.ndarray
             Sensor value to be affected by the fault.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode. It is not used by
             this fault mode.
 
@@ -231,7 +231,7 @@ class AbsoluteSensorIncreasedNoise(FaultMode):
         ----------
         value : np.ndarray
             Sensor value to be affected by the fault.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode. It is not used by
             this fault mode.
 
@@ -331,7 +331,7 @@ class AbsoluteSensorDelayedMeasurement(FaultMode):
         ----------
         value : np.ndarray
             Sensor value to be affected by the fault.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode. It is not used by
             this fault mode.
 
@@ -565,7 +565,7 @@ class AbsoluteSensorIntermittentLoss(FaultMode):
         ----------
         value : np.ndarray
             Sensor value to be affected by the fault.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode. It is not used by
             this fault mode.
 

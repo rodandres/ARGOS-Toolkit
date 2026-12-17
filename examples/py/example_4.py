@@ -23,9 +23,9 @@ import numpy as np
 
 # %%
 # Define the environment
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
-env = ClassicalEnvironment() # NOTE: Need to review for proper implmentation of the environment class
+env = ClassicalEnvironment()
 
 # %% [markdown]
 # ### Simulation setup
@@ -53,11 +53,12 @@ sim = Simulation(max_sim_time=sim_max_time,
 from argos.sensors.generic_sensor import AbsoluteSensor
 
 # Update times
-
 dt_phase_1 = 20.0  # Propagation update every 20 seconds
-dt_phase_2 = 10.0  # Propagation update every 10 seconds
 
-sensors = [AbsoluteSensor(100), AbsoluteSensor(100, verbose=False)]
+sensors = [
+    AbsoluteSensor(sample_rate_freq=1.0 / dt_phase_1, verbose=False),
+    AbsoluteSensor(sample_rate_freq=100.0, verbose=False),
+]
 
 # %%
 from argos.actuators.RCS import RCSThruster
@@ -128,7 +129,7 @@ from argos.navigation.basic_laws import IdealNavigation
 nav_law = IdealNavigation()
 
 from argos.propagators.native_propagator import NativeTranslationalPropagator
-translational_propagator = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="NATIVE_RK45")
+translational_propagator = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="CPP_RK45")
 
 from argos.general.dataclasses import MissionPhase
 
@@ -146,10 +147,10 @@ initial_phase = MissionPhase(
 # As mentioned previously, note that we have two absolute sensors. As we want to use the second absolute sensor in this phase, we can pass that to the ideal navigation law.
 
 # %%
-translational_propagator_phase_2 = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="NATIVE_RK45")
+translational_propagator_phase_2 = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="CPP_RK45")
 
 from argos.propagators.native_propagator import NativeRotationalPropagator
-rotational_propagator_phase_2 =  NativeRotationalPropagator(integration_method="NATIVE_RK45")
+rotational_propagator_phase_2 = NativeRotationalPropagator(integration_method="CPP_RK45")
 
 
 nav_law_phase_2 = IdealNavigation(sensor_to_be_use=2)  # Use the second AbsoluteSensor for phase 2
@@ -210,32 +211,27 @@ mission_manager.add_phases(second_phase)
 
 
 # %% [markdown]
-# For the transition, we can have multiple transitions between the same two phases, as each transition can be triggered by different parameters, for example, when a certain amount of time has passed, or when a certain position/velocity is acquired.
+# For the transition, we can have multiple transitions between the same two phases, triggered by different conditions (time, relative distance, relative velocity, or custom logic).
 # 
-# In this case, we will define a single transition between phases.
-# 
-# That transition needs a function that will be evaluated during runtime to see if the condition is met. Therefore, any condition needs to return a bool, true if it will trigger the transition or false if not.
+# ARGOS provides built-in C++ transition primitives in `argos.core.transitions` (such as `TimeTransition`), which evaluate with zero Python overhead per tick. You can also pass any Python callable `Callable[[SimulationData], bool]` if you need custom logic.
 
 # %%
+from argos.core.transitions import TimeTransition
 
-def condition_sc1_time(simulation_data) -> bool:
-
-    for spacecraft in simulation_data.spacecrafts:
-
-        if spacecraft.name == "SC1":
-            return spacecraft.spacecraft_data.t >= (sim_max_time - (300))  # Transition after half of the simulation time
-
-    return False
+transition_condition = TimeTransition(
+    time_threshold=sim_max_time - 300.0,
+    comparison=">=",
+)
 
 # %% [markdown]
-# Then we can just add the transition.
+# Then we can add the transition to the `MissionManager`.
 
 # %%
-
 mission_manager.add_transition(
     from_phase=initial_phase,
     target_phase=second_phase,
-    condition=condition_sc1_time
+    condition=transition_condition,
+    transition_name="Coast to Attitude Control",
 )
 
 # %% [markdown]
@@ -246,17 +242,13 @@ mission_manager.add_transition(
 # %%
 initial_position = np.array([7000e3, 0, 3500e3])  # Initial position in meters
 initial_velocity = np.array([0, 7.5e3, 0])
-initial_orientation = initial_orientation = [45, -30, -10]  # Initial orientation in Euler angles (degrees)
+initial_orientation = [45, -30, -10]  # Initial orientation in Euler angles (degrees)
 initial_orientation_quat = quaternion_from_euler(np.deg2rad(initial_orientation[0]), np.deg2rad(initial_orientation[1]), np.deg2rad(initial_orientation[2]))
 initial_angular_velocity = np.array([-0.08, 0.05, 0.1])  # Initial angular velocity in rad/s
 
 from argos.general.general_data import Ix_total, Iy_total, Iz_total
 
-inertia_tensor=np.diag([
-    Ix_total,
-    Iy_total,
-    Iz_total
-])
+inertia_tensor = np.diag([Ix_total, Iy_total, Iz_total])  # Inertia tensor in kg*m^2
 
 sim.add_spacecraft(
     name="SC1",
@@ -264,9 +256,9 @@ sim.add_spacecraft(
     initial_velocity=initial_velocity,
     initial_attitude=initial_orientation_quat,
     initial_angular_velocity=initial_angular_velocity,
-    inertia_tensor= np.diag([Ix_total, Iy_total, Iz_total]),  # Inertia tensor in kg*m^2
+    inertia_tensor=inertia_tensor,
     sensors=sensors,
-    mission_manager=mission_manager,    
+    mission_manager=mission_manager,
     actuators=thrusters,
 )
 
@@ -277,22 +269,28 @@ sim.add_spacecraft(
 
 # %%
 # We can now simulate
-metada = sim.simulate()
+metadata = sim.simulate()
 
 # %%
 from argos.visualization.state_variables import plot_attitude_quaternions, plot_position
 
-plot_attitude_quaternions(["SC1"], metada, show=True)
-plot_position(["SC1"], metada, show=True)
+plot_attitude_quaternions(["SC1"], metadata, show=True)
+plot_position(["SC1"], metadata, show=True)
 
 
 from argos.visualization.gnc import plot_control_result
-plot_control_result("SC1", metada)
+plot_control_result("SC1", metadata)
 
-from argos.visualization.trajectories import *
+from argos.visualization.trajectories import (
+    plot_trajectory,
+    plot_trajectory_3d,
+    plot_trajectory_xy,
+    plot_trajectory_xz,
+    plot_trajectory_yz,
+)
 
-plot_trajectory_xy(["SC1"], metada, show=True, body="Earth",)
-plot_trajectory_xz(["SC1"], metada, show=True, body="Earth",)
-plot_trajectory_yz(["SC1"], metada, show=True, body="Earth",)
-plot_trajectory_3d(["SC1"], metada, show=True, body="Earth",)
-plot_trajectory(["SC1"], metada, show=True, body="Earth",)
+plot_trajectory_xy(["SC1"], metadata, show=True, body="Earth")
+plot_trajectory_xz(["SC1"], metadata, show=True, body="Earth")
+plot_trajectory_yz(["SC1"], metadata, show=True, body="Earth")
+plot_trajectory_3d(["SC1"], metadata, show=True, body="Earth")
+plot_trajectory(["SC1"], metadata, show=True, body="Earth")

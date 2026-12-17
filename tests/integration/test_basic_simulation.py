@@ -11,7 +11,7 @@ from argos.propagators.native_propagator import (
     NativeRotationalPropagator
 )
 
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
 
 def create_spacecraft(

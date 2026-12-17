@@ -7,7 +7,7 @@ from argos.actuators.RCS import RCSThruster
 from argos.controllers.basic_laws import CustomControlAllocator, CustomController
 from argos.core.mission_manager import MissionManager, MissionPhase
 from argos.core.simulation import Simulation
-from argos.enviroments.environment_base import EnvironmentBase
+from argos.environments.environment_base import EnvironmentBase
 from argos.frames.frames import BODY_frame, CR3BP_ROTATING_frame, ECI_frame
 from argos.frames.frames_base import Frame
 from argos.frames.transform_manager import TransformsManager

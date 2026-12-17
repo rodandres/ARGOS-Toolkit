@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from argos.sensors.sensor_base import SensorBase
 
 if TYPE_CHECKING:
-    from argos.enviroments.environment_base import EnvironmentBase
+    from argos.environments.environment_base import EnvironmentBase
     from argos.actuators.actuators_base import ActuatorBase 
     from argos.core.mission_manager import MissionManager
     from argos.general.data_save import TransitionEventInfo

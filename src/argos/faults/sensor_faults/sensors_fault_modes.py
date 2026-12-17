@@ -36,7 +36,7 @@ class SensorStuck(FaultMode):
         ----------
         value : np.ndarray
             Sensor value to be affected by the fault.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode. It is not used by
             this fault mode.
 

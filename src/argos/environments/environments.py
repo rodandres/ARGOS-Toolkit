@@ -1,5 +1,5 @@
 import numpy as np
-from argos.enviroments.environment_base import EnvironmentBase
+from argos.environments.environment_base import EnvironmentBase
 
 _ZERO_TORQUE = np.zeros(3, dtype=np.float64)
 _ZERO_TORQUE.flags.writeable = False

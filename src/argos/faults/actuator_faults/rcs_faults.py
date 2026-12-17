@@ -30,7 +30,7 @@ class RCSThrusterCompleteLoss(FaultMode):
         ----------
         value
             Value received from the affected component.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode.
 
         Returns
@@ -74,7 +74,7 @@ class RCSThrusterPartialLoss(FaultMode):
         ----------
         value
             Value received from the affected component.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode.
 
         Returns
@@ -126,7 +126,7 @@ class RCSThrusterPartialLoss(FaultMode):
 #         ----------
 #         value
 #             Value received from the affected component.
-#         context, optional
+#         context : object, optional
 #             Additional context available to the fault mode.
 
 #         Returns

@@ -53,9 +53,9 @@ class FaultMode(ABC):
 
         Parameters
         ----------
-        value
+        value : object
             Value received from the affected component.
-        context, optional
+        context : object, optional
             Additional context available to the fault mode.
 
         Returns

@@ -21,7 +21,17 @@ class SensorErrorModelConfig:
     Store the configuration of a sensor error model.
 
     Attributes
-    ----------    
+    ----------
+    bias : np.ndarray or float, optional
+        Constant measurement bias.
+    noise_std : np.ndarray or float, optional
+        Standard deviation of additive white Gaussian noise.
+    random_walk_std : np.ndarray or float, optional
+        Standard deviation of the random-walk drift process.
+    saturation_limit : np.ndarray or float, optional
+        Symmetric saturation magnitude limit.
+    quantization_bits : int, optional
+        Bit depth used for measurement quantization.
     """
     bias: np.ndarray | float | None = None
     noise_std: np.ndarray | float | None = None

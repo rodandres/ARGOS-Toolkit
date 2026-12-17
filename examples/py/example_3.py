@@ -14,7 +14,7 @@ import numpy as np
 
 # %%
 MU = 1.215e-2
-TIME_FACTOR_SEC = 27.321661 / (2.0 * np.pi) * 24 * 3600     # time unit unidad -> sideral lunar month (days)
+TIME_FACTOR_SEC = 27.321661 / (2.0 * np.pi) * 24 * 3600  # Characteristic time unit [s] from sidereal lunar month
 LENGTH_FACTOR = 384400.0e3
 
 # %% [markdown]
@@ -29,9 +29,9 @@ LENGTH_FACTOR = 384400.0e3
 
 # %%
 # Define the environment
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
-env = ClassicalEnvironment() # NOTE: Need to review for proper implmentation of the environment class
+env = ClassicalEnvironment()
 
 # %% [markdown]
 # ### Simulation setup

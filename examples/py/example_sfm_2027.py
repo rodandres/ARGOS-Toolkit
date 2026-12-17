@@ -1,7 +1,7 @@
 import numpy as np
 
 from argos.math import quaternion_from_euler, quaternion_to_DCM, DCM_to_quaternion
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 from argos.core.simulation import Simulation
 from argos.actuators.RCS import RCSThruster
 from argos.sensors.generic_sensor import AbsoluteSensor

@@ -26,7 +26,7 @@ from argos.cpp import (
     load_guidance,
     load_navigation,
 )
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 from argos.frames.frames import ECI_frame
 from argos.general.dataclasses import (
     ControlOutput,

@@ -149,13 +149,6 @@ class GaussianCovarianceSensor(SensorBase):
         """
         Get the ideal sensor measurement without any noise or errors.
 
-        Parameters
-        ----------
-        spacecraft_data : SpacecraftData
-            The current state of the spacecraft.
-        simulation_data : SimulationData
-            The current state of the simulation.
-
         Returns
         -------
         np.ndarray

@@ -3,7 +3,7 @@ import pytest
 
 from argos.core.mission_manager import MissionManager
 from argos.core.simulation import Simulation
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 from argos.faults.fault_base import FaultEvent
 from argos.faults.sensor_faults.absolute_sensor_fault_mode import AbsoluteSensorCompleteLoss
 from argos.general.dataclasses import (

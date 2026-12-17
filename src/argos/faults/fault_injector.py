@@ -94,9 +94,9 @@ class FaultInjector:
 
         Parameters
         ----------
-        value
+        value : object
             Original component value to which the faults are applied.
-        context, optional
+        context : object, optional
             Additional context passed to each fault mode.
 
         Returns

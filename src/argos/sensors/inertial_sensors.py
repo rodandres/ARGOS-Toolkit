@@ -121,13 +121,6 @@ class Accelerometer(SensorBase):
         """
         Compute the ideal accelerometer measurement.
 
-        Parameters
-        ----------
-        spacecraft_data : SpacecraftData
-            Current spacecraft state.
-        simulation_data : SimulationData
-            Current simulation data.
-
         Returns
         -------
         np.ndarray, shape (3,)

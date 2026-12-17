@@ -22,7 +22,7 @@ import numpy as np
 # The environment object provides the simulation environment in which the spacecraft dynamics are evaluated.
 
 # %%
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
 env = ClassicalEnvironment()
 
@@ -36,9 +36,10 @@ env = ClassicalEnvironment()
 # %%
 from argos.core.simulation import Simulation
 
-sim = Simulation(max_sim_time=5*60, # 3 minutes,                 
-                 environment= env,                 
-                 verbose = True
+sim = Simulation(
+    max_sim_time=5 * 60,  # 5 minutes
+    environment=env,
+    verbose=True,
 )
 
 # %% [markdown]
@@ -254,16 +255,18 @@ from argos.navigation.basic_laws import CustomNavigation
 def estimate(sensors):
 
     for sensor in sensors:
-        if sensor.type   == "AbsoluteSensor":
-            sensor_data = sensor.get_measurement()                
+        if sensor.type == "AbsoluteSensor":
+            sensor_data = sensor.get_measurement()
 
             estimated_attitude = sensor_data[0][3]
-            estimated_angular_velocity = sensor_data[0][4]            
+            estimated_angular_velocity = sensor_data[0][4]
 
             return NavigationOutput(
-                spacecraft_attitude=estimated_attitude,
-                spacecraft_angular_velocity=estimated_angular_velocity
-            )                
+                spacecraft_state=StateVariables(
+                    attitude=estimated_attitude,
+                    angular_velocity=estimated_angular_velocity,
+                )
+            )
 
 navigation_law = CustomNavigation(
     custom_estimation_function=estimate
@@ -386,7 +389,7 @@ from argos.math import quaternion_from_euler
 from argos.general.general_data import Ix_total, Iy_total, Iz_total
 
 initial_vel = np.array([0.0, 0.0, 0.0])  # Initial velocity in meters per second
-initial_orientation = initial_orientation = [45, -30, -10]  # Initial orientation in Euler angles (degrees)
+initial_orientation = [45, -30, -10]  # Initial orientation in Euler angles (degrees)
 initial_orientation_quat = quaternion_from_euler(np.deg2rad(initial_orientation[0]), np.deg2rad(initial_orientation[1]), np.deg2rad(initial_orientation[2]))
 initial_angular_velocity = np.array([-0.08, 0.05, 0.1])  # Initial angular velocity in rad/s
 
@@ -410,7 +413,7 @@ sim.add_spacecraft(
 metadata = sim.simulate()
 
 # %% [markdown]
-# The results of the simulation can be accessed via the result variable. For more information on the data format of the result, check `dataSave` class documentation.
+# The results of the simulation can be accessed via the `metadata` object. For more information on the data format, see the `SimulationHistory` and `SimulationHistoryMetadata` documentation.
 # 
 # Some plotting functions are already defined, as shown below.
 

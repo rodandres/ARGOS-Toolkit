@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Self
 if TYPE_CHECKING:
     from argos.core.spacecraft import Spacecraft
     from argos.general.dataclasses import SimulationData
-    from argos.enviroments.environment_base import EnvironmentBase
+    from argos.environments.environment_base import EnvironmentBase
 
 from argos.general.dataclasses import PerturbationData
 from argos.general_tools import compare_frames
@@ -54,7 +54,12 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
 
     Parameters
     ----------
-    TO BE UPDATED.
+    integration_method : str, optional
+        Numerical solver identifier (``"CPP_RK45"``, ``"NATIVE_RK45"``, or
+        ``"SCIPY_RK45"``). Defaults to ``"CPP_RK45"``.
+    propagation_frame : Frame, optional
+        Reference frame in which rotational dynamics are propagated.
+        Defaults to ``NONE_frame``.
     """
     def __init__(self, integration_method: str = "CPP_RK45", propagation_frame: Frame = NONE_frame):
         super().__init__(integration_method)
@@ -428,13 +433,21 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
     Propagate spacecraft translational dynamics using a native numerical
     solver.
 
-    The propagator supports two-body relative dynamics, the circular
-    restricted three-body problem, and a pure Newtonian force model with
-    externally applied forces.
+    The propagator supports two-body relative dynamics (``"REL2BP"``), the
+    circular restricted three-body problem (``"CR3BP"``), and a pure Newtonian
+    force model with externally applied forces.
 
     Parameters
     ----------
-    NEEDS TO BE UPDATED
+    orbital_model : str, optional
+        Orbital dynamics model identifier (e.g., ``"REL2BP"``, ``"CR3BP"``,
+        or ``None`` for force-only Newtonian dynamics).
+    integration_method : str, optional
+        Numerical solver identifier (``"CPP_RK45"``, ``"NATIVE_RK45"``, or
+        ``"SCIPY_RK45"``). Defaults to ``"CPP_RK45"``.
+    propagation_frame : Frame or str, optional
+        Reference frame used for translational propagation. If ``None``, a
+        default frame matching ``orbital_model`` is selected.
     """
 
     def __init__(

@@ -6,7 +6,7 @@ from argos.core.mission_manager import MissionManager
 
 from argos.general.dataclasses import MissionPhase
 
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
 from argos.propagators.native_propagator import (
     NativeTranslationalPropagator,
