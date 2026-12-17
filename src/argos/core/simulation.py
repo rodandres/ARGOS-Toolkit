@@ -78,15 +78,71 @@ class Simulation:
         if self.csv_folder_path is None:
             self.csv_folder_path = "sim_data"
 
+        self.verbose = verbose
+
         self.simulation_data.simulation_history = SimulationHistory(
                                                     chunk_size=self.history_chunk_size,
                                                     data_file_path=self.history_data_file_path,
                                                     auto_convert_to_csv=self.auto_save_csv,
                                                     csv_folder_path=self.csv_folder_path,
                                                     cleanup_tmp=self.cleanup_tmp,
-                                                )        
+                                                    verbose=self.verbose,
+                                                )
 
-        self.verbose = verbose
+    def show_info(self, detailed: bool = False):
+        """
+        Print a formatted summary of the simulation configuration and spacecraft.
+
+        Parameters
+        ----------
+        detailed : bool, optional
+            If True, also invoke ``show_spacecraft_all_info()`` for every
+            registered spacecraft. Defaults to False.
+        """
+        print("=" * 70)
+        print("SIMULATION INFORMATION")
+        print("=" * 70)
+        print(f"Duration (max_sim_time): {self.simulation_data.max_sim_time} s")
+        print(f"Environment:             {type(self.environment).__name__}")
+        print(f"History Directory:       {self.simulation_data.simulation_history.data_file_path}")
+        print(f"History Chunk Size:      {self.history_chunk_size}")
+        print(f"Auto Save CSV:           {self.auto_save_csv} (folder: {self.csv_folder_path})")
+        print(f"Cleanup Tmp Chunks:      {self.cleanup_tmp}")
+        print(f"Verbose:                 {self.verbose}")
+
+        spacecrafts = self.simulation_data.spacecrafts
+        print(f"\nRegistered Spacecraft ({len(spacecrafts)}):")
+        if not spacecrafts:
+            print("  (none)")
+        else:
+            for sc in spacecrafts:
+                phase_name = (
+                    sc.current_phase.name
+                    if getattr(sc, "current_phase", None) is not None
+                    else "None"
+                )
+                target = getattr(sc.spacecraft_data, "target_name", None) or "None"
+                dt_master = getattr(sc.spacecraft_data, "current_master_dt", np.nan)
+                dt_str = (
+                    "N/A"
+                    if dt_master is None or (isinstance(dt_master, (float, np.floating)) and np.isnan(dt_master))
+                    else f"{float(dt_master):.6g} s"
+                )
+                backend = (
+                    "C++ fused"
+                    if hasattr(sc, "can_use_fused_cpp_gnc") and sc.can_use_fused_cpp_gnc()
+                    else "Python / hybrid"
+                )
+                print(
+                    f"  - {sc.name} | phase={phase_name} | target={target} "
+                    f"| dt_master={dt_str} | backend={backend}"
+                )
+
+        print("=" * 70)
+
+        if detailed:
+            for sc in spacecrafts:
+                sc.show_spacecraft_all_info()
 
     def add_spacecraft(self,
                        mass: float | None=None, # NOTE: Add the type of the mass               
@@ -241,7 +297,8 @@ class Simulation:
         dts = []
         for spacecraft in self.simulation_data.spacecrafts:
             dt_nav, dt_guid, dt_control, dt_propagation = spacecraft.get_dts()
-            print(f"Spacecraft '{spacecraft.name}' dt_nav: {dt_nav}, dt_guid: {dt_guid}, dt_control: {dt_control}")
+            if self.verbose:
+                print(f"Spacecraft '{spacecraft.name}' dt_nav: {dt_nav}, dt_guid: {dt_guid}, dt_control: {dt_control}")
             if not np.isnan(dt_nav):
                 dts.append(dt_nav)
             if not np.isnan(dt_guid):

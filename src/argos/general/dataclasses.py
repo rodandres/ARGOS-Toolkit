@@ -47,7 +47,6 @@ class AbsoluteSensorErrorModelConfig:
     sc_attitude_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
     sc_angular_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
     sc_angular_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
 
     target_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
     target_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
@@ -263,7 +262,7 @@ class ActuatorOutput:
 @dataclass(slots=True)
 class PerturbationData:
     """
-    Store the perturbation forces and torques acting ocurrent_force_exertedn a spacecraft.
+    Store the perturbation forces and torques acting on a spacecraft.
 
     Attributes
     ----------

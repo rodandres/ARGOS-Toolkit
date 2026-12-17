@@ -136,7 +136,7 @@ tau_levels_min = -tau_levels_max
 tau_levels = np.sort(np.concatenate((tau_levels_min, [0], tau_levels_max)))
 
 
-if print_summary:
+if __name__ == "__main__" and print_summary:
     print("Inertia Matrix (kg*m^2):")
     print(f"Ix: {Ix_total:.2f}")
     print(f"Iy: {Iy_total:.2f}")

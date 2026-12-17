@@ -180,12 +180,14 @@ class SimulationHistory:
                  data_file_path: str,
                  auto_convert_to_csv:bool,
                  csv_folder_path: str = "sim_data",
-                 cleanup_tmp: bool = False):        
+                 cleanup_tmp: bool = False,
+                 verbose: bool = False):        
         
         self.chunk_size = chunk_size                
         self.auto_convert_to_csv = auto_convert_to_csv
         self.csv_folder_path = csv_folder_path
         self.cleanup_tmp = cleanup_tmp
+        self.verbose = verbose
         self.spacecraft_names = []  # List to hold the names of spacecrafts in the simulation
         
         self.unique_id = int(time.time() * 1000)  # Unique ID based on current time in milliseconds
@@ -228,7 +230,8 @@ class SimulationHistory:
         self.spacecrafts_history[spacecraft_name] = spacecraft_history
         self.spacecraft_names.append(spacecraft_name)
 
-        print(f"[INFO] Spacecraft '{spacecraft_name}' history initialized. Data will be saved in '{self.data_file_path}'.")
+        if self.verbose:
+            print(f"[INFO] Spacecraft '{spacecraft_name}' history initialized. Data will be saved in '{self.data_file_path}'.")
         
     def record_spacecraft(self, spacecraft_name: str, data: "SpacecraftData"):
         """
@@ -454,6 +457,7 @@ class SpacecraftHistory:
         self.index = 0
         self.static_rest = False
         self._static_rest_captured = False
+        self._has_pending_true_state = False
 
         self._buf = _cpp.HistoryChunkBuffer(self.chunk_size)
         self._bind_buffer_views()
@@ -530,6 +534,7 @@ class SpacecraftHistory:
     def set_to_zero_all_arrays(self):
         self._buf.reset()
         self._static_rest_captured = False
+        self._has_pending_true_state = False
 
     def record(self, data: SpacecraftData):
         """
@@ -546,6 +551,7 @@ class SpacecraftHistory:
         """
         idx = self.index
         self._buf.record_all(idx, data)
+        self._has_pending_true_state = False
         idx += 1
         self.index = idx
 
@@ -554,6 +560,7 @@ class SpacecraftHistory:
 
     def record_true_state(self, data: SpacecraftData):
         self._buf.record_true_state(self.index, data)
+        self._has_pending_true_state = True
 
     def record_rest_of_data(self, data: SpacecraftData):
         idx = self.index
@@ -564,6 +571,7 @@ class SpacecraftHistory:
         else:
             self._buf.record_rest_of_data(idx, data)
 
+        self._has_pending_true_state = False
         idx += 1
         self.index = idx
 

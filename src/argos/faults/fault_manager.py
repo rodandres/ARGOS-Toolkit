@@ -130,7 +130,7 @@ class FaultManager:
         simulation_data : SimulationData
             Current simulation data used to evaluate fault event conditions.
         """
-        for fault_event in self.fault_events:            
+        for fault_event in list(self.fault_events):
 
             if (
                 not fault_event.fault_mode.active

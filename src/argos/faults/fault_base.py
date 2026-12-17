@@ -91,5 +91,10 @@ class FaultEvent:
     component_name: str
     fault_mode: FaultMode
     activation_condition: callable
-    deactivation_condition: Optional[callable] = None 
+    deactivation_condition: Optional[callable] = None
+
+    @property
+    def active(self) -> bool:
+        """Whether the underlying fault mode is currently active."""
+        return bool(self.fault_mode.active)
  

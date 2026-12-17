@@ -320,9 +320,7 @@ class MissionManager:
         spacecraft,
         cpp_already_updated: bool,
     ) -> tuple[bool, dict]:
-        print("Ptopagation time 1:", self.current_phase.dt_propagation)
         self.current_phase = target_phase
-        print("Ptopagation time 2:", self.current_phase.dt_propagation)
 
         self.phase_entry_time = self._resolve_current_time(simulation_data, spacecraft)
 

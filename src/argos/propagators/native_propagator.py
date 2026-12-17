@@ -59,9 +59,9 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         ``"SCIPY_RK45"``). Defaults to ``"CPP_RK45"``.
     propagation_frame : Frame, optional
         Reference frame in which rotational dynamics are propagated.
-        Defaults to ``NONE_frame``.
+        Defaults to ``ECI_frame``.
     """
-    def __init__(self, integration_method: str = "CPP_RK45", propagation_frame: Frame = NONE_frame):
+    def __init__(self, integration_method: str = "CPP_RK45", propagation_frame: Frame = ECI_frame):
         super().__init__(integration_method)
 
         if self.using_cpp:
@@ -468,6 +468,13 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         self._cpp_time_factor = 1.0
 
         self._set_orbital_model(orbital_model)
+        if propagation_frame is not None:
+            if not isinstance(propagation_frame, Frame):
+                raise TypeError(
+                    f"Invalid propagation frame: {propagation_frame}. "
+                    f"Expected a Frame object."
+                )
+            self.propagation_frame = propagation_frame
         self._set_dynamics()
 
         # ================================================================

@@ -20,7 +20,7 @@ from argos.general.data_save import TransitionEventInfo
 from argos.frames.frames import NONE_frame, BODY_frame
 from argos.frames.frames_base import Frame
 from argos.frames.transform_manager import TransformsManager
-from argos.math import quaternion_from_euler, quaternion_to_DCM
+from argos.math import euler_from_quaternion, quaternion_from_euler, quaternion_to_DCM
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:    
@@ -322,7 +322,7 @@ class Spacecraft():
             # Rotational propagation without translational propagation.
             frame = self.rotational_model.propagation_frame
 
-            if frame is NONE_frame:
+            if frame is None or frame is NONE_frame:
                 raise ValueError(
                     "The active rotational propagator does not define "
                     "its propagation frame."
@@ -462,11 +462,7 @@ class Spacecraft():
         if self.has_sensors:    
             for sensor in self.sensors:            
                 if sensor.sample_rate_sec is not None:
-                    print(f"  Sensor {sensor.name} sample rate: {sensor.sample_rate_sec}")
                     dts.append(sensor.sample_rate_sec)
-
-        print(f"Current dt values for spacecraft '{self.name}': {dts}")
-        print(f"Minimum dt for spacecraft '{self.name}': {min(dts) if dts else None}")
 
         return min(dts) if dts else None
 
@@ -1045,36 +1041,176 @@ class Spacecraft():
         if self.verbose:
             print(f"Spacecraft '{self.name}' target changed to '{new_target_name}'.")
 
+    @staticmethod
+    def _format_frame_name(frame) -> str:
+        if frame is None:
+            return "None"
+        return getattr(frame, "name", str(frame))
+
+    @staticmethod
+    def _format_dt(dt) -> str:
+        if dt is None or (isinstance(dt, (float, np.floating)) and np.isnan(dt)):
+            return "N/A"
+        return f"{float(dt):.6g} s"
+
     def show_spacecraft_basic_info(self):
+        """Print basic spacecraft physical parameters and timing summary."""
+        print("=" * 60)
+        print(f"SPACECRAFT BASIC INFO — {self.name}")
+        print("=" * 60)
         print(f"Spacecraft Name: {self.name}")
         print(f"Mass: {self.mass} kg")
-        print(f"Inertia Tensor: \n{self.inertia_tensor}")
+        print(f"Target Spacecraft: {self.spacecraft_data.target_name or 'None'}")
+        print(f"Master dt: {self._format_dt(self.spacecraft_data.current_master_dt)}")
+        print(f"Propagation dt: {self._format_dt(self.spacecraft_data.current_propagation_dt)}")
+        print(f"Inertia Tensor [kg·m²]:\n{self.inertia_tensor}")
 
     def show_spacecraft_gnc_info(self):
-        print("NOT IMPLEMENTED: GNC information display is not yet implemented.")
+        """Print active GNC components, update periods, and execution backend."""
+        print("=" * 60)
+        print(f"SPACECRAFT GNC INFO — {self.name}")
+        print("=" * 60)
+
+        def _component_label(active: bool, obj, cpp_impl) -> str:
+            if not active or obj is None:
+                return "None"
+            backend = "C++" if cpp_impl is not None else "Python"
+            return f"{type(obj).__name__} ({backend})"
+
+        nav_str = _component_label(self.has_navigation_law, self.current_navigation_law, self._cpp_nav)
+        guid_str = _component_label(self.has_guidance_law, self.current_guidance_law, self._cpp_guid)
+        ctrl_str = _component_label(self.has_control_law, self.current_control_law, self._cpp_ctrl)
+        alloc_str = _component_label(
+            self.current_allocator is not None,
+            self.current_allocator,
+            self._cpp_alloc,
+        )
+        fused = "C++ fused" if self.can_use_fused_cpp_gnc() else "Python / hybrid"
+
+        print(f"Execution Mode:   {fused}")
+        print(f"Navigation:       {nav_str} | dt = {self._format_dt(self.current_navigation_dt)}")
+        print(f"Guidance:         {guid_str} | dt = {self._format_dt(self.current_guidance_dt)}")
+        print(f"Controller:       {ctrl_str} | dt = {self._format_dt(self.current_control_dt)}")
+        print(f"Control Allocator:{' '}{alloc_str}")
+
+        trans_str = (
+            f"{type(self.translational_model).__name__} "
+            f"(frame={self._format_frame_name(getattr(self.translational_model, 'propagation_frame', None))})"
+            if self.has_translational_model and self.translational_model is not None
+            else "None"
+        )
+        rot_str = (
+            f"{type(self.rotational_model).__name__} "
+            f"(frame={self._format_frame_name(getattr(self.rotational_model, 'propagation_frame', None))})"
+            if self.has_rotational_model and self.rotational_model is not None
+            else "None"
+        )
+        print(f"Translational Model: {trans_str}")
+        print(f"Rotational Model:    {rot_str}")
 
     def show_spacecraft_state_info(self):
-        print("NOT IMPLEMENTED: Spacecraft state information display is not yet implemented.")
+        """Print current simulation time, tick, and true spacecraft state."""
+        state = self.spacecraft_data.true_state
+        print("=" * 60)
+        print(f"SPACECRAFT STATE INFO — {self.name}")
+        print("=" * 60)
+        print(f"Time:               {self.spacecraft_data.t:.6f} s (tick {self.spacecraft_data.tick})")
+        print(f"Translational Frame:{' '}{self._format_frame_name(state.translational_frame)}")
+        print(f"Rotational Frame:   {self._format_frame_name(state.rotational_frame)}")
+        print(f"Position [m]:       {state.position}")
+        print(f"Velocity [m/s]:     {state.velocity}")
+        print(f"Attitude [qxyzw]:   {state.attitude}")
+        try:
+            euler_deg = np.degrees(euler_from_quaternion(state.attitude))
+            print(f"Euler XYZ [deg]:    {euler_deg}")
+        except Exception:
+            print("Euler XYZ [deg]:    N/A")
+        print(f"Angular Vel [rad/s]:{state.angular_velocity}")
 
     def show_spacecraft_reference_info(self):
-       print("NOT IMPLEMENTED: Spacecraft reference information display is not yet implemented.")
+        """Print current guidance reference state and active mission phase."""
+        guid = self.spacecraft_data.guidance_data
+        ref = guid.state
+        phase_name = self.current_phase.name if self.current_phase is not None else "None"
+        print("=" * 60)
+        print(f"SPACECRAFT REFERENCE INFO — {self.name}")
+        print("=" * 60)
+        print(f"Active Phase:       {phase_name}")
+        print(f"Guidance Frame:     {self._format_frame_name(guid.frame)}")
+        print(f"Ref Transl. Frame:  {self._format_frame_name(ref.translational_frame)}")
+        print(f"Ref Rot. Frame:     {self._format_frame_name(ref.rotational_frame)}")
+        print(f"Ref Position [m]:   {ref.position}")
+        print(f"Ref Velocity [m/s]: {ref.velocity}")
+        print(f"Ref Attitude [q]:   {ref.attitude}")
+        print(f"Ref Omega [rad/s]:  {ref.angular_velocity}")
 
     def show_sensors_info(self):
-        if self.has_sensors is False:
+        """Print configuration details for all attached sensors."""
+        print("=" * 60)
+        print(f"SPACECRAFT SENSORS INFO — {self.name}")
+        print("=" * 60)
+        if not self.has_sensors or not self.sensors:
             print("No sensors available for this spacecraft.")
             return
 
-        print(f"Spacecraft '{self.name}' Sensors Information:")
         for sensor in self.sensors:
             sensor.print_info()
 
+    def show_actuators_info(self):
+        """Print configuration details for all attached actuators."""
+        print("=" * 60)
+        print(f"SPACECRAFT ACTUATORS INFO — {self.name}")
+        print("=" * 60)
+        if not self.has_actuators or not self.actuators:
+            print("No actuators available for this spacecraft.")
+            return
+
+        for actuator in self.actuators:
+            if hasattr(actuator, "print_info"):
+                actuator.print_info()
+            else:
+                print(f"Actuator: {getattr(actuator, 'name', 'Unnamed')} ({type(actuator).__name__})")
+
+    def show_mission_info(self):
+        """Print a summary of the spacecraft's mission phases and transitions."""
+        print("=" * 60)
+        print(f"SPACECRAFT MISSION INFO — {self.name}")
+        print("=" * 60)
+        if not self.has_mission_manager or self.mission_manager is None:
+            print("No mission manager assigned to this spacecraft.")
+            return
+
+        mm = self.mission_manager
+        active_name = mm.current_phase.name if getattr(mm, "current_phase", None) is not None else "None"
+        phases = getattr(mm, "phases", {}) or {}
+        transitions = getattr(mm, "transitions", []) or []
+
+        print(f"Active Phase: {active_name}")
+        print(f"Phases ({len(phases)}): {', '.join(phases.keys()) if isinstance(phases, dict) else len(phases)}")
+        if not transitions:
+            print("Transitions: None")
+        else:
+            print(f"Transitions ({len(transitions)}):")
+            for tr in transitions:
+                tr_name = getattr(tr, "name", None) or getattr(tr, "transition_name", "unnamed")
+                src = getattr(tr, "from_phase", "?")
+                dst = getattr(tr, "to_phase", "?")
+                print(f"  - {tr_name}: {src} -> {dst}")
+
     def show_faults_info(self):
+        """Print registered fault events via the spacecraft's FaultManager."""
+        print("=" * 60)
+        print(f"SPACECRAFT FAULTS INFO — {self.name}")
+        print("=" * 60)
         self.fault_manager.show_faults_info()
 
     def show_spacecraft_all_info(self):
+        """Print all spacecraft information sections in logical order."""
         self.show_spacecraft_basic_info()
         self.show_spacecraft_gnc_info()
         self.show_spacecraft_state_info()
         self.show_spacecraft_reference_info()
         self.show_sensors_info()
+        self.show_actuators_info()
+        self.show_mission_info()
         self.show_faults_info()

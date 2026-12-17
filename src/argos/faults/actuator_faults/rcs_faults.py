@@ -180,9 +180,11 @@ class RCSThrusterStuck(FaultMode):
         self,
         stuck_on=True,
         force_stuck=True,
-        torque_stuck=True
+        torque_stuck=True,
+        verbose: bool = False,
     ):
         self.active = False
+        self.verbose = verbose
 
         self.stuck_on = stuck_on
         self.force_stuck = force_stuck
@@ -218,10 +220,11 @@ class RCSThrusterStuck(FaultMode):
                 if np.any(current_force != 0.0):
                     self.last_valid_force = current_force.copy()
 
-                    print(
-                        f"[STUCK ON] Force captured: "
-                        f"{self.last_valid_force}"
-                    )
+                    if self.verbose:
+                        print(
+                            f"[STUCK ON] Force captured: "
+                            f"{self.last_valid_force}"
+                        )
 
             # Capture first non-zero torque
             if self.torque_stuck and self.last_valid_torque is None:
@@ -229,10 +232,11 @@ class RCSThrusterStuck(FaultMode):
                 if np.any(current_torque != 0.0):
                     self.last_valid_torque = current_torque.copy()
 
-                    print(
-                        f"[STUCK ON] Torque captured: "
-                        f"{self.last_valid_torque}"
-                    )
+                    if self.verbose:
+                        print(
+                            f"[STUCK ON] Torque captured: "
+                            f"{self.last_valid_torque}"
+                        )
 
         # =====================================================
         # STUCK OFF
