@@ -1,320 +1,97 @@
-# ARGOS Toolkit
+<span class="argos-kicker">ARGOS TOOLKIT <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">SPACECRAFT GNC &amp; ASTRODYNAMICS</span></span>
 
-**A mission-oriented simulation framework for spacecraft GNC and astrodynamics research.**
+# Welcome to ARGOS Toolkit
 
-ARGOS provides a modular environment for building and executing spacecraft simulation scenarios. Rather than defining a simulation as a fixed collection of models, ARGOS allows spacecraft configuration, GNC algorithms, propagation models, and mission behavior to evolve throughout the simulation.
+**ARGOS** (*Aerospace Research for GNC Operational Scenarios*) is a modular Python simulation library with built-in C++17 acceleration for **6-DOF spacecraft Guidance, Navigation, and Control (GNC)**, **multi-phase mission design**, **fault injection**, and **cislunar astrodynamics**.
 
-This documentation is organized around how a user works with ARGOS: understanding the simulation architecture, configuring spacecraft and their components, defining mission behavior, running simulations, and analyzing the resulting data.
+Whether you are testing a new attitude controller, simulating a multi-spacecraft rendezvous, injecting thruster failures, or computing Earth–Moon Halo and Near-Rectilinear Halo Orbits (NRHOs), ARGOS lets you assemble complete missions from clean, interchangeable building blocks.
+
+<div class="argos-kpi-grid">
+  <div class="argos-kpi">
+    <span class="argos-kpi__label">Dynamics</span>
+    <span class="argos-kpi__value argos-kpi__value--accent">Full 6-DOF</span>
+  </div>
+  <div class="argos-kpi">
+    <span class="argos-kpi__label">Orbit Models</span>
+    <span class="argos-kpi__value">2-Body &amp; CR3BP</span>
+  </div>
+  <div class="argos-kpi">
+    <span class="argos-kpi__label">Performance</span>
+    <span class="argos-kpi__value argos-kpi__value--variant">Python + C++17</span>
+  </div>
+  <div class="argos-kpi">
+    <span class="argos-kpi__label">Unit System</span>
+    <span class="argos-kpi__value">Strict SI</span>
+  </div>
+</div>
+
+[Get Started](guides/getting_started.md){ .md-button .md-button--primary }
+[Built-in Components](components/index.md){ .md-button }
+[Browse Examples](examples/index.md){ .md-button }
 
 ---
 
-## Getting Started
+## Key Features
 
-If you are new to ARGOS, the recommended path is:
-
-1. **Understand the simulation architecture**
-2. **Create or configure a spacecraft**
-3. **Configure its sensors, navigation, guidance, control, and actuators**
-4. **Define the spacecraft mission phases**
-5. **Run the simulation**
-6. **Inspect and analyze the simulation history**
-
-The [`examples/`](https://github.com/rodandres/ARGOS-Toolkit/tree/dev/examples) directory contains complete executable examples that complement this documentation.
+- **Mission-Oriented Design**: Split a mission into multiple phases (`MissionPhase`), such as coasting, approach, docking, or safe mode, each with its own GNC algorithms, propagators, and update rates.
+- **Multi-Spacecraft Scenarios**: Simulate chaser and target vehicles together in the same `Simulation`, even when they run at different time steps.
+- **Ready-to-Use Hardware & GNC Library**: Drop in built-in `RCSThruster` banks, IMUs (`Accelerometer`, `Gyroscope`), sensor error models, PD controllers, RCS allocators, impulsive maneuvers, and fault modes.
+- **Fast by Default, Easy to Customize**: Built-in propagators, GNC stages, thruster banks, and transitions run in compiled C++17 automatically, while you can plug in custom Python functions or custom C++17 plugins at any stage.
+- **Cislunar Astrodynamics**: Compute Earth–Moon Lagrange points, Jacobi constants, Lyapunov families, and 3D Halo / NRHO orbits, then propagate them directly in a full 6-DOF simulation.
 
 ---
 
-## How ARGOS Works
+## How a Simulation Fits Together
 
-At the highest level, an ARGOS simulation is composed of an environment and one or more spacecraft.
-
-```text
-                        Simulation
-                            │
-             ┌──────────────┴──────────────┐
-             │                             │
-        Environment                  Spacecraft
-                                           │
-                  ┌────────────────────────┼────────────────────────┐
-                  │                        │                        │
-                State                  Mission                  GNC System
-                                           │                        │
-                                      MissionPhase                  │
-                                           │                        │
-                                      Transitions                   │
-                                                                    │
-                                  ┌─────────┼─────────┐
-                                  │         │         │
-                               Sensors  Navigation  Guidance
-                                                       │
-                                                       ▼
-                                                   Control
-                                                       │
-                                                       ▼
-                                              Control Allocation
-                                                       │
-                                                       ▼
-                                                   Actuators
-                                                       │
-                                                       ▼
-                                                 Propagation
+```mermaid
+flowchart LR
+    ENV["01 // ENVIRONMENT<br/>Space Environment"] --> SIM["02 // SIMULATION<br/>One or More Spacecraft"]
+    SIM --> MM["03 // MISSION PHASES<br/>Transitions &amp; Maneuvers"]
+    MM --> GNC["04 // GNC LOOP<br/>Sensors → Nav → Guid → Ctrl → Alloc → Actuators"]
+    GNC --> PROP["05 // PROPAGATION<br/>Orbital &amp; Attitude Motion"]
+    PROP --> PLOT["06 // RESULTS<br/>CSV / NPZ &amp; Plots"]
+    PROP -.->|"True State &amp; Faults"| GNC
 ```
 
-The important concept is that these components are not required to be tightly coupled to one another. ARGOS provides interfaces and data structures that allow different implementations to be assembled into different simulation configurations.
+---
+
+## Explore the Documentation
+
+<div class="argos-card-grid">
+  <div class="argos-card">
+    <span class="argos-kicker">01 // FIRST STEPS</span>
+    <h3>Getting Started</h3>
+    <p>Install ARGOS and run your first orbital simulation step-by-step in just a few minutes.</p>
+    <a href="guides/getting_started/">Start Here →</a>
+  </div>
+  <div class="argos-card">
+    <span class="argos-kicker">02 // CONCEPTS</span>
+    <h3>How ARGOS Works</h3>
+    <p>Learn the main workflow, multi-rate timing, SI units, quaternion conventions, and reference frames.</p>
+    <a href="guides/architecture_and_workflow/">Read the Guide →</a>
+  </div>
+  <div class="argos-card">
+    <span class="argos-kicker">03 // CATALOG</span>
+    <h3>Built-in Components</h3>
+    <p>Browse all ready-to-use thrusters, sensors, controllers, propagators, transitions, and fault modes.</p>
+    <a href="components/">Browse Components →</a>
+  </div>
+  <div class="argos-card">
+    <span class="argos-kicker">04 // TUTORIALS</span>
+    <h3>Runnable Examples</h3>
+    <p>Follow complete Python scripts and Jupyter notebooks for attitude control, CR3BP, faults, and C++ plugins.</p>
+    <a href="examples/">View Examples →</a>
+  </div>
+</div>
 
 ---
 
-## Core Concepts
-
-The following concepts form the foundation of the ARGOS simulation architecture.
-
-### Simulation
-
-The `Simulation` object provides the global execution context.
-
-It coordinates:
-
-- Simulation time
-- Environment
-- Spacecraft
-- Execution of the simulation loop
-- Simulation history
-
-A simulation may contain multiple spacecraft with independent configurations.
-
-### Spacecraft
-
-A `Spacecraft` represents an individual simulated vehicle.
-
-A spacecraft contains the state and the components required to simulate its behavior, including:
-
-- Sensors
-- Navigation
-- Guidance
-- Controllers
-- Control allocation
-- Actuators
-- Propagation models
-- Mission management
-- Fault management
-
-Different spacecraft can therefore use different configurations within the same simulation.
-
-### Mission Phases
-
-A spacecraft does not necessarily have a single configuration throughout an entire mission.
-
-ARGOS represents mission behavior using `MissionPhase` objects. A phase defines the configuration that is active during a particular portion of the mission.
-
-A transition condition can then activate another phase:
-
-```text
-             Mission Phase A
-                    │
-                    │ Transition Condition
-                    ▼
-             Mission Phase B
-                    │
-                    │ Transition Condition
-                    ▼
-             Mission Phase C
-```
-
-This allows the same spacecraft to operate with different GNC and propagation configurations as the mission progresses.
-
-### GNC Components
-
-ARGOS separates the main GNC functions into independent components:
-
-```text
-Sensors
-   │
-   ▼
-Navigation
-   │
-   ▼
-Guidance
-   │
-   ▼
-Controller
-   │
-   ▼
-Control Allocation
-   │
-   ▼
-Actuators
-   │
-   ▼
-Spacecraft Dynamics
-```
-
-The interfaces allow users to implement or replace individual components without restructuring the entire simulation.
-
-### Faults
-
-Fault injection is integrated into the spacecraft architecture through the `FaultManager`.
-
-Faults can be associated with spacecraft components and activated according to user-defined conditions. The affected components are responsible for implementing the corresponding change in behavior.
-
-FDIR functionality is an ongoing area of development.
-
-### Simulation History
-
-ARGOS separates simulation execution from post-processing through the `SimulationHistory` system.
-
-Simulation data is recorded independently for each spacecraft and progressively persisted to disk in fixed-size chunks. The resulting data can subsequently be used for:
-
-- Visualization
-- Numerical analysis
-- Performance assessment
-- Custom post-processing
-- External data-processing workflows
-
-See the API Reference for the `SimulationHistory` implementation and the examples for practical usage.
-
----
-
-## A Typical ARGOS Workflow
-
-A typical workflow can be understood as:
-
-```text
-Define Environment
-        │
-        ▼
-Configure Spacecraft
-        │
-        ├── State
-        ├── Sensors
-        ├── Navigation
-        ├── Guidance
-        ├── Control
-        ├── Control Allocation
-        ├── Actuators
-        └── Propagation
-        │
-        ▼
-Define Mission Phases
-        │
-        ▼
-Define Transition Conditions
-        │
-        ▼
-Run Simulation
-        │
-        ▼
-Record Simulation History
-        │
-        ▼
-Analyze / Visualize Results
-```
-
-The individual components can then be replaced or extended depending on the experiment being investigated.
-
----
-
-## Examples
-
-The examples are the best starting point for seeing how the architecture is assembled into complete simulations.
-
-### Python Examples
-
-- [Example 1 — Attitude Control](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/example_1.py)
-- [Example 2 — Multi-Spacecraft Translational Simulation](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/example_2.py)
-- [Example 3 — CR3BP Trajectory Propagation](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/example_3.py)
-- [Example 4 — Mission Phase Transition and Attitude Control](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/example_4.py)
-- [Continuation of Lyapunov and Halo Orbit Families](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.py)
-
-Jupyter notebooks are also available in [`examples/ipynb/`](https://github.com/rodandres/ARGOS-Toolkit/tree/dev/examples/ipynb).
-
----
-
-## API Reference
-
-The API reference is generated directly from the ARGOS source code and its NumPy-style docstrings.
-
-It is organized by package:
-
-- [Actuators](api/actuators.md)
-- [Cislunar Astrodynamics](api/cislunar_astrodynamics.md)
-- [Controllers](api/controllers.md)
-- [Core](api/core.md)
-- [C++ GNC SDK](api/cpp.md)
-- [Enviroments](api/enviroments.md)
-- [Faults](api/faults.md)
-- [General](api/general.md)
-- [Guidance](api/guidance.md)
-- [Navigation](api/navigation.md)
-- [Propagators](api/propagators.md)
-- [Sensors](api/sensors.md)
-- [Solvers](api/solvers.md)
-
-The API reference describes the available classes, functions, parameters, data structures, and interfaces.
-
----
-
-## Cislunar Astrodynamics
-
-ARGOS also provides a dedicated set of tools for studying trajectories and dynamics in the Circular Restricted Three-Body Problem (CR3BP).
-
-These tools include:
-
-- CR3BP dynamics
-- Lagrange points
-- Jacobi constant
-- Effective potential
-- Linearized dynamics
-- State Transition Matrix propagation
-- Eigenanalysis
-- Lyapunov orbits
-- Halo orbits
-- Orbit-family continuation
-
-These capabilities can be used independently for astrodynamics studies or as part of broader spacecraft simulation scenarios.
-
-The [Lyapunov and Halo orbit continuation example](https://github.com/rodandres/ARGOS-Toolkit/blob/dev/examples/py/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.py) provides a complete example of this workflow.
-
----
-
-## Development and Validation
-
-ARGOS is an actively developed research framework.
-
-The test suite is intended to validate the implementation at multiple levels, including:
-
-- Unit-level behavior
-- Integration between simulation components
-- Package structure and imports
-- Execution of representative examples
-
-Run the tests locally with:
+## Quick Installation
 
 ```bash
-pytest -q
+git clone https://github.com/rodandres/ARGOS-Toolkit.git
+cd ARGOS-Toolkit
+pip install -e .
 ```
 
-The API documentation can be generated and served locally with:
-
-```bash
-python script.py
-mkdocs serve
-```
-
----
-
-## Where to Go Next
-
-Depending on what you want to do with ARGOS:
-
-| Goal | Start here |
-|---|---|
-| Understand the architecture | [Core](api/core.md) |
-| Build a spacecraft | [Core](api/core.md) |
-| Configure sensors | [Sensors](api/sensors.md) |
-| Implement navigation | [Navigation](api/navigation.md) |
-| Implement guidance | [Guidance](api/guidance.md) |
-| Implement control | [Controllers](api/controllers.md) |
-| Configure actuators | [Actuators](api/actuators.md) |
-| Select propagation models | [Propagators](api/propagators.md) |
-| Model faults | [Faults](api/faults.md) |
-| Study CR3BP dynamics | [Cislunar Astrodynamics](api/cislunar_astrodynamics.md) |
-| See complete simulations | [Examples](https://github.com/rodandres/ARGOS-Toolkit/tree/dev/examples) |
+Ready to build your first spacecraft? Head to **[Getting Started](guides/getting_started.md)**.

@@ -1,23 +1,78 @@
 site_name: ARGOS Toolkit
 site_description: Aerospace Research for GNC Operational Scenarios toolkit
 site_url: https://rodandres.github.io/ARGOS-Toolkit/
+repo_url: https://github.com/rodandres/ARGOS-Toolkit
+repo_name: rodandres/ARGOS-Toolkit
 
 theme:
   name: material
-
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  font:
+    text: Inter
+    code: JetBrains Mono
   palette:
-    - scheme: default
-      primary: cyan
-      accent: green
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - navigation.instant
+    - navigation.tracking
+    - toc.follow
+    - content.code.copy
+    - content.code.annotate
+    - search.suggest
+    - search.highlight
 
-  logo: assets/logo_placeholder.svg
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - javascripts/back_to_top.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 markdown_extensions:
+  - admonition
   - attr_list
   - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
 plugins:
   - search
   - mkdocstrings:
@@ -27,23 +82,55 @@ plugins:
             - src
           options:
             docstring_style: numpy
+            show_source: true
+            show_root_heading: true
+            members_order: source
+            separate_signature: true
+            show_signature_annotations: true
+
 nav:
   - Home: index.md
-  - Guides:
+  - User Guide:
+      - Getting Started: guides/getting_started.md
+      - How ARGOS Works: guides/architecture_and_workflow.md
+      - Using Python & C++: guides/python_and_cpp.md
+      - Mission Phases, Maneuvers & Faults: guides/mission_phases_and_faults.md
+      - Simulation Data & Plots: guides/history_and_visualization.md
+      - Cislunar Astrodynamics (CR3BP): guides/cislunar_astrodynamics.md
+  - Built-in Components:
+      - Overview: components/index.md
+      - Environment & Propagators: components/environment_and_propagators.md
+      - Sensors & Actuators: components/sensors_and_actuators.md
+      - Navigation, Guidance & Control: components/gnc_laws.md
+      - Transitions, Maneuvers & Faults: components/missions_and_faults.md
+  - C++ SDK:
       - C++ GNC & Custom Algorithms: guides/cpp_gnc.md
       - C++ MissionManager & Transitions: guides/cpp_mission_manager.md
+  - Examples:
+      - Overview: examples/index.md
+      - "1. Attitude Control": examples/example_1.md
+      - "2. Multi-Spacecraft Translational": examples/example_2.md
+      - "3. CR3BP Trajectory Propagation": examples/example_3.md
+      - "4. Mission Phase Transitions": examples/example_4.md
+      - "5. Faults & Impulsive Maneuvers": examples/example_5.md
+      - "6. C++ GNC & Custom Transitions": examples/example_6.md
+      - "CR3BP Lyapunov & Halo Continuation": examples/cr3bp_continuation.md
   - API Reference:
       - Overview: api/index.md
-      - Actuators: api/actuators.md
-      - Cislunar Astrodynamics: api/cislunar_astrodynamics.md
-      - Controllers: api/controllers.md
       - Core: api/core.md
-      - C++ GNC SDK: api/cpp.md
-      - Enviroments: api/enviroments.md
-      - Faults: api/faults.md
       - General: api/general.md
-      - Guidance: api/guidance.md
-      - Navigation: api/navigation.md
+      - Math & Tools: api/math_and_tools.md
+      - Frames: api/frames.md
       - Propagators: api/propagators.md
-      - Sensors: api/sensors.md
       - Solvers: api/solvers.md
+      - Environments: api/environments.md
+      - Sensors: api/sensors.md
+      - Actuators: api/actuators.md
+      - Navigation: api/navigation.md
+      - Guidance: api/guidance.md
+      - Controllers: api/controllers.md
+      - Faults: api/faults.md
+      - Maneuvers: api/maneuvers.md
+      - C++ GNC SDK: api/cpp.md
+      - Cislunar Astrodynamics: api/cislunar_astrodynamics.md
+      - Visualization: api/visualization.md

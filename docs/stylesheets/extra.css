@@ -1,0 +1,566 @@
+/* ==========================================================================
+   ARGOS Toolkit — Minimalist Technical Visual Identity
+   Based on ID-VIS-2026-001 (Turquoise & Neutral Carbon, 60-30-10 Rule)
+   ========================================================================== */
+
+:root {
+  --argos-carbon: #121212;
+  --argos-surface-dark: #181A1F;
+  --argos-border-dark: #2A2E37;
+  --argos-slate: #334155;
+  --argos-gray-mid: #475569;
+  --argos-gray-border: #94A3B8;
+  --argos-gray-light: #D4D4D8;
+  --argos-canvas-light: #F1F5F9;
+
+  --argos-teal-dark: #0B5E58;
+  --argos-teal-vivid: #14B8A6;
+  --argos-teal-light: #2DD4BF;
+  --argos-teal-soft: #CCFBF1;
+
+  --argos-lime-dark: #4D7C0F;
+  --argos-lime-light: #A3E635;
+
+  --argos-orange-dark: #C2410C;
+  --argos-orange-light: #FB923C;
+}
+
+/* ---------- Light Mode (Default) ---------- */
+[data-md-color-scheme="default"] {
+  --argos-bg: #FFFFFF;
+  --argos-surface: var(--argos-canvas-light);
+  --argos-text: var(--argos-carbon);
+  --argos-text-secondary: var(--argos-slate);
+  --argos-text-muted: var(--argos-gray-mid);
+  --argos-border: #CBD5E1;
+  --argos-border-strong: var(--argos-gray-border);
+  --argos-accent: var(--argos-teal-dark);
+  --argos-accent-hover: #084843;
+  --argos-accent-soft: var(--argos-teal-soft);
+  --argos-variant: var(--argos-lime-dark);
+  --argos-alert: var(--argos-orange-dark);
+
+  --md-default-bg-color: var(--argos-bg);
+  --md-default-fg-color: var(--argos-text);
+  --md-default-fg-color--light: var(--argos-text-secondary);
+  --md-default-fg-color--lighter: var(--argos-text-muted);
+  --md-default-fg-color--lightest: var(--argos-border);
+
+  --md-primary-fg-color: var(--argos-bg);
+  --md-primary-fg-color--light: var(--argos-surface);
+  --md-primary-fg-color--dark: var(--argos-teal-dark);
+  --md-primary-bg-color: var(--argos-carbon);
+  --md-primary-bg-color--light: var(--argos-gray-mid);
+
+  --md-accent-fg-color: var(--argos-accent);
+  --md-typeset-a-color: var(--argos-accent);
+  --md-code-bg-color: var(--argos-surface);
+  --md-code-fg-color: var(--argos-carbon);
+  --md-footer-bg-color: var(--argos-surface);
+  --md-footer-bg-color--dark: #E2E8F0;
+  --md-footer-fg-color: var(--argos-carbon);
+  --md-footer-fg-color--light: var(--argos-gray-mid);
+  --md-footer-fg-color--lighter: var(--argos-gray-mid);
+}
+
+/* ---------- Dark Mode (Neutral Carbon) ---------- */
+[data-md-color-scheme="slate"] {
+  --argos-bg: var(--argos-carbon);
+  --argos-surface: var(--argos-surface-dark);
+  --argos-text: #F4F4F5;
+  --argos-text-secondary: var(--argos-gray-light);
+  --argos-text-muted: #A1A1AA;
+  --argos-border: var(--argos-border-dark);
+  --argos-border-strong: #3F4552;
+  --argos-accent: var(--argos-teal-light);
+  --argos-accent-hover: #5EEAD4;
+  --argos-accent-soft: rgba(45, 212, 191, 0.12);
+  --argos-variant: var(--argos-lime-light);
+  --argos-alert: var(--argos-orange-light);
+
+  --md-default-bg-color: var(--argos-bg);
+  --md-default-fg-color: var(--argos-text);
+  --md-default-fg-color--light: var(--argos-text-secondary);
+  --md-default-fg-color--lighter: var(--argos-text-muted);
+  --md-default-fg-color--lightest: var(--argos-border);
+
+  --md-primary-fg-color: var(--argos-bg);
+  --md-primary-fg-color--light: var(--argos-surface);
+  --md-primary-fg-color--dark: var(--argos-teal-light);
+  --md-primary-bg-color: var(--argos-text);
+  --md-primary-bg-color--light: var(--argos-text-secondary);
+
+  --md-accent-fg-color: var(--argos-accent);
+  --md-typeset-a-color: var(--argos-accent);
+  --md-code-bg-color: var(--argos-surface);
+  --md-code-fg-color: var(--argos-text);
+  --md-footer-bg-color: var(--argos-surface);
+  --md-footer-bg-color--dark: #0D0E11;
+  --md-footer-fg-color: var(--argos-text);
+  --md-footer-fg-color--light: var(--argos-text-secondary);
+  --md-footer-fg-color--lighter: var(--argos-text-muted);
+}
+
+/* ==========================================================================
+   Strict Angular Geometry (0px border-radius across all components)
+   ========================================================================== */
+.md-typeset pre,
+.md-typeset pre > code,
+.md-typeset code,
+.md-typeset .admonition,
+.md-typeset details,
+.md-typeset .md-button,
+.md-typeset .tabbed-set,
+.md-typeset .tabbed-labels > label,
+.md-typeset table:not([class]),
+.md-search__form,
+.md-search__output,
+.md-clipboard,
+.md-top,
+.md-tag,
+.argos-card,
+.argos-kpi-grid,
+.argos-definition {
+  border-radius: 0 !important;
+}
+
+/* ==========================================================================
+   Header & Navigation (60% Neutral Surface — No Large Saturated Fills)
+   ========================================================================== */
+.md-header {
+  background-color: var(--argos-bg);
+  color: var(--argos-text);
+  box-shadow: none;
+  border-bottom: 1px solid var(--argos-border);
+}
+
+.md-header__title {
+  font-family: var(--md-code-font-family);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.md-header__button.md-logo {
+  color: var(--argos-accent);
+}
+
+.md-tabs {
+  background-color: var(--argos-surface);
+  color: var(--argos-text-secondary);
+  border-bottom: 1px solid var(--argos-border);
+}
+
+.md-tabs__link {
+  font-family: var(--md-code-font-family);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--argos-accent);
+  opacity: 1;
+}
+
+.md-tabs__item--active {
+  border-bottom: 2px solid var(--argos-accent);
+}
+
+.md-search__form {
+  background-color: var(--argos-surface);
+  border: 1px solid var(--argos-border);
+}
+
+.md-search__input {
+  color: var(--argos-text);
+}
+
+.md-search__input::placeholder,
+.md-search__icon {
+  color: var(--argos-text-muted);
+}
+
+/* Sidebar navigation */
+.md-nav__link--active,
+.md-nav__link:hover {
+  color: var(--argos-accent);
+}
+
+/* ==========================================================================
+   Typography & Rule Hierarchy (0.4pt / 1.5pt / 2.5pt)
+   ========================================================================== */
+.md-typeset h1 {
+  color: var(--argos-text);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--argos-accent);
+  margin-bottom: 1.4rem;
+}
+
+.md-typeset h2 {
+  color: var(--argos-text-secondary);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--argos-border);
+  margin-top: 2.2rem;
+}
+
+.md-typeset h3 {
+  color: var(--argos-text);
+  font-weight: 600;
+}
+
+.md-typeset hr {
+  border-bottom: 1px solid var(--argos-border);
+}
+
+.md-typeset a:hover {
+  color: var(--argos-accent-hover);
+}
+
+/* Inline & block code */
+.md-typeset code {
+  border: 1px solid var(--argos-border);
+  background-color: var(--argos-surface);
+  font-size: 0.84em;
+}
+
+.md-typeset pre > code {
+  border: 1px solid var(--argos-border);
+  border-left: 3px solid var(--argos-accent);
+}
+
+/* ==========================================================================
+   Clean Booktabs Tables (No vertical lines, 3 horizontal rules only)
+   ========================================================================== */
+.md-typeset table:not([class]) {
+  border: none;
+  box-shadow: none;
+  border-top: 1.5px solid var(--argos-text);
+  border-bottom: 1.5px solid var(--argos-text);
+  background-color: transparent;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: transparent;
+  color: var(--argos-accent);
+  font-family: var(--md-code-font-family);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border: none;
+  border-bottom: 1px solid var(--argos-border-strong);
+  padding: 0.65rem 0.9rem;
+}
+
+.md-typeset table:not([class]) td {
+  border: none;
+  padding: 0.55rem 0.9rem;
+  vertical-align: top;
+}
+
+.md-typeset table:not([class]) tbody tr:nth-child(even) {
+  background-color: var(--argos-surface);
+}
+
+.md-typeset table:not([class]) tbody tr:hover {
+  background-color: var(--argos-accent-soft);
+}
+
+/* ==========================================================================
+   Left-Bar Admonitions (Turquoise Info, Lime Tip, Signal Orange Warning)
+   ========================================================================== */
+.md-typeset .admonition,
+.md-typeset details {
+  background-color: var(--argos-surface);
+  border: 1px solid var(--argos-border);
+  border-left: 3.5px solid var(--argos-accent);
+  box-shadow: none;
+}
+
+.md-typeset .admonition-title,
+.md-typeset summary {
+  background-color: transparent;
+  font-family: var(--md-code-font-family);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--argos-accent);
+  border-bottom: 1px solid var(--argos-border);
+}
+
+.md-typeset .admonition.tip,
+.md-typeset details.tip,
+.md-typeset .admonition.success,
+.md-typeset details.success {
+  border-left-color: var(--argos-variant);
+}
+
+.md-typeset .tip > .admonition-title,
+.md-typeset .tip > summary,
+.md-typeset .success > .admonition-title,
+.md-typeset .success > summary {
+  color: var(--argos-variant);
+}
+
+.md-typeset .admonition.warning,
+.md-typeset details.warning,
+.md-typeset .admonition.caution,
+.md-typeset details.caution,
+.md-typeset .admonition.danger,
+.md-typeset details.danger,
+.md-typeset .admonition.failure,
+.md-typeset details.failure {
+  border-left-color: var(--argos-alert);
+}
+
+.md-typeset .warning > .admonition-title,
+.md-typeset .warning > summary,
+.md-typeset .caution > .admonition-title,
+.md-typeset .caution > summary,
+.md-typeset .danger > .admonition-title,
+.md-typeset .danger > summary,
+.md-typeset .failure > .admonition-title,
+.md-typeset .failure > summary {
+  color: var(--argos-alert);
+}
+
+/* ==========================================================================
+   Custom Technical Components (Kickers, KPI Strip, Cards, Math Definitions)
+   ========================================================================== */
+.argos-kicker {
+  font-family: var(--md-code-font-family);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--argos-accent);
+  margin-bottom: 0.35rem;
+  display: block;
+}
+
+.argos-kicker .argos-kicker-sep {
+  color: var(--argos-text-muted);
+  margin: 0 0.35rem;
+}
+
+.argos-kicker .argos-kicker-sub {
+  color: var(--argos-variant);
+}
+
+.argos-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  border: 1px solid var(--argos-border);
+  background-color: var(--argos-surface);
+  margin: 1.4rem 0;
+}
+
+.argos-kpi {
+  padding: 0.9rem 1.1rem;
+  border-right: 1px solid var(--argos-border);
+}
+
+.argos-kpi:last-child {
+  border-right: none;
+}
+
+.argos-kpi__label {
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--argos-text-muted);
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.argos-kpi__value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--argos-text);
+  font-family: var(--md-code-font-family);
+}
+
+.argos-kpi__value--accent {
+  color: var(--argos-accent);
+}
+
+.argos-kpi__value--variant {
+  color: var(--argos-variant);
+}
+
+.argos-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.9rem;
+  margin: 1.4rem 0;
+}
+
+.argos-card {
+  background-color: var(--argos-surface);
+  border: 1px solid var(--argos-border);
+  border-top: 2px solid var(--argos-accent);
+  padding: 1rem 1.1rem;
+}
+
+.argos-card h3,
+.argos-card h4 {
+  margin-top: 0.15rem !important;
+  margin-bottom: 0.45rem !important;
+  font-size: 0.95rem;
+}
+
+.argos-card p {
+  font-size: 0.84rem;
+  color: var(--argos-text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.argos-definition {
+  background-color: var(--argos-surface);
+  border: 1px solid var(--argos-border);
+  border-left: 3.5px solid var(--argos-accent);
+  padding: 0.9rem 1.2rem;
+  margin: 1.4rem 0;
+}
+
+.argos-definition__title {
+  font-family: var(--md-code-font-family);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--argos-accent);
+  margin-bottom: 0.5rem;
+}
+
+/* Buttons */
+.md-typeset .md-button {
+  font-family: var(--md-code-font-family);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1.5px solid var(--argos-accent);
+  color: var(--argos-accent);
+  background: transparent;
+}
+
+.md-typeset .md-button--primary {
+  background-color: var(--argos-accent);
+  border-color: var(--argos-accent);
+  color: var(--argos-bg);
+}
+
+.md-typeset .md-button:hover {
+  background-color: var(--argos-accent-hover);
+  border-color: var(--argos-accent-hover);
+  color: var(--argos-bg);
+}
+
+/* mkdocstrings signatures */
+.doc-heading {
+  border-bottom: 1px solid var(--argos-border);
+  padding-bottom: 0.25rem;
+}
+
+/* Mermaid diagrams alignment */
+.mermaid {
+  text-align: center;
+  margin: 1.5rem 0;
+}
+
+/* ==========================================================================
+   Previous / Next Footer Navigation Buttons
+   ========================================================================== */
+.md-footer {
+  border-top: 1px solid var(--argos-border);
+}
+
+.md-footer__inner {
+  padding: 0.75rem 0.6rem;
+  gap: 1rem;
+}
+
+.md-footer__link {
+  border: 1px solid var(--argos-border);
+  background-color: var(--argos-bg);
+  padding: 0.65rem 1rem !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.md-footer__link:hover {
+  border-color: var(--argos-accent);
+  background-color: var(--argos-accent-soft);
+  opacity: 1;
+}
+
+.md-footer__direction {
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--argos-accent);
+}
+
+.md-footer__title {
+  font-weight: 600;
+  color: var(--argos-text);
+}
+
+/* ==========================================================================
+   Scroll-Activated "Back to Top" Button
+   ========================================================================== */
+.md-top {
+  display: none !important;
+}
+
+.argos-back-to-top {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 0;
+  border: 1.5px solid var(--argos-accent);
+  background-color: var(--argos-bg);
+  color: var(--argos-accent);
+  font-family: var(--md-code-font-family);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease,
+    background-color 0.15s ease, color 0.15s ease;
+}
+
+.argos-back-to-top--visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.argos-back-to-top:hover {
+  background-color: var(--argos-accent);
+  color: var(--argos-bg);
+}
+
+.argos-back-to-top__arrow {
+  font-size: 0.85rem;
+  line-height: 1;
+}
+

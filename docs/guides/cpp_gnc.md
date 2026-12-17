@@ -1,6 +1,11 @@
+<span class="argos-kicker">C++17 SDK <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">GNC PLUGINS &amp; PIPELINE</span></span>
+
 # C++ GNC Acceleration & Custom C++ Algorithms
 
-ARGOS provides native C++17 implementations for built-in **Navigation**, **Guidance**, **Controller**, and **Control Allocator** classes, as well as a public C++17 SDK so you can write your own high-performance GNC algorithms in C++ and run them directly inside the simulation loop—seamlessly mixed with Python components.
+ARGOS provides native C++17 implementations for built-in **Navigation**, **Guidance**, **Controller**, and **Control Allocator** classes, as well as a public C++17 SDK so you can write your own high-performance GNC algorithms in C++ and run them directly inside the simulation loop, seamlessly mixed with Python components.
+
+!!! tip "New to Python vs. C++ in ARGOS?"
+    Read [Using Python & C++](python_and_cpp.md) for a high-level decision guide, or jump straight to [Example 6, C++ GNC & Custom Transitions](../examples/example_6.md) for a runnable end-to-end script.
 
 ---
 
@@ -45,20 +50,20 @@ When consecutive GNC stages on a `Spacecraft` are C++-backed (either built-ins o
 
 You do **not** need `pybind11` or any third-party library to write custom C++ GNC algorithms. ARGOS installs a self-contained, zero-dependency C++17 header SDK:
 
-- `<argos/types.hpp>` — `Vec3`, `Quat` (scalar-last `[qx, qy, qz, qw]`), `Mat3`, `StateVariables`, `NavigationOutput`, `GuidanceOutput`, `ControlOutput`, `SensorReading`, `SimulationContext`, `SpacecraftSnapshot`, `ActuatorInfo`
-- `<argos/math.hpp>` — vector/matrix ops, quaternion multiply/conjugate/normalize/error, DCM & Euler conversions
-- `<argos/params.hpp>` — typed key-value `Params` container passed from Python
-- `<argos/plugin.hpp>` — cross-platform export & registration macros (`ARGOS_REGISTER_NAVIGATION`, `ARGOS_REGISTER_GUIDANCE`, `ARGOS_REGISTER_CONTROLLER`, `ARGOS_REGISTER_ALLOCATOR`)
-- `<argos/gnc/navigation_base.hpp>` — `argos::gnc::NavigationBase`
-- `<argos/gnc/guidance_base.hpp>` — `argos::gnc::GuidanceBase`
-- `<argos/gnc/controller_base.hpp>` — `argos::gnc::ControllerBase`
-- `<argos/gnc/allocator_base.hpp>` — `argos::gnc::ControlAllocatorBase`
+- `<argos/types.hpp>`, `Vec3`, `Quat` (scalar-last `[qx, qy, qz, qw]`), `Mat3`, `StateVariables`, `NavigationOutput`, `GuidanceOutput`, `ControlOutput`, `SensorReading`, `SimulationContext`, `SpacecraftSnapshot`, `ActuatorInfo`
+- `<argos/math.hpp>`, vector/matrix ops, quaternion multiply/conjugate/normalize/error, DCM & Euler conversions
+- `<argos/params.hpp>`, typed key-value `Params` container passed from Python
+- `<argos/plugin.hpp>`, cross-platform export & registration macros (`ARGOS_REGISTER_NAVIGATION`, `ARGOS_REGISTER_GUIDANCE`, `ARGOS_REGISTER_CONTROLLER`, `ARGOS_REGISTER_ALLOCATOR`)
+- `<argos/gnc/navigation_base.hpp>`, `argos::gnc::NavigationBase`
+- `<argos/gnc/guidance_base.hpp>`, `argos::gnc::GuidanceBase`
+- `<argos/gnc/controller_base.hpp>`, `argos::gnc::ControllerBase`
+- `<argos/gnc/allocator_base.hpp>`, `argos::gnc::ControlAllocatorBase`
 
 All four base classes support the same lifecycle hooks:
 
-- `void configure(const argos::gnc::Params& params)` — called once on instantiation with keyword arguments passed from Python
-- `void reset()` — reset internal state (e.g. filter covariance, integral terms)
-- `std::unique_ptr<Base> clone() const` — deep copy for `copy()`, mission phase cloning, and Monte Carlo runs
+- `void configure(const argos::gnc::Params& params)`, called once on instantiation with keyword arguments passed from Python
+- `void reset()`, reset internal state (e.g. filter covariance, integral terms)
+- `std::unique_ptr<Base> clone() const`, deep copy for `copy()`, mission phase cloning, and Monte Carlo runs
 
 > **Units & Conventions:** All simulation quantities use strict SI units (`m`, `s`, `kg`, `rad`, `N`, `N·m`) and scalar-last quaternions `[qx, qy, qz, qw]`.
 
@@ -122,7 +127,7 @@ ARGOS_REGISTER_CONTROLLER(MyPIController)
 - **Guidance** (`ARGOS_REGISTER_GUIDANCE(MyGuid)`): implement `GuidanceOutput compute_reference(const NavigationOutput& nav, const SimulationContext& ctx)`. `SimulationContext` provides `t`, `dt`, `dt_master`, `tick`, `max_sim_time`, `self` (`mass`, `inertia_tensor`, `true_state`, `target_name`), and `spacecrafts`.
 - **Control Allocator** (`ARGOS_REGISTER_ALLOCATOR(MyAlloc)`): optionally override `set_actuators(const std::vector<ActuatorInfo>&)` to pre-index thrusters, and implement `void allocate(const ControlOutput& ctrl, std::vector<double>& commands_out)`.
 
-> You may register more than one GNC type (e.g., both `ARGOS_REGISTER_CONTROLLER` and `ARGOS_REGISTER_ALLOCATOR`) inside the same `.cpp` file—each macro exports distinct C symbols.
+> You may register more than one GNC type (e.g., both `ARGOS_REGISTER_CONTROLLER` and `ARGOS_REGISTER_ALLOCATOR`) inside the same `.cpp` file, each macro exports distinct C symbols.
 
 ---
 

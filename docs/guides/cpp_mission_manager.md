@@ -1,6 +1,11 @@
+<span class="argos-kicker">C++17 SDK <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">MISSION FSM &amp; TRANSITIONS</span></span>
+
 # C++ MissionManager & Custom C++ Transitions
 
 `MissionManager` runs on a native C++17 finite-state-machine backend (`backend="cpp"`, default) with built-in C++ transition primitives, C++ impulsive maneuver scheduling, and a public C++17 plugin SDK so you can write your own high-performance transition monitors (such as FDIR detectors, rendezvous range gates, or attitude-lock checks) in C++ and mix them freely with Python transitions.
+
+!!! tip "Related Guides"
+    See [Mission Phases, Maneuvers & Faults](mission_phases_and_faults.md) for general mission setup, and [Example 6, C++ GNC & Custom Transitions](../examples/example_6.md) for a runnable custom C++ transition demo.
 
 ---
 
@@ -67,11 +72,11 @@ Include `<argos/plugin.hpp>`, subclass `argos::mission::TransitionConditionBase`
 
 ### Available Lifecycle Hooks
 
-- `void configure(const argos::gnc::Params& params)` — configure from Python keyword arguments
-- `void reset()` — reset internal state (counters, windows, filters)
-- `void on_phase_enter(const argos::mission::TransitionContext& ctx)` — automatically invoked when entering a phase that has this transition as an outgoing edge
-- `std::unique_ptr<TransitionConditionBase> clone() const` — deep copy for `copy()`
-- `bool evaluate(const argos::mission::TransitionContext& ctx)` — per-tick predicate
+- `void configure(const argos::gnc::Params& params)`, configure from Python keyword arguments
+- `void reset()`, reset internal state (counters, windows, filters)
+- `void on_phase_enter(const argos::mission::TransitionContext& ctx)`, automatically invoked when entering a phase that has this transition as an outgoing edge
+- `std::unique_ptr<TransitionConditionBase> clone() const`, deep copy for `copy()`
+- `bool evaluate(const argos::mission::TransitionContext& ctx)`, per-tick predicate
 
 ### `TransitionContext` Fields
 

@@ -45,6 +45,11 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.26",
+]
 
 [project.urls]
 Homepage = "https://rodandres.github.io/"

@@ -1,9 +1,11 @@
+<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">argos.cpp</span></span>
+
 # C++ GNC SDK & Plugin Loader
 
-## Compiler & SDK Paths
+## Compiler
 
 ::: argos.cpp.compiler
 
-## GNC Wrappers & Loaders
+## Wrappers
 
 ::: argos.cpp.wrappers

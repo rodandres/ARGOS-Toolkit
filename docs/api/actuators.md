@@ -1,6 +1,8 @@
+<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">argos.actuators</span></span>
+
 # Actuators
 
-## Rcs
+## RCS
 
 ::: argos.actuators.RCS
 

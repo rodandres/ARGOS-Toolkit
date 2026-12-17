@@ -360,7 +360,7 @@ ARGOS-Toolkit/
 │       ├── cislunar_astrodynamics/
 │       ├── controllers/
 │       ├── core/
-│       ├── enviroments/
+│       ├── environments/
 │       ├── faults/
 │       ├── frames/
 │       ├── general/
@@ -393,7 +393,7 @@ ARGOS-Toolkit/
 | `core`                   | Simulation, spacecraft, and mission management  |
 | `actuators`              | Spacecraft actuator models                      |
 | `controllers`            | Control laws and control allocation             |
-| `enviroments`            | Simulation environment models                   |
+| `environments`            | Simulation environment models                   |
 | `faults`                 | Fault events, fault management, and fault modes |
 | `general`                | Shared data structures and simulation utilities |
 | `guidance`               | Guidance interfaces and algorithms              |
