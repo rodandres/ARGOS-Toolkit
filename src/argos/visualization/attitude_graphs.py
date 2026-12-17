@@ -1,3 +1,12 @@
+"""
+Attitude plotting and 3D orientation animation helpers.
+
+All functions use the shared styling utilities from
+:mod:`argos.visualization.style` and support headless execution via
+``show=False`` and ``save_path=...``.
+"""
+
+from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -6,517 +15,436 @@ from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 import numpy as np
 
-
-from argos.controllers.classic_controllers import PDAttitudeController
 from argos.math import euler_from_quaternion, quaternion_error, quaternion_to_DCM
-
-FIGURE_BG = "#0b1020"
-AXES_BG = "#111a33"
-SPINE_COLOR = "#2c3558"
-TEXT_COLOR = "#e4e8f3"
-MUTED_TEXT_COLOR = "#a5b0cf"
-GRID_COLOR = "#26304d"
-
-plt.rcParams.update(
-    {
-        "font.family": "DejaVu Sans",
-        "figure.facecolor": FIGURE_BG,
-        "axes.facecolor": AXES_BG,
-        "axes.edgecolor": SPINE_COLOR,
-        "axes.labelcolor": TEXT_COLOR,
-        "axes.titlecolor": TEXT_COLOR,
-        "xtick.color": MUTED_TEXT_COLOR,
-        "ytick.color": MUTED_TEXT_COLOR,
-        "text.color": TEXT_COLOR,
-        "grid.color": GRID_COLOR,
-        "grid.linestyle": "--",
-        "grid.linewidth": 0.6,
-        "legend.facecolor": AXES_BG,
-        "legend.edgecolor": SPINE_COLOR,
-        "savefig.facecolor": FIGURE_BG,
-        "savefig.edgecolor": FIGURE_BG,
-    }
+from argos.visualization.style import (
+    ACCENT_COLOR,
+    LINE_COLOR,
+    SECONDARY_COLOR,
+    can_show_plots,
+    finalize_figure,
+    style_3d_axes,
+    style_axes,
+    style_figure,
 )
 
 
-def _can_show_plots() -> bool:
-    return not plt.get_backend().lower().startswith(("agg", "pdf", "ps", "svg", "cairo", "pgf", "template"))
+def _normalize_quaternions(q: np.ndarray) -> np.ndarray:
+    """Normalize a 1D (4,) or 2D (N, 4) scalar-last quaternion array."""
+    arr = np.asarray(q, dtype=float)
+    if arr.ndim == 1:
+        norm = np.linalg.norm(arr)
+        return arr / norm if norm > 0.0 else arr.copy()
+    norms = np.linalg.norm(arr, axis=1, keepdims=True)
+    norms = np.where(norms > 0.0, norms, 1.0)
+    return arr / norms
 
 
-def _style_figure(fig: Figure) -> None:
-    fig.patch.set_facecolor(FIGURE_BG)
-
-
-def _style_2d_axes(
-    ax: Any,
+def plot_frames(
+    q1: np.ndarray,
+    q2: np.ndarray,
     *,
-    title: str | None = None,
-    xlabel: str | None = None,
-    ylabel: str | None = None,
-) -> None:
-    ax.set_facecolor(AXES_BG)
-    for spine in ax.spines.values():
-        spine.set_edgecolor(SPINE_COLOR)
-    ax.tick_params(colors=MUTED_TEXT_COLOR, labelsize=8)
-    ax.grid(True, color=GRID_COLOR, linewidth=0.6, linestyle="--", alpha=0.8)
-    if title is not None:
-        ax.set_title(title, fontsize=12, color=TEXT_COLOR, pad=10)
-    if xlabel is not None:
-        ax.set_xlabel(xlabel, color=TEXT_COLOR, fontsize=10)
-    if ylabel is not None:
-        ax.set_ylabel(ylabel, color=TEXT_COLOR, fontsize=10)
+    show: bool = True,
+    save_path: Path | str | None = None,
+    dpi: int = 150,
+) -> tuple[Figure, Any]:
+    """
+    Plot two 3D body-frame orientations against the reference triad.
 
+    Parameters
+    ----------
+    q1 : np.ndarray, shape (4,)
+        Initial attitude quaternion (scalar-last ``[qx, qy, qz, qw]``).
+    q2 : np.ndarray, shape (4,)
+        Target attitude quaternion (scalar-last ``[qx, qy, qz, qw]``).
+    show : bool, optional
+        Display the figure if an interactive backend is active.
+    save_path : Path or str, optional
+        If provided, save the figure to this path.
+    dpi : int, optional
+        Resolution in dots per inch when saving.
 
-def _style_3d_axes(
-    ax: Any,
-    *,
-    title: str | None = None,
-    xlabel: str | None = None,
-    ylabel: str | None = None,
-    zlabel: str | None = None,
-) -> None:
-    ax.set_facecolor(AXES_BG)
-    for pane in [ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane]:
-        pane.fill = True
-        pane.set_facecolor(AXES_BG)
-        pane.set_edgecolor(SPINE_COLOR)
-    ax.tick_params(colors=MUTED_TEXT_COLOR, labelsize=8)
-    if title is not None:
-        ax.set_title(title, fontsize=12, color=TEXT_COLOR, pad=10)
-    if xlabel is not None:
-        ax.set_xlabel(xlabel, color=TEXT_COLOR, fontsize=10)
-    if ylabel is not None:
-        ax.set_ylabel(ylabel, color=TEXT_COLOR, fontsize=10)
-    if zlabel is not None:
-        ax.set_zlabel(zlabel, color=TEXT_COLOR, fontsize=10)
+    Returns
+    -------
+    tuple[Figure, Any]
+        Created Matplotlib figure and 3D axes.
+    """
+    q1_n = _normalize_quaternions(q1)
+    q2_n = _normalize_quaternions(q2)
 
-
-def _show_or_close(fig: Figure | None = None) -> None:
-    if _can_show_plots():
-        plt.show()
-    elif fig is not None:
-        plt.close(fig)
-
-
-def plot_frames(q1: np.ndarray, q2: np.ndarray) -> None:
     origin = np.zeros(3)
     basis = np.eye(3)
-    basis1 = quaternion_to_DCM(q1) @ basis
-    basis2 = quaternion_to_DCM(q2) @ basis
-    euler1 = euler_from_quaternion(q1)
-    euler2 = euler_from_quaternion(q2)
+    basis1 = quaternion_to_DCM(q1_n) @ basis
+    basis2 = quaternion_to_DCM(q2_n) @ basis
+    euler1 = np.rad2deg(euler_from_quaternion(q1_n))
+    euler2 = np.rad2deg(euler_from_quaternion(q2_n))
 
     fig = plt.figure(figsize=(8, 8))
-    _style_figure(fig)
+    style_figure(fig)
     ax = fig.add_subplot(111, projection="3d")
-    for index, color in enumerate(["r", "g", "b"]):
-        ax.quiver(*origin, *basis[:, index], color=color, linestyle="dashed", alpha=0.3)
-        ax.quiver(*origin, *basis1[:, index], color=color, linewidth=2, label=f"Initial axis {index}")
-        ax.quiver(*origin, *basis2[:, index], color=color, linestyle="dotted", linewidth=2, label=f"Target axis {index}")
+
+    axis_names = ["X", "Y", "Z"]
+    for idx, color in enumerate(["r", "g", "b"]):
+        ax.quiver(*origin, *basis[:, idx], color=color, linestyle="dashed", alpha=0.3)
+        ax.quiver(*origin, *basis1[:, idx], color=color, linewidth=2, label=f"Initial {axis_names[idx]}")
+        ax.quiver(*origin, *basis2[:, idx], color=color, linestyle="dotted", linewidth=2, label=f"Target {axis_names[idx]}")
+
     title = (
         "Attitude Comparison\n"
-        f"Initial Euler [deg]: R={np.rad2deg(euler1[0]):.1f}, P={np.rad2deg(euler1[1]):.1f}, Y={np.rad2deg(euler1[2]):.1f}\n"
-        f"Target Euler [deg]: R={np.rad2deg(euler2[0]):.1f}, P={np.rad2deg(euler2[1]):.1f}, Y={np.rad2deg(euler2[2]):.1f}"
+        f"Initial Euler [deg]: R={euler1[0]:.1f}, P={euler1[1]:.1f}, Y={euler1[2]:.1f}\n"
+        f"Target Euler [deg]: R={euler2[0]:.1f}, P={euler2[1]:.1f}, Y={euler2[2]:.1f}"
     )
-    _style_3d_axes(ax, title=title, xlabel="X", ylabel="Y", zlabel="Z")
+    style_3d_axes(ax, title=title, xlabel="X", ylabel="Y", zlabel="Z")
     ax.set_xlim([-1, 1])
     ax.set_ylim([-1, 1])
     ax.set_zlim([-1, 1])
     ax.set_box_aspect([1, 1, 1])
-    ax.legend()
-    plt.tight_layout()
-    _show_or_close(fig)
+    ax.legend(loc="upper right", fontsize=8)
+    fig.tight_layout()
+
+    finalize_figure(fig, show=show, save_path=save_path, dpi=dpi)
+    return fig, ax
 
 
-def animate_attitude(sol: Any, args: dict[str, Any], interval: int = 50):
-    t = sol.t
-    q_hist = sol.y[0:4, :]
-    q_hist = q_hist / np.linalg.norm(q_hist, axis=0)
-    desired_axes = quaternion_to_DCM(args["desired_quat"]) @ np.eye(3)
+def plot_euler_angles(
+    time: np.ndarray,
+    quaternions: np.ndarray,
+    *,
+    reference_quaternions: np.ndarray | None = None,
+    degrees: bool = True,
+    title: str = "Euler Angles vs Time",
+    show: bool = True,
+    save_path: Path | str | None = None,
+    dpi: int = 150,
+) -> tuple[Figure, np.ndarray]:
+    """
+    Plot roll, pitch, and yaw Euler angles derived from a quaternion trajectory.
 
-    fig = plt.figure(figsize=(8, 8))
-    _style_figure(fig)
-    ax = fig.add_subplot(111, projection="3d")
+    Parameters
+    ----------
+    time : np.ndarray, shape (N,)
+        Time vector [s].
+    quaternions : np.ndarray, shape (N, 4)
+        Scalar-last quaternion trajectory ``[qx, qy, qz, qw]``.
+    reference_quaternions : np.ndarray, shape (N, 4) or (4,), optional
+        Optional reference quaternion (constant or trajectory).
+    degrees : bool, optional
+        If True (default), plot angles in degrees; otherwise radians.
+    title : str, optional
+        Figure title.
+    show : bool, optional
+        Display the figure if an interactive backend is active.
+    save_path : Path or str, optional
+        If provided, save the figure to this path.
+    dpi : int, optional
+        Resolution in dots per inch when saving.
 
-    def update(frame: int) -> None:
-        ax.cla()
-        body_axes = quaternion_to_DCM(q_hist[:, frame]) @ np.eye(3)
-        origin = np.zeros(3)
-        basis = np.eye(3)
-        for index, color in enumerate(["r", "g", "b"]):
-            ax.quiver(*origin, *basis[:, index], color=color, linestyle="dashed", alpha=0.3)
-            ax.quiver(*origin, *desired_axes[:, index], color=color, linestyle=":", alpha=0.6)
-            ax.quiver(*origin, *body_axes[:, index], color=color, linewidth=2)
-        ax.set_xlim([-1, 1])
-        ax.set_ylim([-1, 1])
-        ax.set_zlim([-1, 1])
-        ax.set_box_aspect([1, 1, 1])
-        ax.set_title(f"Attitude Animation\n t = {t[frame]:.2f} s")
+    Returns
+    -------
+    tuple[Figure, np.ndarray]
+        Created Matplotlib figure and array of 3 subplot axes.
+    """
+    t = np.asarray(time, dtype=float)
+    q_norm = _normalize_quaternions(quaternions)
+    eulers = np.array([euler_from_quaternion(q) for q in q_norm])
+    scale = 180.0 / np.pi if degrees else 1.0
+    unit = "deg" if degrees else "rad"
+    eulers = eulers * scale
 
-    if not _can_show_plots():
-        plt.close(fig)
-        return None
+    ref_eulers = None
+    if reference_quaternions is not None:
+        q_ref = _normalize_quaternions(reference_quaternions)
+        if q_ref.ndim == 1:
+            ref_eulers = np.tile(euler_from_quaternion(q_ref) * scale, (len(t), 1))
+        else:
+            ref_eulers = np.array([euler_from_quaternion(q) for q in q_ref]) * scale
 
-    animation = FuncAnimation(fig, update, frames=len(t), interval=interval, repeat=True)
-    _show_or_close(fig)
-    return animation
+    fig, axes = plt.subplots(3, 1, figsize=(10, 7), sharex=True)
+    style_figure(fig)
+    labels = ["Roll", "Pitch", "Yaw"]
 
+    for idx, ax in enumerate(axes):
+        style_axes(
+            ax,
+            title=title if idx == 0 else None,
+            xlabel="Time [s]" if idx == 2 else None,
+            ylabel=f"{labels[idx]} [{unit}]",
+        )
+        ax.plot(t, eulers[:, idx], color=LINE_COLOR, linewidth=1.6, label="Actual")
+        if ref_eulers is not None:
+            ax.plot(
+                t,
+                ref_eulers[:, idx],
+                color=ACCENT_COLOR,
+                linestyle="--",
+                linewidth=1.3,
+                label="Reference",
+            )
+        ax.legend(loc="best", fontsize=8)
 
-def plot_results(sol: Any, args: dict[str, Any]) -> None:
-    t = sol.t
-    q_hist = sol.y[0:4, :] / np.linalg.norm(sol.y[0:4, :], axis=0)
-    w_hist = sol.y[4:7, :]
-    qd = args["desired_quat"]
-
-    qe_hist = []
-    for index in range(q_hist.shape[1]):
-        qe = quaternion_error(qd, q_hist[:, index])
-        if qe[3] < 0:
-            qe = -qe
-        qe_hist.append(qe)
-    qe_hist = np.array(qe_hist).T
-    theta_deg = np.rad2deg(2 * np.arccos(np.clip(qe_hist[3], -1, 1)))
-    omega_norm = np.linalg.norm(w_hist, axis=0)
-    tau_hist = np.array([PDAttitudeController(np.concatenate((q_hist[:, i], w_hist[:, i])), args) for i in range(q_hist.shape[1])]).T
-
-    fig, axes = plt.subplots(4, 1, figsize=(10, 10), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    axes[0].plot(t, theta_deg)
-    axes[0].axhline(0.5, linestyle="--")
-    axes[0].set_title("Attitude Error θ [deg]")
-    axes[0].set_ylabel("Degrees")
-    axes[1].plot(t, omega_norm)
-    axes[1].axhline(0.01, linestyle="--")
-    axes[1].set_title("Angular Velocity Norm ||ω|| [rad/s]")
-    axes[1].set_ylabel("rad/s")
-    axes[2].plot(t, tau_hist[0], label="τx")
-    axes[2].plot(t, tau_hist[1], label="τy")
-    axes[2].plot(t, tau_hist[2], label="τz")
-    axes[2].axhline(args["tau_max"], linestyle="--")
-    axes[2].axhline(args["tau_min"], linestyle="--")
-    axes[2].set_title("Control Torque [Nm]")
-    axes[2].set_ylabel("Nm")
-    axes[2].legend()
-    axes[3].plot(t, w_hist[0], label="wx")
-    axes[3].plot(t, w_hist[1], label="wy")
-    axes[3].plot(t, w_hist[2], label="wz")
-    axes[3].set_title("Angular Velocity Components [rad/s]")
-    axes[3].set_xlabel("Time [s]")
-    axes[3].set_ylabel("rad/s")
-    axes[3].legend()
-    plt.tight_layout()
-    _show_or_close(fig)
-
-
-def plot_results_2(sol: Any, args: dict[str, Any], fun_evaluated: Any) -> None:
-    t = sol.t
-    q_hist = sol.y[0:4, :] / np.linalg.norm(sol.y[0:4, :], axis=0)
-    w_hist = sol.y[4:7, :]
-    qd = args["Control_args"]["Desired_quat"]
-    qd = qd / np.linalg.norm(qd)
-
-    q_hist_aligned = q_hist.copy()
-    for index in range(q_hist.shape[1]):
-        if np.dot(q_hist[:, index], qd) < 0:
-            q_hist_aligned[:, index] = -q_hist[:, index]
-    qd_line = np.tile(qd.reshape(4, 1), (1, len(t)))
-
-    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    labels = ["qx", "qy", "qz", "qw"]
-    for index in range(4):
-        axes[index].plot(t, q_hist_aligned[index], label="Actual")
-        axes[index].plot(t, qd_line[index], linestyle="--", label="Desired")
-        axes[index].set_ylabel(labels[index])
-        if index == 0:
-            axes[index].set_title("Quaternion Components vs Desired")
-            axes[index].legend()
-        if index == 3:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
-
-    args_new = args.copy()
-    args_new["Extended_output"] = True
-    taus = []
-    torque_applied_hist = []
-    for index in range(len(t)):
-        state = np.concatenate((q_hist[:, index], w_hist[:, index]))
-        result = fun_evaluated(t[index], state, args_new)
-        taus.append(result["tau_control"])
-        torque_applied_hist.append(result["apply_control"] / 100)
-    fig, ax = plt.subplots(figsize=(10, 6))
-    _style_figure(fig)
-    _style_2d_axes(ax, title="Control Torques Over Time", xlabel="Time [s]", ylabel="Torque [Nm]")
-    ax.plot(t, np.array(taus), label=["τx", "τy", "τz"], linewidth=2, alpha=0.7, marker="o")
-    ax.plot(t, torque_applied_hist, label="Torque Applied", marker="x", color="k")
-    ax.legend()
-    _show_or_close(fig)
+    fig.tight_layout()
+    finalize_figure(fig, show=show, save_path=save_path, dpi=dpi)
+    return fig, axes
 
 
-def plot_quaternions(sol: Any, args: dict[str, Any]) -> None:
-    t = sol.t
-    q_hist = sol.y[0:4, :] / np.linalg.norm(sol.y[0:4, :], axis=0)
-    qd = args["Control_args"]["Desired_quat"]
-    qd = qd / np.linalg.norm(qd)
-    q_hist_aligned = q_hist.copy()
-    for index in range(q_hist.shape[1]):
-        if np.dot(q_hist[:, index], qd) < 0:
-            q_hist_aligned[:, index] = -q_hist[:, index]
-    qd_line = np.tile(qd.reshape(4, 1), (1, len(t)))
-    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    labels = ["qx", "qy", "qz", "qw"]
-    for index in range(4):
-        axes[index].plot(t, q_hist_aligned[index], label="Actual")
-        axes[index].plot(t, qd_line[index], linestyle="--", label="Desired")
-        axes[index].set_ylabel(labels[index])
-        if index == 0:
-            axes[index].set_title("Quaternion Components vs Desired")
-            axes[index].legend()
-        if index == 3:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+def plot_attitude_error(
+    time: np.ndarray,
+    quaternions: np.ndarray,
+    desired_quaternion: np.ndarray,
+    *,
+    degrees: bool = True,
+    title: str = "Attitude Error vs Time",
+    show: bool = True,
+    save_path: Path | str | None = None,
+    dpi: int = 150,
+) -> tuple[Figure, Any]:
+    """
+    Plot the principal rotation angle error between actual and desired attitude.
+
+    Parameters
+    ----------
+    time : np.ndarray, shape (N,)
+        Time vector [s].
+    quaternions : np.ndarray, shape (N, 4)
+        Actual scalar-last quaternion trajectory.
+    desired_quaternion : np.ndarray, shape (4,) or (N, 4)
+        Desired scalar-last quaternion (constant or per-sample).
+    degrees : bool, optional
+        If True (default), plot error angle in degrees; otherwise radians.
+    title : str, optional
+        Axes title.
+    show : bool, optional
+        Display the figure if an interactive backend is active.
+    save_path : Path or str, optional
+        If provided, save the figure to this path.
+    dpi : int, optional
+        Resolution in dots per inch when saving.
+
+    Returns
+    -------
+    tuple[Figure, Any]
+        Created Matplotlib figure and axes.
+    """
+    t = np.asarray(time, dtype=float)
+    q_act = _normalize_quaternions(quaternions)
+    q_des = _normalize_quaternions(desired_quaternion)
+
+    angles = np.empty(len(t), dtype=float)
+    for i in range(len(t)):
+        qd = q_des if q_des.ndim == 1 else q_des[i]
+        q_err = quaternion_error(q_act[i], qd)
+        qw = float(np.clip(abs(q_err[3]), 0.0, 1.0))
+        angles[i] = 2.0 * np.arccos(qw)
+
+    if degrees:
+        angles = np.rad2deg(angles)
+    unit = "deg" if degrees else "rad"
+
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    style_figure(fig)
+    style_axes(ax, title=title, xlabel="Time [s]", ylabel=f"Error Angle [{unit}]")
+    ax.plot(t, angles, color=ACCENT_COLOR, linewidth=1.8, label="Principal Error Angle")
+    ax.legend(loc="best", fontsize=8)
+    fig.tight_layout()
+
+    finalize_figure(fig, show=show, save_path=save_path, dpi=dpi)
+    return fig, ax
 
 
-def plot_state(sol: Any, args: dict[str, Any], fun_evaluated: Any) -> None:
-    t = sol.t
-    q_hist = sol.y[0:4, :] / np.linalg.norm(sol.y[0:4, :], axis=0)
-    w_hist = sol.y[4:7, :]
-    qd = args["Control_args"]["Desired_quat"]
-    qd = qd / np.linalg.norm(qd)
-    qs_org = np.zeros((len(t), 4))
-    ws_org = np.zeros((len(t), 3))
-    qs_control = np.zeros((len(t), 4))
-    ws_control = np.zeros((len(t), 3))
-    args_new = args.copy()
-    args_new["Extended_output"] = True
-    for index in range(len(t)):
-        state = np.concatenate((q_hist[:, index], w_hist[:, index]))
-        result = fun_evaluated(t[index], state, args_new)
-        qs_org[index, :] = result["q"]
-        ws_org[index, :] = result["w"]
-        qs_control[index, :] = result["q_control"]
-        ws_control[index, :] = result["w_control"]
-    q_org_aligned = qs_org.copy()
-    q_control_aligned = qs_control.copy()
-    for index in range(len(t)):
-        if np.dot(q_hist[:, index], qd) < 0:
-            q_org_aligned[index] = -q_hist[:, index]
-            q_control_aligned[index] = -q_hist[:, index]
-    qd_line = np.tile(qd.reshape(4, 1), (1, len(t)))
-    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    labels = ["qx", "qy", "qz", "qw"]
-    for index in range(4):
-        axes[index].plot(t, q_org_aligned[:, index], label="Actual")
-        axes[index].plot(t, q_control_aligned[:, index], label="Control Input")
-        axes[index].plot(t, qd_line[index], linestyle="--", label="Desired")
-        axes[index].set_ylabel(labels[index])
-        if index == 0:
-            axes[index].set_title("Quaternion Components vs Desired")
-            axes[index].legend()
-        if index == 3:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+def plot_attitude_states(
+    results: dict[str, np.ndarray],
+    q_desired: np.ndarray | None = None,
+    *,
+    show: bool = True,
+    save_path: Path | str | None = None,
+    dpi: int = 150,
+) -> tuple[Figure, np.ndarray]:
+    """
+    Plot attitude quaternion components and body angular velocity from a results dict.
 
-    fig, axes = plt.subplots(3, 1, figsize=(10, 6), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    for index in range(3):
-        axes[index].plot(t, ws_org[:, index], label="Actual")
-        axes[index].plot(t, ws_control[:, index], label="Control Input")
-        axes[index].set_title(f"Angular Velocity Component w{index} [rad/s]")
-        axes[index].set_ylabel("rad/s")
-        axes[index].legend()
-        if index == 2:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+    Parameters
+    ----------
+    results : dict of str to np.ndarray
+        Dictionary containing ``"time"``, ``"q"``, and ``"w"`` (and optionally
+        ``"q_measured"`` and ``"w_measured"``).
+    q_desired : np.ndarray, shape (4,), optional
+        Optional desired scalar-last quaternion for sign alignment and overlay.
+    show : bool, optional
+        Display the figure if an interactive backend is active.
+    save_path : Path or str, optional
+        If provided, save the figure to this path.
+    dpi : int, optional
+        Resolution in dots per inch when saving.
 
+    Returns
+    -------
+    tuple[Figure, np.ndarray]
+        Created Matplotlib figure and array of 7 subplot axes (4 quaternion + 3 omega).
+    """
+    t = np.asarray(results["time"], dtype=float)
+    q = _normalize_quaternions(results["q"])
+    w = np.asarray(results["w"], dtype=float)
 
-def plot_torques(sol: Any, args: dict[str, Any], fun_evaluated: Any) -> None:
-    ts = sol.t
-    q_hist = sol.y[0:4, :]
-    w_hist = sol.y[4:7, :]
-    args_new = args.copy()
-    args_new["Extended_output"] = True
-    control_taus = []
-    control_tau_applied_bool = []
-    tau_applied = []
-    srp_taus = []
-    grav_grad_taus = []
-    srp_active = False
-    gravity_gradient_active = False
-    if "Perturbations" in args and args["Perturbations"] is not None:
-        perturbations = args["Perturbations"]
-        srp_active = perturbations.get("SRP_active", False)
-        gravity_gradient_active = perturbations.get("Gravity_gradient_active", False)
-    for index in range(len(ts)):
-        state = np.concatenate((q_hist[:, index], w_hist[:, index]))
-        result = fun_evaluated(ts[index], state, args_new)
-        control_taus.append(result["tau_control"])
-        control_tau_applied_bool.append(result["apply_control_bool"])
-        tau_applied.append(result["tau_applied"])
-        if srp_active:
-            srp_taus.append(result["SRP_torque"])
-        if gravity_gradient_active:
-            grav_grad_taus.append(result["grav_grad_torque"])
-    control_taus = np.array(control_taus).T
-    applied_taus = np.array(tau_applied).T
-    applied = np.array(control_tau_applied_bool).astype(bool)
-    fig, ax = plt.subplots(figsize=(10, 6))
-    _style_figure(fig)
-    _style_2d_axes(ax, title="Control Torque [Nm]", xlabel="Time [s]", ylabel="Nm")
-    ax.plot(ts, control_taus[0], label="τx", color="r")
-    ax.plot(ts, control_taus[1], label="τy", color="g")
-    ax.plot(ts, control_taus[2], label="τz", color="b")
-    ax.scatter(ts[applied], control_taus[0][applied], marker="x", color="r", label="Applied τx")
-    ax.scatter(ts[applied], control_taus[1][applied], marker="*", color="g", label="Applied τy")
-    ax.scatter(ts[applied], control_taus[2][applied], marker="^", color="b", label="Applied τz")
-    ax.plot(ts, applied_taus[0], linestyle="--", color="r", label="Torque Applied τx")
-    ax.plot(ts, applied_taus[1], linestyle="--", color="g", label="Torque Applied τy")
-    ax.plot(ts, applied_taus[2], linestyle="--", color="b", label="Torque Applied τz")
-    ax.legend()
-    plt.tight_layout()
-    _show_or_close(fig)
-    if srp_active:
-        fig, ax = plt.subplots(figsize=(10, 6))
-        _style_figure(fig)
-        _style_2d_axes(ax, title="Solar Radiation Pressure Torque [Nm]", xlabel="Time [s]", ylabel="Nm")
-        srp_taus = np.array(srp_taus).T
-        ax.plot(ts, srp_taus[0], label="SRP τx")
-        ax.plot(ts, srp_taus[1], label="SRP τy")
-        ax.plot(ts, srp_taus[2], label="SRP τz")
-        ax.legend()
-        plt.tight_layout()
-        _show_or_close(fig)
-    if gravity_gradient_active:
-        fig, ax = plt.subplots(figsize=(10, 6))
-        _style_figure(fig)
-        _style_2d_axes(ax, title="Gravity Gradient Torque [Nm]", xlabel="Time [s]", ylabel="Nm")
-        grav_grad_taus = np.array(grav_grad_taus).T
-        ax.plot(ts, grav_grad_taus[0], label="Gravity Gradient τx")
-        ax.plot(ts, grav_grad_taus[1], label="Gravity Gradient τy")
-        ax.plot(ts, grav_grad_taus[2], label="Gravity Gradient τz")
-        ax.legend()
-        plt.tight_layout()
-        _show_or_close(fig)
+    q_meas = _normalize_quaternions(results["q_measured"]) if "q_measured" in results else None
+    w_meas = np.asarray(results["w_measured"], dtype=float) if "w_measured" in results else None
 
-
-def plot_states_NEW(results: dict[str, np.ndarray], args: dict[str, Any]) -> None:
-    t = results["time"]
-    q = results["q"] / np.linalg.norm(results["q"], axis=1, keepdims=True)
-    w = results["w"]
-    q_measured = results["q_measured"] / np.linalg.norm(results["q_measured"], axis=1, keepdims=True)
-    w_measured = results["w_measured"]
-    q_desired = args["Controller"]["Desired quat"]
-    q_desired = q_desired / np.linalg.norm(q_desired)
+    q_des_norm = _normalize_quaternions(q_desired) if q_desired is not None else None
     q_aligned = q.copy()
-    q_measured_aligned = q_measured.copy()
-    for index in range(len(t)):
-        if np.dot(q[index], q_desired) < 0:
-            q_aligned[index] = -q[index]
-        if np.dot(q_measured[index], q_desired) < 0:
-            q_measured_aligned[index] = -q_measured[index]
-    q_desired_line = np.tile(q_desired, (len(t), 1))
-    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    labels_q = ["qx", "qy", "qz", "qw"]
-    for index in range(4):
-        axes[index].plot(t, q_aligned[:, index], label="Actual")
-        axes[index].plot(t, q_measured_aligned[:, index], linestyle=":", label="Measured")
-        axes[index].plot(t, q_desired_line[:, index], linestyle="--", label="Desired")
-        axes[index].set_ylabel(labels_q[index])
-        if index == 0:
-            axes[index].set_title("Quaternion Components vs Time")
-            axes[index].legend()
-        if index == 3:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+    q_meas_aligned = q_meas.copy() if q_meas is not None else None
+    if q_des_norm is not None:
+        for i in range(len(t)):
+            if np.dot(q_aligned[i], q_des_norm) < 0.0:
+                q_aligned[i] = -q_aligned[i]
+            if q_meas_aligned is not None and np.dot(q_meas_aligned[i], q_des_norm) < 0.0:
+                q_meas_aligned[i] = -q_meas_aligned[i]
 
-    fig, axes = plt.subplots(3, 1, figsize=(10, 6), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    labels_w = ["wx", "wy", "wz"]
-    for index in range(3):
-        axes[index].plot(t, w[:, index], label="Actual")
-        axes[index].plot(t, w_measured[:, index], linestyle=":", label="Measured")
-        axes[index].set_ylabel("rad/s")
-        axes[index].set_title(f"{labels_w[index]} vs Time")
-        axes[index].legend()
-        if index == 2:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+    fig, axes = plt.subplots(7, 1, figsize=(10, 12), sharex=True)
+    style_figure(fig)
+
+    q_labels = ["qx", "qy", "qz", "qw"]
+    for i in range(4):
+        ax = axes[i]
+        style_axes(ax, title="Attitude State vs Time" if i == 0 else None, ylabel=q_labels[i])
+        ax.plot(t, q_aligned[:, i], color=LINE_COLOR, label="Actual")
+        if q_meas_aligned is not None:
+            ax.plot(t, q_meas_aligned[:, i], color=SECONDARY_COLOR, linestyle=":", label="Measured")
+        if q_des_norm is not None:
+            ax.axhline(q_des_norm[i], color=ACCENT_COLOR, linestyle="--", label="Desired")
+        if i == 0:
+            ax.legend(loc="best", fontsize=8)
+
+    w_labels = ["ωx [rad/s]", "ωy [rad/s]", "ωz [rad/s]"]
+    for i in range(3):
+        ax = axes[4 + i]
+        style_axes(
+            ax,
+            xlabel="Time [s]" if i == 2 else None,
+            ylabel=w_labels[i],
+        )
+        ax.plot(t, w[:, i], color=LINE_COLOR, label="Actual")
+        if w_meas is not None:
+            ax.plot(t, w_meas[:, i], color=SECONDARY_COLOR, linestyle=":", label="Measured")
+        if i == 0:
+            ax.legend(loc="best", fontsize=8)
+
+    fig.tight_layout()
+    finalize_figure(fig, show=show, save_path=save_path, dpi=dpi)
+    return fig, axes
 
 
-def plot_torques_NEW(results: dict[str, np.ndarray]) -> None:
-    t = results["time"]
-    tau_control = results["tau_control"]
-    tau_applied = results["tau_applied"]
+def plot_torques(
+    results: dict[str, np.ndarray],
+    *,
+    show: bool = True,
+    save_path: Path | str | None = None,
+    dpi: int = 150,
+) -> tuple[Figure, np.ndarray]:
+    """
+    Plot commanded control torque and applied actuator torque vs time.
+
+    Parameters
+    ----------
+    results : dict of str to np.ndarray
+        Dictionary containing ``"time"``, ``"tau_control"``, and ``"tau_applied"``.
+    show : bool, optional
+        Display the figure if an interactive backend is active.
+    save_path : Path or str, optional
+        If provided, save the figure to this path.
+    dpi : int, optional
+        Resolution in dots per inch when saving.
+
+    Returns
+    -------
+    tuple[Figure, np.ndarray]
+        Created Matplotlib figure and array of 3 subplot axes.
+    """
+    t = np.asarray(results["time"], dtype=float)
+    tau_control = np.asarray(results["tau_control"], dtype=float)
+    tau_applied = np.asarray(results["tau_applied"], dtype=float)
     labels = ["τx", "τy", "τz"]
     colors = ["r", "g", "b"]
-    fig, axes = plt.subplots(3, 1, figsize=(12, 6), sharex=True)
-    _style_figure(fig)
-    for axis in axes:
-        _style_2d_axes(axis)
-    for index in range(3):
-        axes[index].plot(t, tau_control[:, index], color=colors[index], label=f"Control {labels[index]}")
-        axes[index].plot(t, tau_applied[:, index], linestyle="--", color=colors[index], label=f"Applied {labels[index]}")
-        axes[index].set_ylabel("Nm")
-        axes[index].set_title(f"{labels[index]} vs Time")
-        axes[index].legend()
-        if index == 2:
-            axes[index].set_xlabel("Time [s]")
-    plt.tight_layout()
-    _show_or_close(fig)
+
+    fig, axes = plt.subplots(3, 1, figsize=(10, 6), sharex=True)
+    style_figure(fig)
+    for idx, ax in enumerate(axes):
+        style_axes(
+            ax,
+            title=f"{labels[idx]} vs Time",
+            xlabel="Time [s]" if idx == 2 else None,
+            ylabel="Torque [N·m]",
+        )
+        ax.plot(t, tau_control[:, idx], color=colors[idx], label=f"Control {labels[idx]}")
+        ax.plot(t, tau_applied[:, idx], linestyle="--", color=colors[idx], alpha=0.8, label=f"Applied {labels[idx]}")
+        ax.legend(loc="best", fontsize=8)
+
+    fig.tight_layout()
+    finalize_figure(fig, show=show, save_path=save_path, dpi=dpi)
+    return fig, axes
 
 
-def animate_attitude_NEW(results: dict[str, np.ndarray], args: dict[str, Any], interval: int = 20, frame_skip: int = 10):
-    t = results["time"]
-    q_hist = results["q"] / np.linalg.norm(results["q"], axis=1, keepdims=True)
-    q_desired = args["Controller"]["Desired quat"]
-    q_desired = q_desired / np.linalg.norm(q_desired)
-    r_desired = quaternion_to_DCM(q_desired)
+def animate_attitude(
+    results: dict[str, np.ndarray],
+    q_desired: np.ndarray | None = None,
+    *,
+    interval: int = 20,
+    frame_skip: int = 10,
+    show: bool = True,
+) -> FuncAnimation | None:
+    """
+    Animate spacecraft 3D body-frame evolution over time.
+
+    Parameters
+    ----------
+    results : dict of str to np.ndarray
+        Dictionary containing ``"time"`` and ``"q"``.
+    q_desired : np.ndarray, shape (4,), optional
+        Optional desired attitude quaternion to overlay as dotted axes.
+    interval : int, optional
+        Delay between animation frames [ms].
+    frame_skip : int, optional
+        Stride between plotted samples.
+    show : bool, optional
+        Display the animation if an interactive backend is active.
+
+    Returns
+    -------
+    FuncAnimation or None
+        Animation object when an interactive backend is active, else ``None``.
+    """
+    t = np.asarray(results["time"], dtype=float)
+    q_hist = _normalize_quaternions(results["q"])
+    r_desired = quaternion_to_DCM(_normalize_quaternions(q_desired)) if q_desired is not None else None
+
     fig = plt.figure(figsize=(8, 8))
-    _style_figure(fig)
+    style_figure(fig)
     ax = fig.add_subplot(111, projection="3d")
-    _style_3d_axes(ax, title="Attitude Animation", xlabel="X", ylabel="Y", zlabel="Z")
+    style_3d_axes(ax, title="Attitude Animation", xlabel="X", ylabel="Y", zlabel="Z")
 
     def update(frame: int) -> None:
         ax.cla()
         body_axes = quaternion_to_DCM(q_hist[frame]) @ np.eye(3)
         origin = np.zeros(3)
         basis = np.eye(3)
-        for index, color in enumerate(["r", "g", "b"]):
-            ax.quiver(*origin, *basis[:, index], color=color, linestyle="dashed", alpha=0.3)
-            ax.quiver(*origin, *r_desired[:, index], color=color, linestyle=":", alpha=0.6)
-            ax.quiver(*origin, *body_axes[:, index], color=color, linewidth=2)
+        for idx, color in enumerate(["r", "g", "b"]):
+            ax.quiver(*origin, *basis[:, idx], color=color, linestyle="dashed", alpha=0.3)
+            if r_desired is not None:
+                ax.quiver(*origin, *r_desired[:, idx], color=color, linestyle=":", alpha=0.6)
+            ax.quiver(*origin, *body_axes[:, idx], color=color, linewidth=2)
         ax.set_xlim([-1, 1])
         ax.set_ylim([-1, 1])
         ax.set_zlim([-1, 1])
-        ax.set_title(f"Attitude Animation\n t = {t[frame]:.2f} s")
+        ax.set_title(f"Attitude Animation\nt = {t[frame]:.2f} s")
         ax.set_box_aspect([1, 1, 1])
 
-    if not _can_show_plots():
+    if not show or not can_show_plots():
         plt.close(fig)
         return None
-    animation = FuncAnimation(fig, update, frames=range(0, len(t), frame_skip), interval=interval, repeat=True)
-    _show_or_close(fig)
+
+    animation = FuncAnimation(
+        fig,
+        update,
+        frames=range(0, len(t), max(1, frame_skip)),
+        interval=interval,
+        repeat=True,
+    )
+    plt.show()
     return animation

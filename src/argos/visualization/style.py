@@ -150,14 +150,22 @@ def style_3d_axes(
         ax.set_zlabel(zlabel, color=TEXT_COLOR, fontsize=10)
 
 
+def can_show_plots() -> bool:
+    """Return True if the active Matplotlib backend supports interactive display."""
+    return not plt.get_backend().lower().startswith(
+        ("agg", "pdf", "ps", "svg", "cairo", "pgf", "template")
+    )
+
+
 def finalize_figure(
     fig: Figure,
     *,
-    show: bool,
-    save: bool,
-    output_dir: Path | str,
-    filename: str,
-    dpi: int,
+    show: bool = True,
+    save: bool = False,
+    output_dir: Path | str = DEFAULT_OUTPUT_DIR,
+    filename: str = "figure.png",
+    save_path: Path | str | None = None,
+    dpi: int = 150,
 ) -> Figure:
     """
     Save or display a figure using the shared output pattern.
@@ -166,15 +174,18 @@ def finalize_figure(
     ----------
     fig : Figure
         Figure to finalize.
-    show : bool
-        Display the figure.
-    save : bool
-        Save the figure to disk.
-    output_dir : Path | str
-        Output directory.
-    filename : str
-        Output filename.
-    dpi : int
+    show : bool, optional
+        Display the figure when an interactive backend is active.
+    save : bool, optional
+        Save the figure to ``output_dir / filename``.
+    output_dir : Path | str, optional
+        Output directory used when ``save=True`` and ``save_path`` is None.
+    filename : str, optional
+        Output filename used when ``save=True`` and ``save_path`` is None.
+    save_path : Path | str | None, optional
+        Explicit file path to save the figure to. If provided, the figure is
+        saved to this path regardless of ``save``.
+    dpi : int, optional
         Figure resolution in dots per inch.
 
     Returns
@@ -182,18 +193,22 @@ def finalize_figure(
     Figure
         Finalized figure.
     """
-    if save:
-        output_dir = Path(output_dir)
-        output_dir.mkdir(parents=True, exist_ok=True)
+    target_path: Path | None = None
+    if save_path is not None:
+        target_path = Path(save_path)
+    elif save:
+        target_path = Path(output_dir) / filename
 
+    if target_path is not None:
+        target_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(
-            output_dir / filename,
+            target_path,
             dpi=dpi,
             bbox_inches="tight",
             facecolor=fig.get_facecolor(),
         )
 
-    if show:
+    if show and can_show_plots():
         plt.show()
     else:
         plt.close(fig)
