@@ -1,19 +1,37 @@
+# Python bytecode & caches
 __pycache__/
 *.py[cod]
-notes.md
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Compiled extensions built in-place
+*.so
+*.pyd
+
+# Simulation outputs & temporary artifacts
+/history/
 /simulation_history/
 /tmp/
 /sim_data/
 /examples/ipynb/tmp/
 /examples/ipynb/sim_data/
 
-# Python packaging artifacts
+# Python packaging & build artifacts
 *.egg-info/
+/build/
+/dist/
+/wheelhouse/
 
-# Documentation Site
+# Documentation site
 /site/
 
-/build/
-
+# Local notes & agent config
+notes.md
 .agents/
 GEMINI.md
+
+plans/

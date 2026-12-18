@@ -97,6 +97,7 @@ nav:
       - Mission Phases, Maneuvers & Faults: guides/mission_phases_and_faults.md
       - Simulation Data & Plots: guides/history_and_visualization.md
       - Cislunar Astrodynamics (CR3BP): guides/cislunar_astrodynamics.md
+      - Benchmarks & Performance: guides/benchmarks.md
   - Built-in Components:
       - Overview: components/index.md
       - Environment & Propagators: components/environment_and_propagators.md
@@ -134,3 +135,8 @@ nav:
       - C++ GNC SDK: api/cpp.md
       - Cislunar Astrodynamics: api/cislunar_astrodynamics.md
       - Visualization: api/visualization.md
+  - Project:
+      - Future Work & Limitations: project/roadmap_and_limitations.md
+      - Contributing: project/contributing.md
+      - Citation & Publications: project/citation_and_publications.md
+      - License: project/license.md

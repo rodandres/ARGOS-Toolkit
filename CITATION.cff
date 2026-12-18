@@ -1,0 +1,44 @@
+cff-version: 1.2.0
+message: >-
+  If you use ARGOS Toolkit in your research, academic work, or engineering
+  simulations, please cite it using the metadata below.
+title: "ARGOS Toolkit: Aerospace Research for GNC Operational Scenarios"
+type: software
+version: "0.1.0"
+date-released: "2026-12-17"
+license: Apache-2.0
+repository-code: "https://github.com/rodandres/ARGOS-Toolkit"
+url: "https://rodandres.github.io/ARGOS-Toolkit/"
+abstract: >-
+  ARGOS Toolkit is a modular Python and C++17 simulation framework for
+  mission-oriented 6-DOF spacecraft Guidance, Navigation, and Control (GNC)
+  research, multi-spacecraft scenarios, fault injection, and cislunar
+  astrodynamics (CR3BP).
+keywords:
+  - spacecraft
+  - GNC
+  - guidance
+  - navigation
+  - control
+  - astrodynamics
+  - cislunar
+  - CR3BP
+  - RPOD
+  - simulation
+authors:
+  - family-names: "Rodríguez Acosta"
+    given-names: "Andrés Felipe"
+    website: "https://rodandres.github.io/"
+preferred-citation:
+  type: software
+  title: "ARGOS Toolkit: Aerospace Research for GNC Operational Scenarios"
+  authors:
+    - family-names: "Rodríguez Acosta"
+      given-names: "Andrés Felipe"
+  version: "0.1.0"
+  year: 2026
+  url: "https://github.com/rodandres/ARGOS-Toolkit"
+  license: Apache-2.0
+  notes: >-
+    DOI and companion peer-reviewed publication metadata will be added upon the
+    first tagged GitHub/Zenodo release and paper publication.

@@ -7,7 +7,7 @@ overwrite ``mkdocs.yml`` or ``docs/index.md``.
 
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = PROJECT_ROOT / "src" / "argos"
 DOCS_DIR = PROJECT_ROOT / "docs"
 API_DIR = DOCS_DIR / "api"
@@ -52,7 +52,7 @@ def generate_package_page(package_path: Path) -> tuple[str, str]:
     )
 
     lines = [
-        '<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span>'
+        '<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span>'
         f' <span class="argos-kicker-sub">argos.{package_path.name}</span></span>',
         "",
         f"# {page_title}",
@@ -85,7 +85,7 @@ def generate_top_level_modules_page() -> tuple[str, str]:
     )
 
     lines = [
-        '<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span>'
+        '<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span>'
         ' <span class="argos-kicker-sub">argos.math &amp; general_tools</span></span>',
         "",
         "# Math & General Tools",
@@ -110,7 +110,7 @@ def generate_top_level_modules_page() -> tuple[str, str]:
 
 def generate_api_index() -> None:
     """Generate the API Reference overview page."""
-    content = """<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">AUTO-GENERATED</span></span>
+    content = """<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">AUTO-GENERATED</span></span>
 
 # API Reference
 
