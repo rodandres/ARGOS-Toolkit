@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLES <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">RUNNABLE SCENARIOS</span></span>
+<span class="argos-kicker">EXAMPLES <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">RUNNABLE SCENARIOS</span></span>
 
 # Examples Overview
 

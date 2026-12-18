@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 06 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">C++17 BACKENDS &amp; PLUGINS</span></span>
+<span class="argos-kicker">EXAMPLE 06 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">C++17 BACKENDS &amp; PLUGINS</span></span>
 
 # Example 6: C++17 GNC Backends, Custom C++ Controller & Custom C++ Transition
 
@@ -325,3 +325,11 @@ from argos.visualization.state_variables import (
 plot_attitude_quaternions("CppPluginSC", metadata, show=True)
 plot_angular_velocity("CppPluginSC", metadata, show=True)
 ```
+
+---
+
+## Sample Output
+
+![Attitude quaternion tracking with compiled C++17 GNC pipeline in Example 6](../assets/examples/example_6_attitude_quaternions.png)
+
+![Angular velocity damping across C++17 mission phase transitions in Example 6](../assets/examples/example_6_angular_velocity.png)

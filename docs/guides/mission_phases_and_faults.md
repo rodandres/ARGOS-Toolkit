@@ -1,4 +1,4 @@
-<span class="argos-kicker">04 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">MISSIONS, MANEUVERS &amp; FAULTS</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">MISSIONS, MANEUVERS &amp; FAULTS</span></span>
 
 # Mission Phases, Impulsive Maneuvers & Faults
 

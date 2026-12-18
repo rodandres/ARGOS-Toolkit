@@ -1,4 +1,4 @@
-<span class="argos-kicker">BUILT-IN COMPONENTS <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">TRANSITIONS, MANEUVERS &amp; FAULTS</span></span>
+<span class="argos-kicker">BUILT-IN COMPONENTS <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">TRANSITIONS, MANEUVERS &amp; FAULTS</span></span>
 
 # Transitions, Maneuvers & Fault Modes
 

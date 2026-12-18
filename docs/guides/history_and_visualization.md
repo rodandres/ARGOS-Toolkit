@@ -1,4 +1,4 @@
-<span class="argos-kicker">05 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">DATA PERSISTENCE &amp; PLOTTING</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">DATA PERSISTENCE &amp; PLOTTING</span></span>
 
 # Simulation History & Visualization
 

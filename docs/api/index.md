@@ -1,4 +1,4 @@
-<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">AUTO-GENERATED</span></span>
+<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">AUTO-GENERATED</span></span>
 
 # API Reference
 
@@ -27,4 +27,4 @@ The API reference is generated directly from the ARGOS Toolkit source code and i
 | **L3: Output** | [`argos.visualization`](visualization.md) | Matplotlib trajectory, attitude, GNC, state, and CR3BP plotting utilities |
 
 !!! note "Regenerating API Stubs"
-    Run `python script.py` from the repository root whenever you add or move Python modules under `src/argos/`. The script only refreshes `docs/api/*.md` and leaves `mkdocs.yml` and `docs/index.md` untouched.
+    Run `python scripts/generate_api_docs.py` from the repository root whenever you add or move Python modules under `src/argos/`. The script only refreshes `docs/api/*.md` and leaves `mkdocs.yml` and `docs/index.md` untouched.

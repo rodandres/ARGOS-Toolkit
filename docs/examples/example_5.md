@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 05 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">FAULTS &amp; IMPULSIVE BURNS</span></span>
+<span class="argos-kicker">EXAMPLE 05 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">FAULTS &amp; IMPULSIVE BURNS</span></span>
 
 # Example 5: Fault Injection and Impulsive Maneuvers
 
@@ -202,3 +202,11 @@ plot_angular_velocity("FaultDemoSC", metadata, show=True)
 plot_velocity("FaultDemoSC", metadata, show=True)
 plot_control_result("FaultDemoSC", metadata, show=True)
 ```
+
+---
+
+## Sample Output
+
+![Attitude quaternion convergence under thruster fault injection in Example 5](../assets/examples/example_5_attitude_quaternions.png)
+
+![Spacecraft velocity step response from scheduled impulsive maneuver in Example 5](../assets/examples/example_5_velocity_maneuver.png)

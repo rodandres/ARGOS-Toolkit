@@ -1,4 +1,4 @@
-<span class="argos-kicker">06 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">CR3BP &amp; ORBIT FAMILIES</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">CR3BP &amp; ORBIT FAMILIES</span></span>
 
 # Cislunar Astrodynamics (CR3BP)
 
@@ -11,7 +11,7 @@ The `argos.cislunar_astrodynamics` package provides standalone tools for studyin
 Unlike the main GNC `Simulation` engine (which operates in strict SI units), `argos.cislunar_astrodynamics` uses **canonical dimensionless CR3BP units** where the Earth–Moon distance $L^*$, total system mass $M^*$, and mean angular rate $n$ are normalized to $1$.
 
 <div class="argos-definition" markdown="1">
-<div class="argos-definition__title">DEFINITION 01 // EARTH-MOON CR3BP NORMALIZATION</div>
+<div class="argos-definition__title">DEFINITION EARTH-MOON CR3BP NORMALIZATION</div>
 
 $$
 \mu = \frac{m_2}{m_1 + m_2} \approx 0.01215, \qquad
@@ -28,7 +28,7 @@ $$
 </div>
 
 <div class="argos-definition" markdown="1">
-<div class="argos-definition__title">DEFINITION 02 // EFFECTIVE POTENTIAL &amp; JACOBI CONSTANT</div>
+<div class="argos-definition__title">DEFINITION EFFECTIVE POTENTIAL &amp; JACOBI CONSTANT</div>
 
 $$
 U^*(x, y, z) = \frac{1}{2}(x^2 + y^2) + \frac{1 - \mu}{r_1} + \frac{\mu}{r_2}, \qquad

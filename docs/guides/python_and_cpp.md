@@ -1,4 +1,4 @@
-<span class="argos-kicker">03 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">PYTHON &amp; C++</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">PYTHON &amp; C++</span></span>
 
 # Using Python & C++ in ARGOS
 

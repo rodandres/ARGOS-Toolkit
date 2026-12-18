@@ -1,4 +1,4 @@
-<span class="argos-kicker">02 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">HOW ARGOS WORKS</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">HOW ARGOS WORKS</span></span>
 
 # How ARGOS Works
 
@@ -8,13 +8,13 @@ Before building complex missions, it helps to understand how ARGOS organizes a s
 
 ## The Building Blocks of a Simulation
 
-When you build a scenario in ARGOS, you assemble five main pieces:
+While ARGOS's built-in models currently focus on astrodynamics and spacecraft GNC, its core 6-DOF architecture is modular and designed to extend naturally to GNC experimentation in other aerospace domains. When you build a scenario, you assemble five main pieces:
 
-1. **Environment (`ClassicalEnvironment`)**, Provides the shared physical environment for all spacecraft in the scenario.
-2. **Spacecraft (`sim.add_spacecraft(...)`)**, Represents a vehicle with its mass, inertia tensor, initial state, sensors, actuators, mission manager, and optional fault events. You can add as many spacecraft as you need.
-3. **Mission Phases (`MissionPhase`)**, Defines *what the spacecraft is doing* during a segment of the mission: which propagators are active, which GNC laws are running, and how fast each one updates.
-4. **Mission Manager (`MissionManager`)**, Switches smoothly between `MissionPhase`s when transition conditions are met (for example, elapsed time, relative distance, or a custom condition) and executes scheduled `ImpulsiveManeuver` burns.
-5. **Simulation (`Simulation`)**, Coordinates the clock across all spacecraft, runs the simulation loop, and saves telemetry cleanly to disk so you can plot and analyze results afterward.
+1. **Environment (`EnvironmentBase` / `ClassicalEnvironment`)**: Provides the shared physical environment and external disturbances for all vehicles in the scenario.
+2. **Vehicle (`Spacecraft` via `sim.add_spacecraft(...)`)**: Represents an individual simulated vehicle with its mass, inertia tensor, initial 6-DOF state, sensors, actuators, mission manager, and optional fault events. You can add as many vehicles as you need.
+3. **Mission Phases (`MissionPhase`)**: Defines *what the vehicle is doing* during a segment of the mission, including which propagators are active, which GNC laws are running, and how fast each one updates.
+4. **Mission Manager (`MissionManager`)**: Switches smoothly between `MissionPhase`s when transition conditions are met (such as elapsed time, relative distance, velocity, or custom logic) and executes scheduled `ImpulsiveManeuver` events.
+5. **Simulation (`Simulation`)**: Coordinates the clock across all vehicles, runs the simulation loop, and saves telemetry cleanly to disk so you can plot and analyze results afterward.
 
 ---
 
@@ -23,12 +23,12 @@ When you build a scenario in ARGOS, you assemble five main pieces:
 Even when you have multiple spacecraft running at different step sizes, `Simulation.simulate()` always advances whichever spacecraft is earliest in simulation time. On each tick for that spacecraft, ARGOS runs the following sequence:
 
 ```mermaid
-flowchart LR
-    S1["1. Check Mission<br/>Phase Transitions"] --> S2["2. Update Active<br/>Fault Events"]
-    S2 --> S3["3. Apply Due<br/>Impulsive Burns"]
-    S3 --> S4["4. Run GNC Loop<br/>(When Due)"]
-    S4 --> S5["5. Propagate<br/>Orbit &amp; Attitude"]
-    S5 --> S6["6. Record Telemetry<br/>&amp; Advance Clock"]
+flowchart TD
+    S1["1. Check Mission Phase Transitions"] --> S2["2. Update Active Fault Events"]
+    S2 --> S3["3. Apply Due Impulsive Burns"]
+    S3 --> S4["4. Run GNC Loop (When Due)"]
+    S4 --> S5["5. Propagate Orbit &amp; Attitude"]
+    S5 --> S6["6. Record Telemetry &amp; Advance Clock"]
 ```
 
 Inside **Step 4 (the GNC Loop)**, each stage runs only when its own update period (`dt_nav`, `dt_guid`, `dt_control`) is due:

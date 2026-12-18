@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 01 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">ROTATIONAL GNC</span></span>
+<span class="argos-kicker">EXAMPLE 01 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">ROTATIONAL GNC</span></span>
 
 # Example 1: Attitude Control of a Spacecraft
 
@@ -431,3 +431,11 @@ plot_position("Spacecraft_1", metadata)
 ```python
 plot_control_result("Spacecraft_1", metadata)
 ```
+
+---
+
+## Sample Output
+
+![Attitude quaternion convergence in Example 1](../assets/examples/example_1_attitude_quaternions.png)
+
+![Commanded vs. exerted RCS control torque in Example 1](../assets/examples/example_1_control_result.png)

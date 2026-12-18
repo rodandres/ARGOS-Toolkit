@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 03 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">CISLUNAR PROPAGATION</span></span>
+<span class="argos-kicker">EXAMPLE 03 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">CISLUNAR PROPAGATION</span></span>
 
 # Example 3: CR3BP Trajectory Propagation
 
@@ -121,3 +121,11 @@ from argos.visualization.state_variables import plot_position
 
 plot_position("SC", result)
 ```
+
+---
+
+## Sample Output
+
+![Earth-Moon CR3BP trajectory around the Moon in Example 3](../assets/examples/example_3_cr3bp_trajectory.png)
+
+![Spacecraft position evolution in the CR3BP rotating frame in Example 3](../assets/examples/example_3_position.png)

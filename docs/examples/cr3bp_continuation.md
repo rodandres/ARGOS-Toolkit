@@ -1,4 +1,4 @@
-<span class="argos-kicker">CR3BP EXAMPLE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">ORBIT CONTINUATION</span></span>
+<span class="argos-kicker">CR3BP EXAMPLE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">ORBIT CONTINUATION</span></span>
 
 # Continuation of Lyapunov and Halo Orbit Families
 
@@ -418,3 +418,9 @@ results = {
 
 results
 ```
+
+---
+
+## Sample Output
+
+![Earth-Moon L2 Lyapunov and Halo/NRHO orbit families computed via differential correction and continuation](../assets/examples/cr3bp_lyapunov_halo_families.png)

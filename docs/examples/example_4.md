@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 04 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">MULTI-PHASE MISSION</span></span>
+<span class="argos-kicker">EXAMPLE 04 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">MULTI-PHASE MISSION</span></span>
 
 # Example 4: Mission Phase Transition and Attitude Control
 
@@ -298,3 +298,11 @@ plot_trajectory_yz(["SC1"], metadata, show=True, body="Earth")
 plot_trajectory_3d(["SC1"], metadata, show=True, body="Earth")
 plot_trajectory(["SC1"], metadata, show=True, body="Earth")
 ```
+
+---
+
+## Sample Output
+
+![Attitude quaternion evolution across mission phase transitions in Example 4](../assets/examples/example_4_attitude_quaternions.png)
+
+![3D orbital trajectory during multi-phase mission in Example 4](../assets/examples/example_4_trajectory_3d.png)

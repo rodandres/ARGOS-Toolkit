@@ -1,8 +1,8 @@
-<span class="argos-kicker">01 // USER GUIDE <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">GETTING STARTED</span></span>
+<span class="argos-kicker">USER GUIDE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">GETTING STARTED</span></span>
 
 # Getting Started
 
-This guide walks you through installing ARGOS Toolkit and running your very first spacecraft simulation step by step.
+This guide walks you through installing ARGOS Toolkit and running your first 6-DOF aerospace simulation step by step.
 
 ---
 
@@ -45,7 +45,7 @@ Every ARGOS simulation follows the same intuitive pattern:
 4. Add your **Spacecraft** with its initial orbit or attitude.
 5. Call `sim.simulate()` and plot the results.
 
-Below, we build a complete 2-hour Low Earth Orbit (LEO) simulation one block at a time, just like in a Jupyter notebook.
+Below, we build a complete 2-hour Low Earth Orbit (LEO) simulation one block at a time, just like in a Jupyter notebook. The same five-step workflow applies across all ARGOS scenarios and custom dynamics models.
 
 ### Step 1: Set Up the Environment and Simulation
 

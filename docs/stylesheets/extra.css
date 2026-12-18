@@ -143,7 +143,35 @@
 }
 
 .md-header__button.md-logo {
-  color: var(--argos-accent);
+  color: var(--argos-text);
+}
+
+[data-md-color-scheme="slate"] .md-header__button.md-logo,
+[data-md-color-scheme="slate"] .md-nav__button.md-logo {
+  background: url("../assets/argos-mark-dark.svg") center / 1.5rem 1.5rem no-repeat;
+}
+
+[data-md-color-scheme="slate"] .md-header__button.md-logo img,
+[data-md-color-scheme="slate"] .md-nav__button.md-logo img {
+  opacity: 0;
+}
+
+.argos-hero-logo {
+  margin: 0.25rem 0 1.25rem 0;
+}
+
+.argos-hero-logo img {
+  height: 3.1rem;
+  width: auto;
+  display: block;
+}
+
+[data-md-color-scheme="default"] .argos-hero-logo__dark {
+  display: none;
+}
+
+[data-md-color-scheme="slate"] .argos-hero-logo__light {
+  display: none;
 }
 
 .md-tabs {

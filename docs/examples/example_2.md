@@ -1,4 +1,4 @@
-<span class="argos-kicker">EXAMPLE 02 <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">MULTI-SPACECRAFT ORBITS</span></span>
+<span class="argos-kicker">EXAMPLE 02 <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">MULTI-SPACECRAFT ORBITS</span></span>
 
 # Example 2: Multi-Spacecraft Translational Simulation
 
@@ -168,3 +168,11 @@ plot_trajectory(["SC1", "SC2"], metadata, show=True, body="Earth")
 from argos.visualization.gnc import plot_state_comparison
 plot_state_comparison(["SC1", "SC2"], metadata, show=True)
 ```
+
+---
+
+## Sample Output
+
+![3D multi-spacecraft trajectory around Earth in Example 2](../assets/examples/example_2_trajectory_3d.png)
+
+![State comparison between SC1 and SC2 in Example 2](../assets/examples/example_2_state_comparison.png)

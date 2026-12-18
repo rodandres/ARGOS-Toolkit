@@ -1,4 +1,4 @@
-<span class="argos-kicker">C++17 SDK <span class="argos-kicker-sep">//</span> <span class="argos-kicker-sub">MISSION FSM &amp; TRANSITIONS</span></span>
+<span class="argos-kicker">C++17 SDK <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">MISSION FSM &amp; TRANSITIONS</span></span>
 
 # C++ MissionManager & Custom C++ Transitions
 
