@@ -12,16 +12,25 @@ This guide walks you through installing ARGOS Toolkit and running your first 6-D
 
 Make sure you have the following installed on your machine:
 
-- **Python 3.14 or newer**
-- **A C++17 compiler** (`g++`, `clang++`, or MSVC) and **CMake 3.18+** (used automatically during installation to build ARGOS's fast C++ engine)
+- **Python 3.11 – 3.14**
+- **A C++17 compiler** (`g++`, `clang++`, or MSVC) and **CMake 3.18+** *(only required when building from source; prebuilt binary wheels on PyPI include the compiled `argos._cpp` engine)*
+
+### Install from PyPI
+
+```bash
+pip install argos-gnc
+```
+
+!!! tip
+    The PyPI package name is `argos-gnc`, and the Python import name is `argos` (`import argos`).
 
 ### Install from Source
 
 We recommend creating a dedicated virtual environment and installing ARGOS with `pip`:
 
 ```bash
-git clone https://github.com/rodandres/ARGOS-Toolkit.git
-cd ARGOS-Toolkit
+git clone https://github.com/rodandres/ARGOS-GNC-Toolkit.git
+cd ARGOS-GNC-Toolkit
 python -m venv .venv
 source .venv/bin/activate   # On Windows: .venv\Scripts\activate
 pip install -e .

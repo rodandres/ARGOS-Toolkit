@@ -9,7 +9,7 @@ This example demonstrates how to use ARGOS's C++17 acceleration layer and public
 3. **Custom C++17 Transition Plugin**: writing a stateful C++17 attitude-settling monitor (`ARGOS_REGISTER_TRANSITION`) loaded via `argos.cpp.load_transition()` to switch from slew mode to fine-hold mode.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_6_cpp_gnc_and_transitions.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_6_cpp_gnc_and_transitions.py) · [Jupyter notebook (`example_6_cpp_gnc_and_transitions.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_6_cpp_gnc_and_transitions.ipynb).
+    Download or open the source files directly: [Python script (`example_6_cpp_gnc_and_transitions.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_6_cpp_gnc_and_transitions.py) · [Jupyter notebook (`example_6_cpp_gnc_and_transitions.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_6_cpp_gnc_and_transitions.ipynb).
 
 ## Imports & Setup
 

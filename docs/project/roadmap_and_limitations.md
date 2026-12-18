@@ -28,7 +28,7 @@ The table below summarizes the main modeling, architectural, and integration bou
 
 ## Development Roadmap
 
-Planned expansions follow a **phased dual-backend architecture**: performance-critical physical models are prototyped and unit-tested in Python first, then ported to compiled **C++17 (`argos._cpp`)** with mandatory numerical parity tests (`< 1e-12` relative tolerance). Core `argos-toolkit` stays lightweight, while external integrations live behind optional extras (`argos-toolkit[spice]`, `argos-toolkit[capella]`, `argos-toolkit[interactive]`).
+Planned expansions follow a **phased dual-backend architecture**: performance-critical physical models are prototyped and unit-tested in Python first, then ported to compiled **C++17 (`argos._cpp`)** with mandatory numerical parity tests (`< 1e-12` relative tolerance). Core `argos-gnc` stays lightweight, while external integrations live behind optional extras (`argos-gnc[spice]`, `argos-gnc[capella]`, `argos-gnc[interactive]`).
 
 ### Release `v0.2.0` — Epochs, Datums, Celestial Frames & Ephemerides
 
@@ -37,7 +37,7 @@ Planned expansions follow a **phased dual-backend architecture**: performance-cr
 - **Standard Astrodynamics Frames**: Epoch-dependent `ECI` $\leftrightarrow$ `ECEF`, `MCI` $\leftrightarrow$ `MCMF`, `LVLH`/`RTN` for RPOD, and dimensional $\leftrightarrow$ dimensionless ephemeris-tied CR3BP synodic transforms.
 - **Pluggable Ephemerides (`argos.ephemerides`)**:
   - Zero-dependency `AnalyticalEphemeris` (Sun, Earth, Moon) for out-of-the-box trade studies.
-  - Optional `SpiceEphemeris` (`argos-toolkit[spice]`) wrapping `spiceypy` with NASA/NAIF DE440/DE441 kernels.
+  - Optional `SpiceEphemeris` (`argos-gnc[spice]`) wrapping `spiceypy` with NASA/NAIF DE440/DE441 kernels.
   - Pre-sampled C++17 Chebyshev polynomial ephemeris cache for zero-GIL `CPP_RK45` propagation.
 - **Simulation Engine Ergonomics**: Premature `StopCondition` callables, selective history channel logging for fast Monte Carlo campaigns, component name uniqueness validation, and $O(1)$ `FaultManager` lookup indexing.
 
@@ -53,11 +53,11 @@ Planned expansions follow a **phased dual-backend architecture**: performance-cr
 - **CCSDS & GMAT Interoperability (`argos.integrations`)**:
   - Read/write **CCSDS OEM** (Orbit Ephemeris Message) and **CCSDS AEM** (Attitude Ephemeris Message) files for interoperability with GMAT, STK, Orekit, and FreeFlyer.
   - GMAT `.script` generator and automated **GMAT numerical cross-validation suite** (`tests/validation/`) publishing formal accuracy benchmarks.
-- **Advanced Visualization**: Dedicated RCS duty-cycle timelines, sensor vs. truth $3\sigma$ plots, vertical mission-phase & fault-event overlays, direct NPZ plotting, and optional interactive 3D Plotly viewer (`argos-toolkit[interactive]`).
+- **Advanced Visualization**: Dedicated RCS duty-cycle timelines, sensor vs. truth $3\sigma$ plots, vertical mission-phase & fault-event overlays, direct NPZ plotting, and optional interactive 3D Plotly viewer (`argos-gnc[interactive]`).
 
 ### Release `v0.4.0` — Capella MBSE Round-Trip Bridge, FDIR & Expanded Hardware
 
-- **Eclipse Capella MBSE Integration (`argos-toolkit[capella]`)**:
+- **Eclipse Capella MBSE Integration (`argos-gnc[capella]`)**:
   - Versioned intermediate `MissionModelSpec` schema supporting both direct `.aird`/`.capella` parsing (`capellambse`) and **Python4Capella** exports.
   - **Capella $\rightarrow$ ARGOS**: Map Physical Components & Property Values to `Spacecraft`, `Sensor`, and `RCSThruster`; Mode/State Machines to `MissionManager` & `MissionPhase`; FMEA failure modes to `FaultEvent`.
   - **ARGOS $\rightarrow$ Capella**: Export structured post-simulation KPIs (pointing accuracy, $\Delta v$ budget, settling time, propellant usage, fault margins) into Verification Reports keyed by Capella Requirement IDs.

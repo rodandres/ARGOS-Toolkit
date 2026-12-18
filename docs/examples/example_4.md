@@ -5,7 +5,7 @@
 This example demonstrates a multi-phase mission. The spacecraft begins in a translational phase and transitions to a phase containing guidance, navigation, attitude control, RCS actuation, and high-rate rotational/translational propagation.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_4.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_4.py) · [Jupyter notebook (`example_4.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_4.ipynb).
+    Download or open the source files directly: [Python script (`example_4.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_4.py) · [Jupyter notebook (`example_4.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_4.ipynb).
 
 ### Notes and repository setup
 

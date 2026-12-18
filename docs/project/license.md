@@ -17,14 +17,14 @@ The Apache-2.0 license is a permissive open-source license suitable for both aca
 | **Limitations** | Provided *"AS IS"* with no trademark rights, no liability, and no warranty. |
 
 !!! note
-    This summary is provided for convenience and is not legal advice. Refer to the full license text in [`LICENSE`](https://github.com/rodandres/ARGOS-Toolkit/blob/main/LICENSE) for exact legal terms.
+    This summary is provided for convenience and is not legal advice. Refer to the full license text in [`LICENSE`](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/LICENSE) for exact legal terms.
 
 ---
 
 ## Copyright & License Notice
 
 ```text
-Copyright 2026 Autonomous RPOD & GNC for On-Orbit Servicing (ARGOS) Toolkit
+Copyright 2026 Andrés Felipe Rodríguez Acosta — ARGOS Toolkit (Aerospace Research for GNC Operational Scenarios)
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

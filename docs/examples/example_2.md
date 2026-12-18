@@ -5,7 +5,7 @@
 This example demonstrates a simulation containing two spacecraft with independent translational propagators and navigation laws. SC1 is configured with SC2 as its target, illustrating the multi-spacecraft structure and access to the target state.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_2.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_2.py) · [Jupyter notebook (`example_2.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_2.ipynb).
+    Download or open the source files directly: [Python script (`example_2.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_2.py) · [Jupyter notebook (`example_2.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_2.ipynb).
 
 ### Notes and repository setup
 

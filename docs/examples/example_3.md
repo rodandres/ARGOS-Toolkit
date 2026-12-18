@@ -5,7 +5,7 @@
 This example demonstrates translational propagation using the Circular Restricted Three-Body Problem (CR3BP), with the simulation initialized using normalized CR3BP quantities and converted to SI units.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_3.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_3.py) · [Jupyter notebook (`example_3.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_3.ipynb).
+    Download or open the source files directly: [Python script (`example_3.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_3.py) · [Jupyter notebook (`example_3.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_3.ipynb).
 
 ## Notes and Setup
 

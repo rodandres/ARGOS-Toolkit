@@ -16,7 +16,7 @@ The workflow is:
 8. Characterize a selected NRHO in terms of period, resonance, perilune and apolune.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`Continuation of Lyapunov and Halo Orbit Families.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.py) · [Jupyter notebook (`Continuation of Lyapunov and Halo Orbit Families.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.ipynb).
+    Download or open the source files directly: [Python script (`Continuation of Lyapunov and Halo Orbit Families.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.py) · [Jupyter notebook (`Continuation of Lyapunov and Halo Orbit Families.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/Continuation%20of%20Lyapunov%20and%20Halo%20Orbit%20Families.ipynb).
 
 ## Imports & Configuration
 

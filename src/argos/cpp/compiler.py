@@ -54,7 +54,7 @@ def get_include_dir() -> Path:
 
     raise FileNotFoundError(
         "Could not locate ARGOS C++ SDK headers (argos/plugin.hpp). "
-        "Reinstall argos-toolkit to install the C++ SDK headers."
+        "Reinstall argos-gnc to install the C++ SDK headers."
     )
 
 
@@ -78,7 +78,7 @@ def get_cmake_dir() -> Path:
 
     raise FileNotFoundError(
         "Could not locate argosConfig.cmake. "
-        "Reinstall argos-toolkit to install CMake configuration files."
+        "Reinstall argos-gnc to install CMake configuration files."
     )
 
 

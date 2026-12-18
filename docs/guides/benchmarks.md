@@ -43,7 +43,7 @@ To eliminate per-step Python call overhead in short-horizon step-by-step propaga
 
 ### Wall-Clock Comparison Across Benchmark Scenarios
 
-All five scenarios below were executed back-to-back on the same `v0.1.0` runtime using [`scripts/benchmark_solvers.py`](https://github.com/rodandres/ARGOS-Toolkit/blob/main/scripts/benchmark_solvers.py) (`verbose=False`, `auto_save_csv=False`), varying only `integration_method`:
+All five scenarios below were executed back-to-back on the same `v0.1.0` runtime using [`scripts/benchmark_solvers.py`](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/scripts/benchmark_solvers.py) (`verbose=False`, `auto_save_csv=False`), varying only `integration_method`:
 
 | Scenario | Simulated Time | Total Ticks | SciPy RK45 [s] | Native Py RK45 [s] | C++17 RK45 [s] | C++ vs SciPy | C++ vs Native Py |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

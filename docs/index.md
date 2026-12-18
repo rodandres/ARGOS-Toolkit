@@ -95,8 +95,14 @@ flowchart TD
 ## Quick Installation
 
 ```bash
-git clone https://github.com/rodandres/ARGOS-Toolkit.git
-cd ARGOS-Toolkit
+pip install argos-gnc
+```
+
+Or install from source in editable mode:
+
+```bash
+git clone https://github.com/rodandres/ARGOS-GNC-Toolkit.git
+cd ARGOS-GNC-Toolkit
 pip install -e .
 ```
 

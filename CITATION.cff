@@ -7,8 +7,8 @@ type: software
 version: "0.1.0"
 date-released: "2026-12-17"
 license: Apache-2.0
-repository-code: "https://github.com/rodandres/ARGOS-Toolkit"
-url: "https://rodandres.github.io/ARGOS-Toolkit/"
+repository-code: "https://github.com/rodandres/ARGOS-GNC-Toolkit"
+url: "https://rodandres.github.io/ARGOS-GNC-Toolkit/"
 abstract: >-
   ARGOS Toolkit is a modular Python and C++17 simulation framework for
   mission-oriented 6-DOF spacecraft Guidance, Navigation, and Control (GNC)
@@ -37,7 +37,7 @@ preferred-citation:
       given-names: "Andrés Felipe"
   version: "0.1.0"
   year: 2026
-  url: "https://github.com/rodandres/ARGOS-Toolkit"
+  url: "https://github.com/rodandres/ARGOS-GNC-Toolkit"
   license: Apache-2.0
   notes: >-
     DOI and companion peer-reviewed publication metadata will be added upon the

@@ -1,5 +1,5 @@
 [project]
-name = "argos-toolkit"
+name = "argos-gnc"
 version = "0.1.0"
 description = "ARGOS - Aerospace Research for GNC Operational Scenarios toolkit"
 readme = "README.md"
@@ -57,9 +57,9 @@ docs = [
 
 [project.urls]
 Homepage = "https://rodandres.github.io/"
-Documentation = "https://rodandres.github.io/ARGOS-Toolkit/"
-Repository = "https://github.com/rodandres/ARGOS-Toolkit"
-Issues = "https://github.com/rodandres/ARGOS-Toolkit/issues"
+Documentation = "https://rodandres.github.io/ARGOS-GNC-Toolkit/"
+Repository = "https://github.com/rodandres/ARGOS-GNC-Toolkit"
+Issues = "https://github.com/rodandres/ARGOS-GNC-Toolkit/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

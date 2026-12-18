@@ -8,7 +8,7 @@ This example demonstrates two operational mission features in ARGOS:
 2. **Dynamic Fault Injection (`FaultManager`, `FaultEvent`, `FaultMode`)**: injecting a temporary 50% thrust degradation (`RCSThrusterPartialLoss`) on an RCS thruster during an attitude control maneuver, then recovering it automatically.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_5_faults_and_maneuvers.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_5_faults_and_maneuvers.py) · [Jupyter notebook (`example_5_faults_and_maneuvers.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_5_faults_and_maneuvers.ipynb).
+    Download or open the source files directly: [Python script (`example_5_faults_and_maneuvers.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_5_faults_and_maneuvers.py) · [Jupyter notebook (`example_5_faults_and_maneuvers.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_5_faults_and_maneuvers.ipynb).
 
 ## Notes and Setup
 

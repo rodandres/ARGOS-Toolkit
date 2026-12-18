@@ -1,8 +1,8 @@
 site_name: ARGOS Toolkit
 site_description: Aerospace Research for GNC Operational Scenarios toolkit
-site_url: https://rodandres.github.io/ARGOS-Toolkit/
-repo_url: https://github.com/rodandres/ARGOS-Toolkit
-repo_name: rodandres/ARGOS-Toolkit
+site_url: https://rodandres.github.io/ARGOS-GNC-Toolkit/
+repo_url: https://github.com/rodandres/ARGOS-GNC-Toolkit
+repo_name: rodandres/ARGOS-GNC-Toolkit
 
 theme:
   name: material

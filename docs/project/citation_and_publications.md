@@ -20,7 +20,7 @@ Aerospace Engineering student focused on spacecraft Guidance, Navigation, and Co
 
 ## How to Cite ARGOS Toolkit
 
-This repository includes a machine-readable [`CITATION.cff`](https://github.com/rodandres/ARGOS-Toolkit/blob/main/CITATION.cff) file at the root, enabling GitHub's built-in **"Cite this repository"** button.
+This repository includes a machine-readable [`CITATION.cff`](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/CITATION.cff) file at the root, enabling GitHub's built-in **"Cite this repository"** button.
 
 ### BibTeX
 
@@ -31,14 +31,14 @@ This repository includes a machine-readable [`CITATION.cff`](https://github.com/
   version      = {0.1.0},
   year         = {2026},
   publisher    = {GitHub},
-  url          = {https://github.com/rodandres/ARGOS-Toolkit},
+  url          = {https://github.com/rodandres/ARGOS-GNC-Toolkit},
   license      = {Apache-2.0}
 }
 ```
 
 ### APA / Plain Text
 
-> Rodríguez Acosta, A. F. (2026). *ARGOS Toolkit: Aerospace Research for GNC Operational Scenarios* (Version 0.1.0) [Computer software]. GitHub. https://github.com/rodandres/ARGOS-Toolkit
+> Rodríguez Acosta, A. F. (2026). *ARGOS Toolkit: Aerospace Research for GNC Operational Scenarios* (Version 0.1.0) [Computer software]. GitHub. https://github.com/rodandres/ARGOS-GNC-Toolkit
 
 !!! note "Zenodo DOI & Companion Paper"
     A permanent **Zenodo DOI** will be minted upon the first tagged GitHub Release (`v0.1.0`) and added to `CITATION.cff` and this page. A companion research publication detailing the mission-oriented GNC simulation architecture, cislunar RPOD workflows, and MBSE integration is currently in preparation.

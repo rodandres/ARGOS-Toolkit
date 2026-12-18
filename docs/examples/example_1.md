@@ -5,7 +5,7 @@
 This example demonstrates the development of a spacecraft simulation focused on rotational dynamics and attitude control.
 
 !!! info "Run This Example Locally"
-    Download or open the source files directly: [Python script (`example_1.py`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/py/example_1.py) · [Jupyter notebook (`example_1.ipynb`)](https://github.com/rodandres/ARGOS-Toolkit/blob/main/examples/ipynb/example_1.ipynb).
+    Download or open the source files directly: [Python script (`example_1.py`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/py/example_1.py) · [Jupyter notebook (`example_1.ipynb`)](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/examples/ipynb/example_1.ipynb).
 
 ## Notes and repository setup
 

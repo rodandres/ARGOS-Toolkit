@@ -14,11 +14,11 @@ The toolkit is built around a **mission-oriented simulation architecture**, wher
 
 ---
 
-[![Tests & Lint](https://github.com/rodandres/ARGOS-Toolkit/actions/workflows/tests.yml/badge.svg)](https://github.com/rodandres/ARGOS-Toolkit/actions/workflows/tests.yml)
-[![Docs Build](https://github.com/rodandres/ARGOS-Toolkit/actions/workflows/docs.yml/badge.svg)](https://rodandres.github.io/ARGOS-Toolkit/)
-[![PyPI version](https://img.shields.io/pypi/v/argos-toolkit)](https://pypi.org/project/argos-toolkit/)
+[![Tests & Lint](https://github.com/rodandres/ARGOS-GNC-Toolkit/actions/workflows/tests.yml/badge.svg)](https://github.com/rodandres/ARGOS-GNC-Toolkit/actions/workflows/tests.yml)
+[![Docs Build](https://github.com/rodandres/ARGOS-GNC-Toolkit/actions/workflows/docs.yml/badge.svg)](https://rodandres.github.io/ARGOS-GNC-Toolkit/)
+[![PyPI version](https://img.shields.io/pypi/v/argos-gnc)](https://pypi.org/project/argos-gnc/)
 [![Python](https://img.shields.io/badge/Python-3.11%20%E2%80%93%203.14-blue)](https://www.python.org/)
-[![C++17](https://img.shields.io/badge/Backend-C%2B%2B17%20%2F%20pybind11-00599C)](https://rodandres.github.io/ARGOS-Toolkit/guides/python_and_cpp/)
+[![C++17](https://img.shields.io/badge/Backend-C%2B%2B17%20%2F%20pybind11-00599C)](https://rodandres.github.io/ARGOS-GNC-Toolkit/guides/python_and_cpp/)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE)
 [![Citation](https://img.shields.io/badge/Citation-CITATION.cff-informational)](CITATION.cff)
 
@@ -26,20 +26,20 @@ The toolkit is built around a **mission-oriented simulation architecture**, wher
 
 ## Documentation
 
-Full documentation is hosted at **[rodandres.github.io/ARGOS-Toolkit](https://rodandres.github.io/ARGOS-Toolkit/)**:
+Full documentation is hosted at **[rodandres.github.io/ARGOS-GNC-Toolkit](https://rodandres.github.io/ARGOS-GNC-Toolkit/)**:
 
 | Section | Description |
 | :--- | :--- |
-| **[Getting Started](https://rodandres.github.io/ARGOS-Toolkit/guides/getting_started/)** | Installation, prerequisites, and your first 6-DOF spacecraft simulation. |
-| **[How ARGOS Works](https://rodandres.github.io/ARGOS-Toolkit/guides/architecture_and_workflow/)** | Tick loop, multi-rate GNC timing, SI units, quaternions, and reference frames. |
-| **[Using Python & C++](https://rodandres.github.io/ARGOS-Toolkit/guides/python_and_cpp/)** | Transparent C++17 acceleration (`argos._cpp`) and custom C++ GNC SDK plugins. |
-| **[Built-in Components](https://rodandres.github.io/ARGOS-Toolkit/components/)** | Catalog of propagators, sensors, RCS thrusters, GNC laws, transitions, and faults. |
-| **[Runnable Examples](https://rodandres.github.io/ARGOS-Toolkit/examples/)** | Complete Python scripts, notebooks, and output plots for Examples 1–6 & CR3BP. |
-| **[Benchmarks & Performance](https://rodandres.github.io/ARGOS-Toolkit/guides/benchmarks/)** | Chunked NPZ memory benchmarks and Python vs. C++17 runtime profiles. |
-| **[API Reference](https://rodandres.github.io/ARGOS-Toolkit/api/)** | Auto-generated module-by-module API documentation (`mkdocstrings`). |
-| **[Future Work & Limitations](https://rodandres.github.io/ARGOS-Toolkit/project/roadmap_and_limitations/)** | Current `v0.1.0` boundaries and phased roadmap (`v0.2.0` – `v0.4.0`). |
-| **[Contributing](https://rodandres.github.io/ARGOS-Toolkit/project/contributing/)** | Developer setup, `ruff` / `pytest` / `mkdocs` workflow, and architectural invariants. |
-| **[Citation & Publications](https://rodandres.github.io/ARGOS-Toolkit/project/citation_and_publications/)** | BibTeX, `CITATION.cff`, creator profile, and foundational references. |
+| **[Getting Started](https://rodandres.github.io/ARGOS-GNC-Toolkit/guides/getting_started/)** | Installation, prerequisites, and your first 6-DOF spacecraft simulation. |
+| **[How ARGOS Works](https://rodandres.github.io/ARGOS-GNC-Toolkit/guides/architecture_and_workflow/)** | Tick loop, multi-rate GNC timing, SI units, quaternions, and reference frames. |
+| **[Using Python & C++](https://rodandres.github.io/ARGOS-GNC-Toolkit/guides/python_and_cpp/)** | Transparent C++17 acceleration (`argos._cpp`) and custom C++ GNC SDK plugins. |
+| **[Built-in Components](https://rodandres.github.io/ARGOS-GNC-Toolkit/components/)** | Catalog of propagators, sensors, RCS thrusters, GNC laws, transitions, and faults. |
+| **[Runnable Examples](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/)** | Complete Python scripts, notebooks, and output plots for Examples 1–6 & CR3BP. |
+| **[Benchmarks & Performance](https://rodandres.github.io/ARGOS-GNC-Toolkit/guides/benchmarks/)** | Chunked NPZ memory benchmarks and Python vs. C++17 runtime profiles. |
+| **[API Reference](https://rodandres.github.io/ARGOS-GNC-Toolkit/api/)** | Auto-generated module-by-module API documentation (`mkdocstrings`). |
+| **[Future Work & Limitations](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/roadmap_and_limitations/)** | Current `v0.1.0` boundaries and phased roadmap (`v0.2.0` – `v0.4.0`). |
+| **[Contributing](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/contributing/)** | Developer setup, `ruff` / `pytest` / `mkdocs` workflow, and architectural invariants. |
+| **[Citation & Publications](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/citation_and_publications/)** | BibTeX, `CITATION.cff`, creator profile, and foundational references. |
 
 ---
 
@@ -77,13 +77,21 @@ Mission Phase 3 (e.g., Proximity / Safe Mode)
 
 ## Installation
 
-ARGOS requires **Python 3.11 – 3.14** and a **C++17 compiler** when installing from source.
+ARGOS requires **Python 3.11 – 3.14** (plus a **C++17 compiler** and **CMake 3.18+** when building from source).
 
-### Clone & Install (Editable Mode)
+### Install from PyPI
 
 ```bash
-git clone https://github.com/rodandres/ARGOS-Toolkit.git
-cd ARGOS-Toolkit
+pip install argos-gnc
+```
+
+> **Note:** The PyPI distribution name is `argos-gnc`; once installed, import the package as `import argos`.
+
+### Clone & Install from Source (Editable Mode)
+
+```bash
+git clone https://github.com/rodandres/ARGOS-GNC-Toolkit.git
+cd ARGOS-GNC-Toolkit
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 python -m pip install --upgrade pip
@@ -116,13 +124,13 @@ Runnable Python scripts (`examples/py/`) and Jupyter notebooks (`examples/ipynb/
 
 | Example | Topic | Docs Page |
 | :--- | :--- | :--- |
-| **Example 1** | 3-axis Attitude GNC (Sensors → Nav → Guid → PD → RCS Allocation) | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_1/) |
-| **Example 2** | Multi-Spacecraft 2-Body Translational Simulation | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_2/) |
-| **Example 3** | Earth–Moon CR3BP Trajectory Propagation | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_3/) |
-| **Example 4** | Multi-Phase Mission & Conditional Transitions | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_4/) |
-| **Example 5** | Actuator Fault Injection & Impulsive Maneuvers | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_5/) |
-| **Example 6** | Compiled C++17 GNC Pipeline & Custom C++ Transitions | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/example_6/) |
-| **CR3BP Continuation** | Earth–Moon $L_2$ Lyapunov & Halo / NRHO Orbit Families | [View Guide & Plots](https://rodandres.github.io/ARGOS-Toolkit/examples/cr3bp_continuation/) |
+| **Example 1** | 3-axis Attitude GNC (Sensors → Nav → Guid → PD → RCS Allocation) | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_1/) |
+| **Example 2** | Multi-Spacecraft 2-Body Translational Simulation | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_2/) |
+| **Example 3** | Earth–Moon CR3BP Trajectory Propagation | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_3/) |
+| **Example 4** | Multi-Phase Mission & Conditional Transitions | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_4/) |
+| **Example 5** | Actuator Fault Injection & Impulsive Maneuvers | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_5/) |
+| **Example 6** | Compiled C++17 GNC Pipeline & Custom C++ Transitions | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/example_6/) |
+| **CR3BP Continuation** | Earth–Moon $L_2$ Lyapunov & Halo / NRHO Orbit Families | [View Guide & Plots](https://rodandres.github.io/ARGOS-GNC-Toolkit/examples/cr3bp_continuation/) |
 
 Run any example directly from the repository root:
 
@@ -135,7 +143,7 @@ python examples/py/example_1.py
 ## Project Structure
 
 ```text
-ARGOS-Toolkit/
+ARGOS-GNC-Toolkit/
 ├── src/argos/
 │   ├── core/                     # Simulation, Spacecraft, MissionManager, Transitions
 │   ├── general/                  # DTOs, chunked NPZ/CSV SimulationHistory, constants
@@ -189,25 +197,25 @@ mkdocs serve
 
 ARGOS `v0.1.0` is a research and engineering simulation framework (not flight-qualified software). Planned releases (`v0.2.0` – `v0.4.0`) expand the platform with:
 
-- **Time/Epoch & Ephemerides (`v0.2.0`):** `UTC`/`TAI`/`TT`/`TDB` `Epoch` system, Earth/Moon body datums, celestial frames (`ECI`/`ECEF`/`LVLH`), Analytical + SPICE (`argos-toolkit[spice]`) ephemerides, and stop conditions.
-- **High-Fidelity Environments & Standards (`v0.3.0`):** Dual Python + C++17 gravity harmonics ($J_2$–$J_4$, spherical harmonics), $N$-body gravity, SRP with eclipses, atmospheric drag, gravity-gradient/magnetic torques, CCSDS OEM/AEM I/O, and GMAT cross-validation.
-- **MBSE, FDIR & Hardware (`v0.4.0`):** Eclipse Capella round-trip MBSE bridge (`argos-toolkit[capella]`), onboard `FDIRBase` module, Reaction Wheels, Star Trackers, and variable-mass finite burns.
+- **Time/Epoch & Ephemerides (`v0.2.0`):** `UTC`/`TAI`/`TT`/`TDB` `Epoch` system, Earth/Moon body datums, celestial frames (`ECI`/`ECEF`/`LVLH`), Analytical + SPICE (`argos-gnc[spice]`) ephemerides, and stop conditions.
+- **High-Fidelity Environments & Standards (`v0.3.0`):** Dual Python + C++17 gravity harmonics (J₂–J₄, spherical harmonics), N-body gravity, SRP with eclipses, atmospheric drag, gravity-gradient/magnetic torques, CCSDS OEM/AEM I/O, and GMAT cross-validation.
+- **MBSE, FDIR & Hardware (`v0.4.0`):** Eclipse Capella round-trip MBSE bridge (`argos-gnc[capella]`), onboard `FDIRBase` module, Reaction Wheels, Star Trackers, and variable-mass finite burns.
 
-Read the full breakdown in **[Future Work & Current Limitations](https://rodandres.github.io/ARGOS-Toolkit/project/roadmap_and_limitations/)**.
+Read the full breakdown in **[Future Work & Current Limitations](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/roadmap_and_limitations/)**.
 
 ---
 
 ## Contributing
 
-Community feedback, bug reports, feature proposals, algorithm discussions, and documentation improvements are warmly welcomed via [GitHub Issues](https://github.com/rodandres/ARGOS-Toolkit/issues). Before opening a Pull Request for a major feature or architectural change, please open an issue first to align on design and scope.
+Community feedback, bug reports, feature proposals, algorithm discussions, and documentation improvements are warmly welcomed via [GitHub Issues](https://github.com/rodandres/ARGOS-GNC-Toolkit/issues). Before opening a Pull Request for a major feature or architectural change, please open an issue first to align on design and scope.
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) and the **[Contributing Guide](https://rodandres.github.io/ARGOS-Toolkit/project/contributing/)** for full local setup, C++17 build instructions, and architectural conventions.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and the **[Contributing Guide](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/contributing/)** for full local setup, C++17 build instructions, and architectural conventions.
 
 ---
 
 ## Citation & Author
 
-If you use ARGOS Toolkit in your research or publications, please cite it using [`CITATION.cff`](CITATION.cff) or the BibTeX entry below (full references and publication links are listed on the **[Citation & Publications](https://rodandres.github.io/ARGOS-Toolkit/project/citation_and_publications/)** page):
+If you use ARGOS Toolkit in your research or publications, please cite it using [`CITATION.cff`](CITATION.cff) or the BibTeX entry below (full references and publication links are listed on the **[Citation & Publications](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/citation_and_publications/)** page):
 
 ```bibtex
 @software{rodriguez_acosta_2026_argos,
@@ -216,7 +224,7 @@ If you use ARGOS Toolkit in your research or publications, please cite it using 
   version      = {0.1.0},
   year         = {2026},
   publisher    = {GitHub},
-  url          = {https://github.com/rodandres/ARGOS-Toolkit},
+  url          = {https://github.com/rodandres/ARGOS-GNC-Toolkit},
   license      = {Apache-2.0}
 }
 ```
@@ -229,6 +237,6 @@ If you use ARGOS Toolkit in your research or publications, please cite it using 
 
 ## License
 
-Copyright 2026 Autonomous RPOD & GNC for On-Orbit Servicing (ARGOS) Toolkit.
+Copyright 2026 Andrés Felipe Rodríguez Acosta — ARGOS Toolkit (Aerospace Research for GNC Operational Scenarios).
 
-Licensed under the **Apache License, Version 2.0**. See [`LICENSE`](LICENSE) or the **[License documentation page](https://rodandres.github.io/ARGOS-Toolkit/project/license/)** for full terms and the AI-assisted development disclosure.
+Licensed under the **Apache License, Version 2.0**. See [`LICENSE`](LICENSE) or the **[License documentation page](https://rodandres.github.io/ARGOS-GNC-Toolkit/project/license/)** for full terms and the AI-assisted development disclosure.

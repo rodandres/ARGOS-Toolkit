@@ -5,7 +5,7 @@
 Thank you for your interest in contributing to **ARGOS Toolkit** (*Aerospace Research for GNC Operational Scenarios*)!
 
 !!! info "Current Project Stage"
-    ARGOS is developed as part of an ongoing academic and aerospace research initiative. Community involvement through **bug reports, feature proposals, algorithm discussions, technical references, and documentation improvements** is strongly encouraged via [GitHub Issues](https://github.com/rodandres/ARGOS-Toolkit/issues). Before starting work on a large code contribution or Pull Request, please open an issue first to align on scope and architecture.
+    ARGOS is developed as part of an ongoing academic and aerospace research initiative. Community involvement through **bug reports, feature proposals, algorithm discussions, technical references, and documentation improvements** is strongly encouraged via [GitHub Issues](https://github.com/rodandres/ARGOS-GNC-Toolkit/issues). Before starting work on a large code contribution or Pull Request, please open an issue first to align on scope and architecture.
 
 ---
 
@@ -29,8 +29,8 @@ Thank you for your interest in contributing to **ARGOS Toolkit** (*Aerospace Res
 ### 1. Clone & Create a Virtual Environment
 
 ```bash
-git clone https://github.com/rodandres/ARGOS-Toolkit.git
-cd ARGOS-Toolkit
+git clone https://github.com/rodandres/ARGOS-GNC-Toolkit.git
+cd ARGOS-GNC-Toolkit
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 ```
@@ -122,4 +122,4 @@ Every contribution must respect the core engineering conventions of ARGOS:
 | **Dual-Backend Parity** | Performance-critical models ported to `cpp/argos/` must include parity unit tests matching the Python reference to tight numerical tolerance. |
 | **Docstrings** | Use NumPy-style docstrings for all public APIs so `mkdocstrings` renders clean reference pages. |
 
-For the repository-level checklist, see [`CONTRIBUTING.md`](https://github.com/rodandres/ARGOS-Toolkit/blob/main/CONTRIBUTING.md) in the repository root.
+For the repository-level checklist, see [`CONTRIBUTING.md`](https://github.com/rodandres/ARGOS-GNC-Toolkit/blob/main/CONTRIBUTING.md) in the repository root.

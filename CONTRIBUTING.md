@@ -2,7 +2,7 @@
 
 Thank you for your interest in **ARGOS Toolkit** (*Aerospace Research for GNC Operational Scenarios*)!
 
-> **Note on Current Project Stage:** ARGOS is developed as part of an ongoing academic and research project. Community feedback, bug reports, feature proposals, algorithm discussions, and technical references are warmly welcomed via [GitHub Issues](https://github.com/rodandres/ARGOS-Toolkit/issues). Before opening a Pull Request for a major feature or architectural change, please open an issue first to align on design and scope.
+> **Note on Current Project Stage:** ARGOS is developed as part of an ongoing academic and research project. Community feedback, bug reports, feature proposals, algorithm discussions, and technical references are warmly welcomed via [GitHub Issues](https://github.com/rodandres/ARGOS-GNC-Toolkit/issues). Before opening a Pull Request for a major feature or architectural change, please open an issue first to align on design and scope.
 
 ---
 
@@ -26,8 +26,8 @@ Thank you for your interest in **ARGOS Toolkit** (*Aerospace Research for GNC Op
 ### 1. Clone and Create a Virtual Environment
 
 ```bash
-git clone https://github.com/rodandres/ARGOS-Toolkit.git
-cd ARGOS-Toolkit
+git clone https://github.com/rodandres/ARGOS-GNC-Toolkit.git
+cd ARGOS-GNC-Toolkit
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 ```
