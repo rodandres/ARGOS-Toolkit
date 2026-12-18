@@ -1,5 +1,9 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 
 class FaultMode(ABC):
@@ -93,8 +97,8 @@ class FaultEvent:
     event_name: str
     component_name: str
     fault_mode: FaultMode
-    activation_condition: callable
-    deactivation_condition: callable | None = None
+    activation_condition: Callable[..., Any]
+    deactivation_condition: Callable[..., Any] | None = None
 
     @property
     def active(self) -> bool:

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import csv
 import json
 import os
@@ -21,7 +23,7 @@ class _FrameColumnView:
 
     __slots__ = ("_buf", "_col", "_ids")
 
-    def __init__(self, buf: "_cpp.HistoryChunkBuffer", col: int, ids: np.ndarray):
+    def __init__(self, buf: _cpp.HistoryChunkBuffer, col: int, ids: np.ndarray):
         self._buf = buf
         self._col = col
         self._ids = ids
@@ -244,7 +246,7 @@ class SimulationHistory:
                 f"[INFO] Spacecraft '{spacecraft_name}' history initialized. Data will be saved in '{self.data_file_path}'."
             )
 
-    def record_spacecraft(self, spacecraft_name: str, data: "SpacecraftData"):
+    def record_spacecraft(self, spacecraft_name: str, data: SpacecraftData):
         """
         Record the current spacecraft data in its simulation history.
 
@@ -265,7 +267,7 @@ class SimulationHistory:
         else:
             raise ValueError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
 
-    def record_spacecraft_true_state(self, spacecraft_name: str, data: "SpacecraftData"):
+    def record_spacecraft_true_state(self, spacecraft_name: str, data: SpacecraftData):
         """
         Record only the true state of a spacecraft in its simulation history.
 
@@ -286,7 +288,7 @@ class SimulationHistory:
         else:
             raise ValueError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
 
-    def record_spacecraft_rest_of_data(self, spacecraft_name: str, data: "SpacecraftData"):
+    def record_spacecraft_rest_of_data(self, spacecraft_name: str, data: SpacecraftData):
         """
         Record all data except the true state of a spacecraft in its simulation history.
 

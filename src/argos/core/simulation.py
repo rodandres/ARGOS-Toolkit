@@ -2,6 +2,8 @@
 # Se debe añadir una verificacion antes de correr la sim garantizando que se tengan spacecrafts
 # Se debe añadir una verificacion o manejo de los propagadores en caso de ser None
 
+from __future__ import annotations
+
 import time
 from collections import defaultdict
 from typing import TYPE_CHECKING
