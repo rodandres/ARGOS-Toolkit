@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
+from copy import deepcopy
 
-from argos.sensors.sensor_base import SensorBase
 from argos.general.dataclasses import NavigationOutput
+from argos.sensors.sensor_base import SensorBase
+
 
 class NavigationBase(ABC):
     """
@@ -11,8 +13,20 @@ class NavigationBase(ABC):
     state and, when applicable, the state of a reference or target
     spacecraft.
     """
+
     def __init__(self):
         self._check_initialization()
+
+    def copy(self):
+        """
+        Create an independent copy of the propagator.
+
+        Returns
+        -------
+        TranslationalPropagatorBase
+            Deep copy of the current propagator.
+        """
+        return deepcopy(self)
 
     @abstractmethod
     def _check_initialization(self):

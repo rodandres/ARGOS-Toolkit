@@ -2,13 +2,11 @@ import numpy as np
 import pytest
 
 from argos.solvers.RK45 import rk45
-from argos.solvers.solver_utilities import OdeResult
 from argos.solvers.solvers_base import (
     SUPPORTED_SOLVERS,
     native_rk45,
     solve,
 )
-
 
 # ============================================================================
 # RK45 - Basic integration
@@ -478,4 +476,4 @@ def test_rk45_does_not_detect_same_event_twice():
     )
 
     assert len(result.t_events[0]) == 1
-    assert result.t_events[0][0] == pytest.approx(0.5)        
+    assert result.t_events[0][0] == pytest.approx(0.5)

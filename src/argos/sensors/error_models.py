@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 
 import numpy as np
 
+
 class SensorErrorModel(ABC):
     """
     Abstract base class for sensor measurement error models.
@@ -9,6 +10,7 @@ class SensorErrorModel(ABC):
     Error models transform an ideal sensor measurement to account for
     effects such as bias, noise, saturation, or quantization.
     """
+
     @abstractmethod
     def apply(self, measurement: np.ndarray, dt=None) -> np.ndarray:
         """
@@ -28,6 +30,7 @@ class SensorErrorModel(ABC):
         """
         pass
 
+
 class Bias(SensorErrorModel):
     """
     Add a constant bias to a sensor measurement.
@@ -37,6 +40,7 @@ class Bias(SensorErrorModel):
     bias : array-like
         Constant bias added element-wise to the measurement.
     """
+
     def __init__(self, bias):
         self.bias = bias
 
@@ -58,7 +62,8 @@ class Bias(SensorErrorModel):
             Biased measurement.
         """
         return measurement + self.bias
-    
+
+
 class WhiteNoise(SensorErrorModel):
     """
     Add independent zero-mean Gaussian white noise to a measurement.
@@ -69,6 +74,7 @@ class WhiteNoise(SensorErrorModel):
         Standard deviation of the Gaussian noise applied to each
         measurement component.
     """
+
     def __init__(self, std):
         self.std = std
 
@@ -91,7 +97,8 @@ class WhiteNoise(SensorErrorModel):
         """
         noise = np.random.normal(0, self.std, measurement.shape)
         return measurement + noise
-    
+
+
 class RandomWalk(SensorErrorModel):
     """
     Add a time-dependent random-walk bias to a sensor measurement.
@@ -104,7 +111,7 @@ class RandomWalk(SensorErrorModel):
     ----------
     std : array-like or float
         Random-walk standard deviation parameter.
-    """ #NOTE: Possible BUG as it is not updating the bias time to time, only when it is called
+    """  # NOTE: Possible BUG as it is not updating the bias time to time, only when it is called
 
     def __init__(self, std):
         self.std = std
@@ -134,14 +141,11 @@ class RandomWalk(SensorErrorModel):
         if dt is None:
             raise ValueError("RandomWalkError requires dt.")
 
-        self.bias += np.random.normal(
-            0,
-            self.std*np.sqrt(dt),
-            self.bias.shape
-        )
+        self.bias += np.random.normal(0, self.std * np.sqrt(dt), self.bias.shape)
 
         return measurement + self.bias
-    
+
+
 class Saturation(SensorErrorModel):
     """
     Limit sensor measurements to a symmetric saturation range.
@@ -152,6 +156,7 @@ class Saturation(SensorErrorModel):
         Positive absolute measurement limit. Values are clipped to the
         interval ``[-limit, limit]``.
     """
+
     def __init__(self, limit):
         self.limit = limit
 
@@ -172,12 +177,9 @@ class Saturation(SensorErrorModel):
         np.ndarray
             Saturated measurement.
         """
-        return np.clip(
-            measurement,
-            -self.limit,
-            self.limit
-        )
-    
+        return np.clip(measurement, -self.limit, self.limit)
+
+
 class Quantization(SensorErrorModel):
     """
     Quantize sensor measurements using a finite number of bits.
@@ -189,10 +191,11 @@ class Quantization(SensorErrorModel):
     bits : int or None
         Number of quantization bits. If ``None``, quantization is disabled.
     """
+
     def __init__(self, limit, bits):
 
         self.limit = limit
-        self.bits = bits        
+        self.bits = bits
 
     def apply(self, measurement, dt=None):
         """
@@ -213,13 +216,10 @@ class Quantization(SensorErrorModel):
         """
         if self.bits is None:
             return measurement
-        
-        if np.any(np.isinf(self.limit)):            
+
+        if np.any(np.isinf(self.limit)):
             return measurement
 
-        step = (
-            2*self.limit /
-            (2**self.bits - 1)
-        )
+        step = 2 * self.limit / (2**self.bits - 1)
 
-        return np.round(measurement/step)*step
+        return np.round(measurement / step) * step

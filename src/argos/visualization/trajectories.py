@@ -1,16 +1,27 @@
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import json
 
-from argos.visualization.style import *
-
+from argos.visualization.style import (
+    ACCENT_COLOR,
+    AXES_BG,
+    DEFAULT_OUTPUT_DIR,
+    LINE_COLOR,
+    SECONDARY_COLOR,
+    TEXT_COLOR,
+    finalize_figure,
+    style_3d_axes,
+    style_axes,
+    style_figure,
+)
 
 # ============================================================================
 # Internal helpers
 # ============================================================================
+
 
 def _normalize_spacecraft_names(
     spacecraft_names: str | list[str],
@@ -21,9 +32,7 @@ def _normalize_spacecraft_names(
         spacecraft_names = [spacecraft_names]
 
     if not spacecraft_names:
-        raise ValueError(
-            "At least one spacecraft name must be provided."
-        )
+        raise ValueError("At least one spacecraft name must be provided.")
 
     return spacecraft_names
 
@@ -35,17 +44,13 @@ def _get_spacecraft_position(
     """Retrieve XYZ position history for a spacecraft."""
 
     if spacecraft_name not in result.spacecrafts_history:
-        raise KeyError(
-            f"Spacecraft '{spacecraft_name}' not found in simulation history."
-        )
+        raise KeyError(f"Spacecraft '{spacecraft_name}' not found in simulation history.")
 
     history = result.spacecrafts_history[spacecraft_name]
 
     t = np.asarray(history.t)
 
-    position = np.asarray(
-        history.true_state["position"]
-    )
+    position = np.asarray(history.true_state["position"])
 
     return (
         t,
@@ -70,14 +75,9 @@ def _trajectory_colors(
     if n_spacecrafts <= len(palette):
         return palette[:n_spacecrafts]
 
-    cmap = plt.colormaps["tab10"].resampled(
-        n_spacecrafts
-    )
+    cmap = plt.colormaps["tab10"].resampled(n_spacecrafts)
 
-    return [
-        cmap(i / max(n_spacecrafts - 1, 1))
-        for i in range(n_spacecrafts)
-    ]
+    return [cmap(i / max(n_spacecrafts - 1, 1)) for i in range(n_spacecrafts)]
 
 
 def _add_trajectory_legend(ax):
@@ -96,6 +96,7 @@ def _add_trajectory_legend(ax):
 # ============================================================================
 # 3D scaling
 # ============================================================================
+
 
 def _set_equal_3d_limits(
     ax,
@@ -123,9 +124,7 @@ def _set_equal_3d_limits(
     if not positions:
         return
 
-    all_positions = np.vstack(
-        positions
-    )
+    all_positions = np.vstack(positions)
 
     x = all_positions[:, 0]
     y = all_positions[:, 1]
@@ -144,17 +143,11 @@ def _set_equal_3d_limits(
     # Center of the complete visualization volume
     # --------------------------------------------------------------
 
-    center_x = 0.5 * (
-        x_min + x_max
-    )
+    center_x = 0.5 * (x_min + x_max)
 
-    center_y = 0.5 * (
-        y_min + y_max
-    )
+    center_y = 0.5 * (y_min + y_max)
 
-    center_z = 0.5 * (
-        z_min + z_max
-    )
+    center_z = 0.5 * (z_min + z_max)
 
     # --------------------------------------------------------------
     # Find the largest physical range
@@ -175,13 +168,9 @@ def _set_equal_3d_limits(
         max_range = 1.0
 
     # Add padding
-    max_range *= (
-        1.0 + padding
-    )
+    max_range *= 1.0 + padding
 
-    half_range = (
-        max_range / 2.0
-    )
+    half_range = max_range / 2.0
 
     # --------------------------------------------------------------
     # Equal physical limits
@@ -206,9 +195,7 @@ def _set_equal_3d_limits(
     # Equal box aspect
     # --------------------------------------------------------------
 
-    ax.set_box_aspect(
-        (1, 1, 1)
-    )
+    ax.set_box_aspect((1, 1, 1))
 
 
 # ============================================================================
@@ -216,17 +203,8 @@ def _set_equal_3d_limits(
 # ============================================================================
 
 BODY_DATA = {
-
-    "Earth": {
-        "radius": 6378.1363e3,
-        "color": "green"
-    },
-
-    "Moon": {
-        "radius": 1737.4e3,
-        "color": "white"
-    },
-
+    "Earth": {"radius": 6378.1363e3, "color": "green"},
+    "Moon": {"radius": 1737.4e3, "color": "white"},
 }
 
 
@@ -266,10 +244,8 @@ def _get_body_data(
     body_key = body.capitalize()
 
     if body_key not in BODY_DATA:
-
         raise ValueError(
-            f"Unsupported celestial body '{body}'. "
-            f"Supported bodies: {list(BODY_DATA.keys())}"
+            f"Unsupported celestial body '{body}'. Supported bodies: {list(BODY_DATA.keys())}"
         )
 
     # --------------------------------------------------------------
@@ -277,10 +253,7 @@ def _get_body_data(
     # --------------------------------------------------------------
 
     if position is None:
-
-        position = np.zeros(
-            3
-        )
+        position = np.zeros(3)
 
     position = np.asarray(
         position,
@@ -288,45 +261,33 @@ def _get_body_data(
     )
 
     if position.shape != (3,):
-
-        raise ValueError(
-            "Body position must be a 3-element vector [x, y, z]."
-        )
+        raise ValueError("Body position must be a 3-element vector [x, y, z].")
 
     # --------------------------------------------------------------
     # Default radius
     # --------------------------------------------------------------
 
     if radius is None:
+        radius = BODY_DATA[body_key]["radius"]
 
-        radius = BODY_DATA[
-            body_key
-        ]["radius"]
-
-    radius = float(
-        radius
-    )
+    radius = float(radius)
 
     # --------------------------------------------------------------
     # Output
     # --------------------------------------------------------------
 
     return {
-
         "name": body_key,
-
         "position": position,
-
         "radius": radius * scale,
-
         "color": BODY_DATA[body_key]["color"],
-
     }
 
 
 # ============================================================================
 # 2D celestial body
 # ============================================================================
+
 
 def _plot_body_2d(
     ax,
@@ -339,73 +300,55 @@ def _plot_body_2d(
 
     from matplotlib.patches import Circle
 
-    position = body_data[
-        "position"
-    ]
+    position = body_data["position"]
 
-    radius = body_data[
-        "radius"
-    ]
+    radius = body_data["radius"]
 
     # --------------------------------------------------------------
     # Select projection
     # --------------------------------------------------------------
 
     if plane == "xy":
-
         center = (
             position[0],
             position[1],
         )
 
     elif plane == "xz":
-
         center = (
             position[0],
             position[2],
         )
 
     elif plane == "yz":
-
         center = (
             position[1],
             position[2],
         )
 
     else:
-
-        raise ValueError(
-            f"Unsupported plane '{plane}'."
-        )
+        raise ValueError(f"Unsupported plane '{plane}'.")
 
     # --------------------------------------------------------------
     # Create circle
     # --------------------------------------------------------------
 
     circle = Circle(
-
         center,
-
         radius,
-
         color=body_data["color"],
-
         alpha=0.35,
-
         linewidth=1.0,
-
         label=body_data["name"],
-
     )
 
-    ax.add_patch(
-        circle
-    )
+    ax.add_patch(circle)
 
 
 # ============================================================================
 # 3D celestial body
 # ============================================================================
+
 
 def _plot_body_3d(
     ax,
@@ -415,13 +358,9 @@ def _plot_body_3d(
     Plot a celestial body as a sphere in 3D.
     """
 
-    position = body_data[
-        "position"
-    ]
+    position = body_data["position"]
 
-    radius = body_data[
-        "radius"
-    ]
+    radius = body_data["radius"]
 
     # --------------------------------------------------------------
     # Sphere parameterization
@@ -471,25 +410,20 @@ def _plot_body_3d(
     # --------------------------------------------------------------
 
     ax.plot_surface(
-
         x,
         y,
         z,
-
         alpha=0.25,
-
         color=body_data["color"],
-
         linewidth=0,
-
         antialiased=True,
-
     )
 
 
 # ============================================================================
 # XY Plane
 # ============================================================================
+
 
 def plot_trajectory_xy(
     spacecraft_names: str | list[str],
@@ -553,26 +487,20 @@ def plot_trajectory_xy(
     # Normalize input
     # ------------------------------------------------------------------
 
-    spacecraft_names = _normalize_spacecraft_names(
-        spacecraft_names
-    )
+    spacecraft_names = _normalize_spacecraft_names(spacecraft_names)
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -586,7 +514,6 @@ def plot_trajectory_xy(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -597,14 +524,9 @@ def plot_trajectory_xy(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -612,7 +534,6 @@ def plot_trajectory_xy(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -624,28 +545,21 @@ def plot_trajectory_xy(
     # Colors
     # ------------------------------------------------------------------
 
-    colors = _trajectory_colors(
-        len(spacecraft_names)
-    )
+    colors = _trajectory_colors(len(spacecraft_names))
 
     # ------------------------------------------------------------------
     # Figure
     # ------------------------------------------------------------------
 
-    fig, ax = plt.subplots(
-        figsize=(8, 7)
-    )
+    fig, ax = plt.subplots(figsize=(8, 7))
 
-    style_figure(
-        fig
-    )
+    style_figure(fig)
 
     # ------------------------------------------------------------------
     # Body
     # ------------------------------------------------------------------
 
     if body is not None:
-
         body_data = _get_body_data(
             body,
             position=body_position,
@@ -667,21 +581,14 @@ def plot_trajectory_xy(
         spacecraft_names,
         colors,
     ):
-
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
-        data = pd.read_csv(
-            csv_file
-        )
+        data = pd.read_csv(csv_file)
 
         required_columns = [
             "true_position_0",
@@ -689,25 +596,16 @@ def plot_trajectory_xy(
             "true_position_2",
         ]
 
-        missing_columns = [
-            column
-            for column in required_columns
-            if column not in data.columns
-        ]
+        missing_columns = [column for column in required_columns if column not in data.columns]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
-        x = data[
-            "true_position_0"
-        ].to_numpy()
+        x = data["true_position_0"].to_numpy()
 
-        y = data[
-            "true_position_1"
-        ].to_numpy()
+        y = data["true_position_1"].to_numpy()
 
         ax.plot(
             x,
@@ -729,9 +627,7 @@ def plot_trajectory_xy(
         equal_aspect=True,
     )
 
-    _add_trajectory_legend(
-        ax
-    )
+    _add_trajectory_legend(ax)
 
     fig.tight_layout()
 
@@ -748,9 +644,11 @@ def plot_trajectory_xy(
         dpi=dpi,
     )
 
+
 # ============================================================================
 # XZ Plane
 # ============================================================================
+
 
 def plot_trajectory_xz(
     spacecraft_names: str | list[str],
@@ -814,26 +712,20 @@ def plot_trajectory_xz(
     # Normalize input
     # ------------------------------------------------------------------
 
-    spacecraft_names = _normalize_spacecraft_names(
-        spacecraft_names
-    )
+    spacecraft_names = _normalize_spacecraft_names(spacecraft_names)
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -847,7 +739,6 @@ def plot_trajectory_xz(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -858,14 +749,9 @@ def plot_trajectory_xz(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -873,7 +759,6 @@ def plot_trajectory_xz(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -885,28 +770,21 @@ def plot_trajectory_xz(
     # Colors
     # ------------------------------------------------------------------
 
-    colors = _trajectory_colors(
-        len(spacecraft_names)
-    )
+    colors = _trajectory_colors(len(spacecraft_names))
 
     # ------------------------------------------------------------------
     # Figure
     # ------------------------------------------------------------------
 
-    fig, ax = plt.subplots(
-        figsize=(8, 7)
-    )
+    fig, ax = plt.subplots(figsize=(8, 7))
 
-    style_figure(
-        fig
-    )
+    style_figure(fig)
 
     # ------------------------------------------------------------------
     # Body
     # ------------------------------------------------------------------
 
     if body is not None:
-
         body_data = _get_body_data(
             body,
             position=body_position,
@@ -928,46 +806,30 @@ def plot_trajectory_xz(
         spacecraft_names,
         colors,
     ):
-
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
-        data = pd.read_csv(
-            csv_file
-        )
+        data = pd.read_csv(csv_file)
 
         required_columns = [
             "true_position_0",
             "true_position_2",
         ]
 
-        missing_columns = [
-            column
-            for column in required_columns
-            if column not in data.columns
-        ]
+        missing_columns = [column for column in required_columns if column not in data.columns]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
-        x = data[
-            "true_position_0"
-        ].to_numpy()
+        x = data["true_position_0"].to_numpy()
 
-        z = data[
-            "true_position_2"
-        ].to_numpy()
+        z = data["true_position_2"].to_numpy()
 
         ax.plot(
             x,
@@ -989,9 +851,7 @@ def plot_trajectory_xz(
         equal_aspect=True,
     )
 
-    _add_trajectory_legend(
-        ax
-    )
+    _add_trajectory_legend(ax)
 
     fig.tight_layout()
 
@@ -1008,9 +868,11 @@ def plot_trajectory_xz(
         dpi=dpi,
     )
 
+
 # ============================================================================
 # YZ Plane
 # ============================================================================
+
 
 def plot_trajectory_yz(
     spacecraft_names: str | list[str],
@@ -1074,26 +936,20 @@ def plot_trajectory_yz(
     # Normalize input
     # ------------------------------------------------------------------
 
-    spacecraft_names = _normalize_spacecraft_names(
-        spacecraft_names
-    )
+    spacecraft_names = _normalize_spacecraft_names(spacecraft_names)
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -1107,7 +963,6 @@ def plot_trajectory_yz(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -1118,14 +973,9 @@ def plot_trajectory_yz(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -1133,7 +983,6 @@ def plot_trajectory_yz(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -1145,28 +994,21 @@ def plot_trajectory_yz(
     # Colors
     # ------------------------------------------------------------------
 
-    colors = _trajectory_colors(
-        len(spacecraft_names)
-    )
+    colors = _trajectory_colors(len(spacecraft_names))
 
     # ------------------------------------------------------------------
     # Figure
     # ------------------------------------------------------------------
 
-    fig, ax = plt.subplots(
-        figsize=(8, 7)
-    )
+    fig, ax = plt.subplots(figsize=(8, 7))
 
-    style_figure(
-        fig
-    )
+    style_figure(fig)
 
     # ------------------------------------------------------------------
     # Body
     # ------------------------------------------------------------------
 
     if body is not None:
-
         body_data = _get_body_data(
             body,
             position=body_position,
@@ -1188,46 +1030,30 @@ def plot_trajectory_yz(
         spacecraft_names,
         colors,
     ):
-
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
-        data = pd.read_csv(
-            csv_file
-        )
+        data = pd.read_csv(csv_file)
 
         required_columns = [
             "true_position_1",
             "true_position_2",
         ]
 
-        missing_columns = [
-            column
-            for column in required_columns
-            if column not in data.columns
-        ]
+        missing_columns = [column for column in required_columns if column not in data.columns]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
-        y = data[
-            "true_position_1"
-        ].to_numpy()
+        y = data["true_position_1"].to_numpy()
 
-        z = data[
-            "true_position_2"
-        ].to_numpy()
+        z = data["true_position_2"].to_numpy()
 
         ax.plot(
             y,
@@ -1249,9 +1075,7 @@ def plot_trajectory_yz(
         equal_aspect=True,
     )
 
-    _add_trajectory_legend(
-        ax
-    )
+    _add_trajectory_legend(ax)
 
     fig.tight_layout()
 
@@ -1268,9 +1092,11 @@ def plot_trajectory_yz(
         dpi=dpi,
     )
 
+
 # ============================================================================
 # 3D XYZ
 # ============================================================================
+
 
 def plot_trajectory_3d(
     spacecraft_names: str | list[str],
@@ -1334,26 +1160,20 @@ def plot_trajectory_3d(
     # Normalize input
     # ------------------------------------------------------------------
 
-    spacecraft_names = _normalize_spacecraft_names(
-        spacecraft_names
-    )
+    spacecraft_names = _normalize_spacecraft_names(spacecraft_names)
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -1367,7 +1187,6 @@ def plot_trajectory_3d(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -1378,14 +1197,9 @@ def plot_trajectory_3d(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -1393,7 +1207,6 @@ def plot_trajectory_3d(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -1405,21 +1218,15 @@ def plot_trajectory_3d(
     # Colors
     # ------------------------------------------------------------------
 
-    colors = _trajectory_colors(
-        len(spacecraft_names)
-    )
+    colors = _trajectory_colors(len(spacecraft_names))
 
     # ------------------------------------------------------------------
     # Figure
     # ------------------------------------------------------------------
 
-    fig = plt.figure(
-        figsize=(9, 8)
-    )
+    fig = plt.figure(figsize=(9, 8))
 
-    style_figure(
-        fig
-    )
+    style_figure(fig)
 
     ax = fig.add_subplot(
         111,
@@ -1439,7 +1246,6 @@ def plot_trajectory_3d(
     body_data = None
 
     if body is not None:
-
         body_data = _get_body_data(
             body,
             position=body_position,
@@ -1453,22 +1259,15 @@ def plot_trajectory_3d(
         )
 
         # Include entire body in scaling
-        body_position_array = body_data[
-            "position"
-        ]
+        body_position_array = body_data["position"]
 
-        body_radius_value = body_data[
-            "radius"
-        ]
+        body_radius_value = body_data["radius"]
 
         positions.append(
             np.array(
                 [
-                    body_position_array
-                    - body_radius_value,
-
-                    body_position_array
-                    + body_radius_value,
+                    body_position_array - body_radius_value,
+                    body_position_array + body_radius_value,
                 ]
             )
         )
@@ -1481,21 +1280,14 @@ def plot_trajectory_3d(
         spacecraft_names,
         colors,
     ):
-
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
-        data = pd.read_csv(
-            csv_file
-        )
+        data = pd.read_csv(csv_file)
 
         required_columns = [
             "true_position_0",
@@ -1503,29 +1295,18 @@ def plot_trajectory_3d(
             "true_position_2",
         ]
 
-        missing_columns = [
-            column
-            for column in required_columns
-            if column not in data.columns
-        ]
+        missing_columns = [column for column in required_columns if column not in data.columns]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
-        x = data[
-            "true_position_0"
-        ].to_numpy()
+        x = data["true_position_0"].to_numpy()
 
-        y = data[
-            "true_position_1"
-        ].to_numpy()
+        y = data["true_position_1"].to_numpy()
 
-        z = data[
-            "true_position_2"
-        ].to_numpy()
+        z = data["true_position_2"].to_numpy()
 
         position = np.column_stack(
             (
@@ -1535,9 +1316,7 @@ def plot_trajectory_3d(
             )
         )
 
-        positions.append(
-            position
-        )
+        positions.append(position)
 
         ax.plot(
             x,
@@ -1569,9 +1348,7 @@ def plot_trajectory_3d(
         zlabel="Z",
     )
 
-    _add_trajectory_legend(
-        ax
-    )
+    _add_trajectory_legend(ax)
 
     fig.tight_layout()
 
@@ -1588,9 +1365,11 @@ def plot_trajectory_3d(
         dpi=dpi,
     )
 
+
 # ============================================================================
 # Combined trajectory figure
 # ============================================================================
+
 
 def plot_trajectory(
     spacecraft_names: str | list[str],
@@ -1658,26 +1437,20 @@ def plot_trajectory(
     # Normalize input
     # ------------------------------------------------------------------
 
-    spacecraft_names = _normalize_spacecraft_names(
-        spacecraft_names
-    )
+    spacecraft_names = _normalize_spacecraft_names(spacecraft_names)
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -1691,7 +1464,6 @@ def plot_trajectory(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -1702,14 +1474,9 @@ def plot_trajectory(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -1717,7 +1484,6 @@ def plot_trajectory(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -1729,21 +1495,15 @@ def plot_trajectory(
     # Colors
     # ------------------------------------------------------------------
 
-    colors = _trajectory_colors(
-        len(spacecraft_names)
-    )
+    colors = _trajectory_colors(len(spacecraft_names))
 
     # ------------------------------------------------------------------
     # Figure
     # ------------------------------------------------------------------
 
-    fig = plt.figure(
-        figsize=(14, 10)
-    )
+    fig = plt.figure(figsize=(14, 10))
 
-    style_figure(
-        fig
-    )
+    style_figure(fig)
 
     grid = fig.add_gridspec(
         3,
@@ -1756,17 +1516,11 @@ def plot_trajectory(
         wspace=0.12,
     )
 
-    ax_xy = fig.add_subplot(
-        grid[0, 0]
-    )
+    ax_xy = fig.add_subplot(grid[0, 0])
 
-    ax_xz = fig.add_subplot(
-        grid[1, 0]
-    )
+    ax_xz = fig.add_subplot(grid[1, 0])
 
-    ax_yz = fig.add_subplot(
-        grid[2, 0]
-    )
+    ax_yz = fig.add_subplot(grid[2, 0])
 
     ax_3d = fig.add_subplot(
         grid[:, 1],
@@ -1786,7 +1540,6 @@ def plot_trajectory(
     body_data = None
 
     if body is not None:
-
         body_data = _get_body_data(
             body,
             position=body_position,
@@ -1820,22 +1573,15 @@ def plot_trajectory(
         )
 
         # Include entire body in 3D limits
-        body_position_array = body_data[
-            "position"
-        ]
+        body_position_array = body_data["position"]
 
-        body_radius_value = body_data[
-            "radius"
-        ]
+        body_radius_value = body_data["radius"]
 
         positions_3d.append(
             np.array(
                 [
-                    body_position_array
-                    - body_radius_value,
-
-                    body_position_array
-                    + body_radius_value,
+                    body_position_array - body_radius_value,
+                    body_position_array + body_radius_value,
                 ]
             )
         )
@@ -1848,21 +1594,14 @@ def plot_trajectory(
         spacecraft_names,
         colors,
     ):
-
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
-        data = pd.read_csv(
-            csv_file
-        )
+        data = pd.read_csv(csv_file)
 
         required_columns = [
             "true_position_0",
@@ -1870,29 +1609,18 @@ def plot_trajectory(
             "true_position_2",
         ]
 
-        missing_columns = [
-            column
-            for column in required_columns
-            if column not in data.columns
-        ]
+        missing_columns = [column for column in required_columns if column not in data.columns]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
-        x = data[
-            "true_position_0"
-        ].to_numpy()
+        x = data["true_position_0"].to_numpy()
 
-        y = data[
-            "true_position_1"
-        ].to_numpy()
+        y = data["true_position_1"].to_numpy()
 
-        z = data[
-            "true_position_2"
-        ].to_numpy()
+        z = data["true_position_2"].to_numpy()
 
         # --------------------------------------------------------------
         # Save 3D position data
@@ -1906,9 +1634,7 @@ def plot_trajectory(
             )
         )
 
-        positions_3d.append(
-            position
-        )
+        positions_3d.append(position)
 
         # --------------------------------------------------------------
         # XY
@@ -2010,26 +1736,17 @@ def plot_trajectory(
     # Legend
     # ------------------------------------------------------------------
 
-    _add_trajectory_legend(
-        ax_xy
-    )
+    _add_trajectory_legend(ax_xy)
 
     # ------------------------------------------------------------------
     # Figure title
     # ------------------------------------------------------------------
 
     if len(spacecraft_names) == 1:
-
-        title = (
-            f"Spacecraft Trajectory - "
-            f"{spacecraft_names[0]}"
-        )
+        title = f"Spacecraft Trajectory - {spacecraft_names[0]}"
 
     else:
-
-        title = (
-            "Spacecraft Trajectories"
-        )
+        title = "Spacecraft Trajectories"
 
     fig.suptitle(
         title,

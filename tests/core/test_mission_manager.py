@@ -1,7 +1,7 @@
 import pytest
 
-from argos.general.dataclasses import MissionPhase
 from argos.core.mission_manager import MissionManager
+from argos.general.dataclasses import MissionPhase
 
 
 def make_phase(
@@ -31,7 +31,6 @@ def make_phase(
 
 
 class TestMissionManagerInitialization:
-
     def test_initialization(self):
         phase = make_phase(
             "phase_1",
@@ -59,7 +58,6 @@ class TestMissionManagerInitialization:
 
 
 class TestMissionManagerPhaseValidation:
-
     def test_check_phase_rejects_non_mission_phase(self):
         initial_phase = make_phase(
             "phase_1",
@@ -301,7 +299,6 @@ class TestMissionManagerPhaseValidation:
 
 
 class TestMissionManagerPhases:
-
     def test_add_single_phase(self):
         initial_phase = make_phase(
             "phase_1",
@@ -398,7 +395,6 @@ class TestMissionManagerPhases:
 
 
 class TestMissionManagerTransitions:
-
     def test_add_transition(self):
         initial_phase = make_phase(
             "phase_1",
@@ -414,7 +410,8 @@ class TestMissionManagerTransitions:
         manager = MissionManager(initial_phase)
         manager.add_phases(target_phase)
 
-        condition = lambda data: True
+        def condition(data):
+            return True
 
         manager.add_transition(
             initial_phase,
@@ -588,7 +585,6 @@ class TestMissionManagerTransitions:
 
 
 class TestMissionManagerUpdate:
-
     def test_update_returns_false_when_no_transitions_exist(self):
         phase = make_phase(
             "phase_1",

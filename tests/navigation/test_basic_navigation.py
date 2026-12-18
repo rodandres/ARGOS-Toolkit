@@ -1,14 +1,14 @@
 import numpy as np
 import pytest
 
-from argos.navigation.basic_laws import (
-    IdealNavigation,
-    CustomNavigation,
-    NavigationPlaceholder,
-)
 from argos.general.dataclasses import (
     NavigationOutput,
     StateVariables,
+)
+from argos.navigation.basic_laws import (
+    CustomNavigation,
+    IdealNavigation,
+    NavigationPlaceholder,
 )
 
 
@@ -64,7 +64,6 @@ class MockSensor:
 
 
 class TestIdealNavigation:
-
     def test_initialization_default_sensor_index(self):
         navigation = IdealNavigation()
 
@@ -201,9 +200,7 @@ class TestIdealNavigation:
 
         navigation = IdealNavigation()
 
-        output = navigation.estimate(
-            [MockAbsoluteSensor(spacecraft_state, target_state)]
-        )
+        output = navigation.estimate([MockAbsoluteSensor(spacecraft_state, target_state)])
 
         np.testing.assert_array_equal(
             output.spacecraft_state.position,
@@ -236,9 +233,7 @@ class TestIdealNavigation:
 
         navigation = IdealNavigation()
 
-        output = navigation.estimate(
-            [MockAbsoluteSensor(spacecraft_state, target_state)]
-        )
+        output = navigation.estimate([MockAbsoluteSensor(spacecraft_state, target_state)])
 
         np.testing.assert_array_equal(
             output.target_state.position,
@@ -267,9 +262,9 @@ class TestIdealNavigation:
 
 
 class TestCustomNavigation:
-
     def test_initialization_accepts_callable(self):
-        function = lambda sensors: make_navigation_output()
+        def function(sensors):
+            return make_navigation_output()
 
         navigation = CustomNavigation(function)
 
@@ -324,7 +319,6 @@ class TestCustomNavigation:
 
 
 class TestNavigationPlaceholder:
-
     def test_estimate_raises_not_implemented_error(self):
         navigation = NavigationPlaceholder()
 

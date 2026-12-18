@@ -2,15 +2,14 @@ import numpy as np
 import pytest
 
 from argos.controllers.basic_laws import (
-    CustomController,
-    CustomControlAllocator,
     BasicRCSAllocator,
-    MultiRCSAllocator,
     ControlAllocatorPlaceholder,
     ControllerPlaceholder,
+    CustomControlAllocator,
+    CustomController,
+    MultiRCSAllocator,
 )
 from argos.general.dataclasses import ControlOutput
-
 
 # ============================================================
 # Helpers
@@ -46,7 +45,6 @@ class MockActuator:
 
 
 class TestCustomController:
-
     def test_initialization_with_callable(self):
         def control_function(navigation, guidance):
             return ControlOutput(
@@ -116,7 +114,6 @@ class TestCustomController:
 
 
 class TestCustomControlAllocator:
-
     def test_initialization_with_callable(self):
         def allocation_function(control_output, actuators):
             pass
@@ -136,9 +133,7 @@ class TestCustomControlAllocator:
             received["control_output"] = control_output
             received["actuators"] = actuators
 
-        allocator = CustomControlAllocator(
-            allocation_function
-        )
+        allocator = CustomControlAllocator(allocation_function)
 
         actuator = MockActuator(
             name="test",
@@ -164,7 +159,6 @@ class TestCustomControlAllocator:
 
 
 class TestBasicRCSAllocator:
-
     def test_zero_torque_commands_zero_to_all_actuators(self):
         allocator = BasicRCSAllocator()
 
@@ -292,7 +286,6 @@ class TestBasicRCSAllocator:
 
 
 class TestMultiRCSAllocator:
-
     def test_zero_commands_are_not_reallocated(self):
         allocator = MultiRCSAllocator()
 
@@ -526,7 +519,6 @@ class TestMultiRCSAllocator:
 
 
 class TestControlAllocatorPlaceholder:
-
     def test_allocate_raises_not_implemented(self):
         allocator = ControlAllocatorPlaceholder()
 
@@ -540,7 +532,6 @@ class TestControlAllocatorPlaceholder:
 
 
 class TestControllerPlaceholder:
-
     def test_compute_control_raises_not_implemented(self):
         controller = ControllerPlaceholder()
 

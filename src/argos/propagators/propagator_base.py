@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from copy import deepcopy
 
+
 class TranslationalPropagatorBase(ABC):
     """
     Abstract base class for spacecraft translational propagators.
@@ -14,8 +15,14 @@ class TranslationalPropagatorBase(ABC):
         Numerical integration method used by the propagator.
         Defaults to ``"NATIVE_RK45"``.
     """
-    def __init__(self, integration_method: str = "NATIVE_RK45"):        
+
+    def __init__(self, integration_method: str = "NATIVE_RK45"):
         self.integration_method = integration_method
+        self.using_cpp = False
+        self.propagation_frame = None
+
+        if "cpp" in self.integration_method.lower():
+            self.using_cpp = True
 
     def copy(self):
         """
@@ -60,6 +67,7 @@ class TranslationalPropagatorBase(ABC):
         """
         pass
 
+
 class RotationalPropagatorBase(ABC):
     """
     Abstract base class for spacecraft rotational propagators.
@@ -73,8 +81,14 @@ class RotationalPropagatorBase(ABC):
         Numerical integration method used by the propagator.
         Defaults to ``"NATIVE_RK45"``.
     """
+
     def __init__(self, integration_method: str = "NATIVE_RK45"):
-            self.integration_method = integration_method
+        self.integration_method = integration_method
+        self.propagation_frame = None
+
+        self.using_cpp = False
+        if "cpp" in self.integration_method.lower():
+            self.using_cpp = True
 
     def copy(self):
         """
@@ -107,7 +121,6 @@ class RotationalPropagatorBase(ABC):
             Subclasses must implement the propagation method.
         """
         pass
-
 
     def initialize(self, simulation_data):
         """

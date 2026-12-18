@@ -1,12 +1,12 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from copy import deepcopy
-import numpy as np
-from argos.math import quaternion_error as quat_error
-
 from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from argos.general.dataclasses import ControlOutput, GuidanceOutput, NavigationOutput
     from argos.actuators.actuators_base import ActuatorBase
+    from argos.general.dataclasses import ControlOutput, GuidanceOutput, NavigationOutput
 
 
 class ControllerBase(ABC):
@@ -16,6 +16,7 @@ class ControllerBase(ABC):
     Controllers receive navigation and guidance information and compute a
     control command for the spacecraft.
     """
+
     def __init__(self):
         self._check_initialization()
 
@@ -31,7 +32,7 @@ class ControllerBase(ABC):
             configuration is invalid.
         """
         pass
-        
+
     def copy(self):
         """
         Create an independent copy of the controller.
@@ -43,9 +44,10 @@ class ControllerBase(ABC):
         """
         return deepcopy(self)
 
-   
     @abstractmethod
-    def compute_control(self, navigation_output: NavigationOutput, guidance_output: GuidanceOutput) -> ControlOutput:
+    def compute_control(
+        self, navigation_output: NavigationOutput, guidance_output: GuidanceOutput
+    ) -> ControlOutput:
         """
         Compute the control command from navigation and guidance information.
 
@@ -68,6 +70,7 @@ class ControllerBase(ABC):
         """
         pass
 
+
 class ControlAllocatorBase(ABC):
     """
     Abstract base class for spacecraft control allocators.
@@ -75,6 +78,7 @@ class ControlAllocatorBase(ABC):
     Control allocators convert a high-level control command into commands
     for the actuators available on a spacecraft.
     """
+
     def __init__(self):
         self._check_initialization()
 
@@ -89,8 +93,7 @@ class ControlAllocatorBase(ABC):
         """
         return deepcopy(self)
 
-
-    @abstractmethod    
+    @abstractmethod
     def _check_initialization(self):
         """
         Validate the control allocator initialization.

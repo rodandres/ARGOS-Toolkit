@@ -23,9 +23,9 @@ import numpy as np
 
 # %%
 # Define the environment
-from argos.enviroments.environments import ClassicalEnvironment
+from argos.environments.environments import ClassicalEnvironment
 
-env = ClassicalEnvironment() # NOTE: Need to review for proper implmentation of the environment class
+env = ClassicalEnvironment()
 
 # %% [markdown]
 # ### Simulation setup
@@ -49,15 +49,15 @@ sim = Simulation(max_sim_time=3*60*60,
 # 
 # However, we will define an absolute sensor and a mission manager.
 # 
-# As this is a basic case, where there is just translational motion, no other GNC or phases will be defined. This translational motion could be propagated under different dynamic equations, the most common being the basic two-body relative problem, which can be used by setting the parameter `dynamics` to `REL2BP`.
+# As this is a basic case, where there is just translational motion, no other GNC or phases will be defined. This translational motion could be propagated under different dynamic equations, the most common being the basic two-body relative problem, which can be used by setting `orbital_model="REL2BP"`.
 
 # %%
 from argos.propagators.native_propagator import NativeTranslationalPropagator
 from argos.sensors.generic_sensor import AbsoluteSensor
 
-translational_propagator_SC2 = NativeTranslationalPropagator(dynamics="REL2BP", integration_method="NATIVE_RK45")
+translational_propagator_SC2 = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="CPP_RK45")
 
-dt_SC2 = 10 # Time step for the Spacecraft 2 in seconds
+dt_SC2 = 5  # Time step for Spacecraft 2 (target) in seconds
 
 sensors_SC2 = [AbsoluteSensor(1/dt_SC2, verbose=False)]
 
@@ -101,9 +101,9 @@ sim.add_spacecraft(
 # We will create a spacecraft similarly to Spacecraft 2, with the only difference being that we will set SC2 as the target of SC1.
 
 # %%
-translational_propagator_SC1 = NativeTranslationalPropagator(dynamics="REL2BP", integration_method="NATIVE_RK45")
+translational_propagator_SC1 = NativeTranslationalPropagator(orbital_model="REL2BP", integration_method="CPP_RK45")
 
-dt_SC1 = 5 # Time step for the Spacecraft 1 in seconds
+dt_SC1 = 10  # Time step for Spacecraft 1 (chaser) in seconds
 
 sensors_SC1 = [AbsoluteSensor(1/dt_SC1, verbose=False)]
 
@@ -143,20 +143,26 @@ sim.add_spacecraft(
 
 # %%
 # We can now simulate
-metada = sim.simulate()
+metadata = sim.simulate()
 
 # %%
-from argos.visualization.trajectories import *
+from argos.visualization.trajectories import (
+    plot_trajectory,
+    plot_trajectory_3d,
+    plot_trajectory_xy,
+    plot_trajectory_xz,
+    plot_trajectory_yz,
+)
 
-plot_trajectory_xy(["SC1", "SC2"], metada, show=True, body="Earth",)
-plot_trajectory_xz(["SC1", "SC2"], metada, show=True, body="Earth",)
-plot_trajectory_yz(["SC1", "SC2"], metada, show=True, body="Earth",)
-plot_trajectory_3d(["SC1", "SC2"], metada, show=True, body="Earth",)
-plot_trajectory(["SC1", "SC2"], metada, show=True, body="Earth",)
+plot_trajectory_xy(["SC1", "SC2"], metadata, show=True, body="Earth")
+plot_trajectory_xz(["SC1", "SC2"], metadata, show=True, body="Earth")
+plot_trajectory_yz(["SC1", "SC2"], metadata, show=True, body="Earth")
+plot_trajectory_3d(["SC1", "SC2"], metadata, show=True, body="Earth")
+plot_trajectory(["SC1", "SC2"], metadata, show=True, body="Earth")
 
 
-from argos.visualization.gnc import *
-plot_state_comparison(["SC1", "SC2"], metada, show=True)
+from argos.visualization.gnc import plot_state_comparison
+plot_state_comparison(["SC1", "SC2"], metadata, show=True)
 
 # %%
 

@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 
-from argos.general.dataclasses import NavigationOutput, SimulationData, GuidanceOutput
+from argos.general.dataclasses import GuidanceOutput, NavigationOutput, SimulationData
+
 
 class GuidanceBase(ABC):
     """
@@ -9,6 +10,7 @@ class GuidanceBase(ABC):
     Guidance laws use navigation information and simulation data to compute
     the desired spacecraft reference state.
     """
+
     def __init__(self):
         """
         Initialize the guidance law and validate its configuration.
@@ -28,7 +30,7 @@ class GuidanceBase(ABC):
         Exception
             Subclasses may raise an appropriate exception when the guidance law
             configuration is invalid.
-        """      
+        """
 
     @abstractmethod
     def compute_reference(

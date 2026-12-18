@@ -1,22 +1,35 @@
-import numpy as np
-import pytest
 from types import SimpleNamespace
-from unittest.mock import Mock, MagicMock, patch
+from unittest.mock import Mock
 
-from argos.core.spacecraft import Spacecraft
-from argos.general.dataclasses import SpacecraftData
-from argos.sensors.sensor_base import SensorBase
+import numpy as np
+
+from argos import _cpp
 from argos.actuators.actuators_base import ActuatorBase
 from argos.core.mission_manager import MissionManager
+from argos.core.spacecraft import Spacecraft
+from argos.frames.transform_manager import TransformsManager
+from argos.general.dataclasses import SpacecraftData
+from argos.sensors.sensor_base import SensorBase
 
 
 def make_initial_state():
-    return np.array([
-        1.0, 2.0, 3.0,          # position
-        4.0, 5.0, 6.0,          # velocity
-        1.0, 0.0, 0.0, 0.0,     # attitude
-        0.1, 0.2, 0.3,          # angular velocity
-    ])
+    return np.array(
+        [
+            1.0,
+            2.0,
+            3.0,  # position
+            4.0,
+            5.0,
+            6.0,  # velocity
+            1.0,
+            0.0,
+            0.0,
+            0.0,  # attitude
+            0.1,
+            0.2,
+            0.3,  # angular velocity
+        ]
+    )
 
 
 def make_phase(
@@ -84,6 +97,24 @@ def make_spacecraft_without_init():
     spacecraft.has_translational_model = False
     spacecraft.has_rotational_model = False
 
+    spacecraft.transforms_manager = TransformsManager()
+    spacecraft._gnc_pipeline = _cpp.GncPipeline()
+    spacecraft._cpp_nav = None
+    spacecraft._cpp_guid = None
+    spacecraft._cpp_ctrl = None
+    spacecraft._cpp_alloc = None
+    spacecraft._cpp_nav_synced = False
+    spacecraft._cpp_guid_synced = False
+    spacecraft._non_rcs_actuator_indices = []
+    spacecraft._rcs_bank = None
+    spacecraft._abs_sensor_bank = None
+    spacecraft._abs_sensor_entries = []
+    spacecraft._python_sensors = []
+    spacecraft._sensors_ref = None
+    spacecraft._sensors_len = -1
+    spacecraft._cached_target_name = None
+    spacecraft._cached_target_sc = None
+
     spacecraft.verbose = False
     return spacecraft
 
@@ -91,6 +122,7 @@ def make_spacecraft_without_init():
 # ============================================================================
 # __init__
 # ============================================================================
+
 
 def test_init_sets_basic_attributes():
     inertia = np.diag([2.0, 3.0, 4.0])
@@ -178,6 +210,7 @@ def test_init_computes_inverse_inertia():
 # _init_state_variables
 # ============================================================================
 
+
 def test_init_state_variables_assigns_state_components():
     spacecraft = make_spacecraft_without_init()
     state = make_initial_state()
@@ -205,6 +238,7 @@ def test_init_state_variables_assigns_state_components():
 # ============================================================================
 # Naming sensors / actuators
 # ============================================================================
+
 
 def test_set_sensors_names_assigns_names_to_unnamed_sensors():
     spacecraft = make_spacecraft_without_init()
@@ -261,6 +295,7 @@ def test_set_actuators_names_assigns_names_to_unnamed_actuators():
 # _check_initialization
 # ============================================================================
 
+
 def test_check_initialization_detects_valid_sensors():
     spacecraft = make_spacecraft_without_init()
 
@@ -306,6 +341,7 @@ def test_check_initialization_ignores_invalid_actuator_list():
 # ============================================================================
 # update_sensor_name
 # ============================================================================
+
 
 def test_update_sensor_name_changes_matching_sensor():
     spacecraft = make_spacecraft_without_init()
@@ -355,6 +391,7 @@ def test_update_sensor_name_missing_sensor_does_not_change_anything(capsys):
 # update_actuator_name
 # ============================================================================
 
+
 def test_update_actuator_name_changes_matching_actuator():
     spacecraft = make_spacecraft_without_init()
 
@@ -386,10 +423,12 @@ def test_update_actuator_name_missing_actuator_does_not_change_anything(capsys):
 # _check_and_update_phase_info
 # ============================================================================
 
+
 def test_phase_info_updates_guidance():
     spacecraft = make_spacecraft_without_init()
 
     guidance = Mock()
+    guidance._cpp_impl = None
     phase = make_phase(
         guidance=guidance,
         dt_guid=0.2,
@@ -430,6 +469,7 @@ def test_phase_info_updates_navigation():
     spacecraft = make_spacecraft_without_init()
 
     navigation = Mock()
+    navigation._cpp_impl = None
     phase = make_phase(
         navigation=navigation,
         dt_nav=0.3,
@@ -467,7 +507,9 @@ def test_phase_info_updates_controller_and_allocator():
     spacecraft = make_spacecraft_without_init()
 
     controller = Mock()
+    controller._cpp_impl = None
     allocator = Mock()
+    allocator._cpp_impl = None
 
     phase = make_phase(
         controller=controller,
@@ -642,6 +684,7 @@ def test_phase_info_records_transition_update():
 # get_dts / get_min_dt
 # ============================================================================
 
+
 def test_get_dts_returns_all_component_dts():
     spacecraft = make_spacecraft_without_init()
 
@@ -715,6 +758,7 @@ def test_get_min_dt_returns_none_when_no_dt_available():
 # _should_compute
 # ============================================================================
 
+
 def test_should_compute_returns_true_on_matching_tick():
     spacecraft = make_spacecraft_without_init()
 
@@ -737,6 +781,7 @@ def test_should_compute_returns_false_on_non_matching_tick():
 # update_mission_manager
 # ============================================================================
 
+
 def test_update_mission_manager_does_nothing_without_manager():
     spacecraft = make_spacecraft_without_init()
 
@@ -758,7 +803,7 @@ def test_update_mission_manager_does_nothing_when_phase_does_not_change():
 
     spacecraft.update_mission_manager("simulation_data")
 
-    manager.update.assert_called_once_with("simulation_data")
+    manager.update.assert_called_once_with("simulation_data", spacecraft=spacecraft)
 
 
 def test_update_mission_manager_updates_phase_when_changed():
@@ -792,6 +837,7 @@ def test_update_mission_manager_updates_phase_when_changed():
 # update_sensors
 # ============================================================================
 
+
 def test_update_sensors_does_nothing_without_sensors():
     spacecraft = make_spacecraft_without_init()
 
@@ -804,28 +850,28 @@ def test_update_sensors_updates_each_sensor():
     spacecraft = make_spacecraft_without_init()
 
     sensor_1 = Mock(spec=SensorBase)
+    sensor_1.sample_rate_sec = 0.1
     sensor_2 = Mock(spec=SensorBase)
+    sensor_2.sample_rate_sec = 0.1
 
     spacecraft.sensors = [sensor_1, sensor_2]
     spacecraft.has_sensors = True
+    spacecraft.spacecraft_data.current_master_dt = 0.1
+    spacecraft.spacecraft_data.tick = 0
 
     simulation_data = Mock()
+    simulation_data.dt_master = 0.1
 
     spacecraft.update_sensors(simulation_data)
 
-    sensor_1.update.assert_called_once_with(
-        spacecraft.spacecraft_data,
-        simulation_data,
-    )
-    sensor_2.update.assert_called_once_with(
-        spacecraft.spacecraft_data,
-        simulation_data,
-    )
+    sensor_1.update.assert_called_once_with()
+    sensor_2.update.assert_called_once_with()
 
 
 # ============================================================================
 # update_navigation
 # ============================================================================
+
 
 def test_update_navigation_does_nothing_without_navigation():
     spacecraft = make_spacecraft_without_init()
@@ -874,6 +920,7 @@ def test_update_navigation_does_not_compute_when_not_due():
 # ============================================================================
 # update_guidance
 # ============================================================================
+
 
 def test_update_guidance_does_nothing_without_guidance():
     spacecraft = make_spacecraft_without_init()
@@ -929,6 +976,7 @@ def test_update_guidance_does_not_compute_when_not_due():
 # ============================================================================
 # update_control
 # ============================================================================
+
 
 def test_update_control_does_nothing_without_control():
     spacecraft = make_spacecraft_without_init()
@@ -997,22 +1045,23 @@ def test_update_control_does_not_compute_when_not_due():
 # compute_actuation
 # ============================================================================
 
+
 def test_compute_actuation_does_nothing_without_actuators():
     spacecraft = make_spacecraft_without_init()
 
-    initial_force = spacecraft.spacecraft_data.current_force_exerted.copy()
-    initial_torque = spacecraft.spacecraft_data.current_torque_exerted.copy()
+    initial_force = spacecraft.spacecraft_data.exerted_data.force.copy()
+    initial_torque = spacecraft.spacecraft_data.exerted_data.torque.copy()
 
     spacecraft.has_actuators = False
 
     spacecraft.compute_actuation(Mock())
 
     np.testing.assert_allclose(
-        spacecraft.spacecraft_data.current_force_exerted,
+        spacecraft.spacecraft_data.exerted_data.force,
         initial_force,
     )
     np.testing.assert_allclose(
-        spacecraft.spacecraft_data.current_torque_exerted,
+        spacecraft.spacecraft_data.exerted_data.torque,
         initial_torque,
     )
 
@@ -1044,12 +1093,12 @@ def test_compute_actuation_accumulates_actuator_outputs():
     actuator_2.update.assert_called_once_with(12.0)
 
     np.testing.assert_allclose(
-        spacecraft.spacecraft_data.current_force_exerted,
+        spacecraft.spacecraft_data.exerted_data.force,
         np.array([5.0, 7.0, 9.0]),
     )
 
     np.testing.assert_allclose(
-        spacecraft.spacecraft_data.current_torque_exerted,
+        spacecraft.spacecraft_data.exerted_data.torque,
         np.array([0.5, 0.7, 0.9]),
     )
 
@@ -1057,6 +1106,7 @@ def test_compute_actuation_accumulates_actuator_outputs():
 # ============================================================================
 # Propagation
 # ============================================================================
+
 
 def test_propagate_translational_does_nothing_without_model():
     spacecraft = make_spacecraft_without_init()
@@ -1178,6 +1228,7 @@ def test_propagate_rotational_does_not_call_model_when_not_due():
 # change_target
 # ============================================================================
 
+
 def test_change_target_updates_target_name():
     spacecraft = make_spacecraft_without_init()
 
@@ -1190,6 +1241,7 @@ def test_change_target_updates_target_name():
 # Information methods
 # ============================================================================
 
+
 def test_show_spacecraft_basic_info(capsys):
     spacecraft = make_spacecraft_without_init()
 
@@ -1199,7 +1251,9 @@ def test_show_spacecraft_basic_info(capsys):
 
     assert "Spacecraft Name: SC" in output
     assert "Mass: 100.0 kg" in output
-    assert "Inertia Tensor:" in output
+    assert "Inertia Tensor" in output
+    assert "Target Spacecraft:" in output
+    assert "Master dt:" in output
 
 
 def test_show_spacecraft_gnc_info(capsys):
@@ -1207,7 +1261,12 @@ def test_show_spacecraft_gnc_info(capsys):
 
     spacecraft.show_spacecraft_gnc_info()
 
-    assert "NOT IMPLEMENTED" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "NOT IMPLEMENTED" not in output
+    assert "Navigation:" in output
+    assert "Guidance:" in output
+    assert "Controller:" in output
+    assert "Control Allocator:" in output
 
 
 def test_show_spacecraft_state_info(capsys):
@@ -1215,7 +1274,12 @@ def test_show_spacecraft_state_info(capsys):
 
     spacecraft.show_spacecraft_state_info()
 
-    assert "NOT IMPLEMENTED" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "NOT IMPLEMENTED" not in output
+    assert "Position [m]:" in output
+    assert "Velocity [m/s]:" in output
+    assert "Attitude [qxyzw]:" in output
+    assert "Angular Vel [rad/s]:" in output
 
 
 def test_show_spacecraft_reference_info(capsys):
@@ -1223,7 +1287,27 @@ def test_show_spacecraft_reference_info(capsys):
 
     spacecraft.show_spacecraft_reference_info()
 
-    assert "NOT IMPLEMENTED" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "NOT IMPLEMENTED" not in output
+    assert "Active Phase:" in output
+    assert "Ref Position [m]:" in output
+    assert "Ref Attitude [q]:" in output
+
+
+def test_show_actuators_info_without_actuators(capsys):
+    spacecraft = make_spacecraft_without_init()
+    spacecraft.has_actuators = False
+
+    spacecraft.show_actuators_info()
+    assert "No actuators available" in capsys.readouterr().out
+
+
+def test_show_mission_info_without_mission_manager(capsys):
+    spacecraft = make_spacecraft_without_init()
+    spacecraft.has_mission_manager = False
+
+    spacecraft.show_mission_info()
+    assert "No mission manager assigned" in capsys.readouterr().out
 
 
 def test_show_sensors_info_without_sensors(capsys):
@@ -1267,6 +1351,8 @@ def test_show_spacecraft_all_info_calls_all_sections():
     spacecraft.show_spacecraft_state_info = Mock()
     spacecraft.show_spacecraft_reference_info = Mock()
     spacecraft.show_sensors_info = Mock()
+    spacecraft.show_actuators_info = Mock()
+    spacecraft.show_mission_info = Mock()
     spacecraft.show_faults_info = Mock()
 
     spacecraft.show_spacecraft_all_info()
@@ -1276,7 +1362,10 @@ def test_show_spacecraft_all_info_calls_all_sections():
     spacecraft.show_spacecraft_state_info.assert_called_once()
     spacecraft.show_spacecraft_reference_info.assert_called_once()
     spacecraft.show_sensors_info.assert_called_once()
+    spacecraft.show_actuators_info.assert_called_once()
+    spacecraft.show_mission_info.assert_called_once()
     spacecraft.show_faults_info.assert_called_once()
+
 
 def test_change_target_prints_when_verbose(capsys):
     spacecraft = make_spacecraft_without_init()
@@ -1285,7 +1374,8 @@ def test_change_target_prints_when_verbose(capsys):
     spacecraft.change_target("Target")
 
     assert spacecraft.spacecraft_data.target_name == "Target"
-    assert "target changed to 'Target'" in capsys.readouterr().out    
+    assert "target changed to 'Target'" in capsys.readouterr().out
+
 
 def test_change_target_does_not_print_when_not_verbose(capsys):
     spacecraft = make_spacecraft_without_init()
@@ -1294,4 +1384,4 @@ def test_change_target_does_not_print_when_not_verbose(capsys):
     spacecraft.change_target("Target")
 
     assert spacecraft.spacecraft_data.target_name == "Target"
-    assert capsys.readouterr().out == ""    
+    assert capsys.readouterr().out == ""

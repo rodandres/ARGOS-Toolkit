@@ -63,11 +63,6 @@ def test_simulation_data_defaults():
 
     assert simulation_data.simulation_history is None
 
-    assert np.array_equal(
-        simulation_data.DCM_inertial_to_body,
-        np.eye(3),
-    )
-
 
 def test_simulation_data_stores_configuration():
     spacecrafts = ["SC1", "SC2"]
@@ -89,20 +84,20 @@ def test_simulation_data_stores_configuration():
     assert simulation_data.verbose is True
 
 
-def test_simulation_data_default_DCM_is_independent():
-    data_1 = SimulationData(
-        max_sim_time=100.0,
-        spacecrafts=[],
-    )
+# def test_simulation_data_default_DCM_is_independent():
+#     data_1 = SimulationData(
+#         max_sim_time=100.0,
+#         spacecrafts=[],
+#     )
 
-    data_2 = SimulationData(
-        max_sim_time=100.0,
-        spacecrafts=[],
-    )
+#     data_2 = SimulationData(
+#         max_sim_time=100.0,
+#         spacecrafts=[],
+#     )
 
-    data_1.DCM_inertial_to_body[0, 0] = 99.0
+#     data_1.DCM_inertial_to_body[0, 0] = 99.0
 
-    assert data_2.DCM_inertial_to_body[0, 0] == 1.0
+#     assert data_2.DCM_inertial_to_body[0, 0] == 1.0
 
 
 def test_state_variables_defaults():
@@ -138,8 +133,6 @@ def test_state_variables_defaults():
         np.zeros(3),
     )
 
-    assert state.frame_type is None
-
 
 def test_state_variables_default_arrays_are_independent():
     state_1 = StateVariables()
@@ -162,7 +155,6 @@ def test_state_variables_stores_values():
         attitude=np.array([0.0, 0.0, 0.0, 1.0]),
         angular_velocity=np.array([0.1, 0.2, 0.3]),
         angular_acceleration=np.array([0.4, 0.5, 0.6]),
-        frame_type="inertial",
     )
 
     assert np.array_equal(
@@ -194,8 +186,6 @@ def test_state_variables_stores_values():
         state.angular_acceleration,
         [0.4, 0.5, 0.6],
     )
-
-    assert state.frame_type == "inertial"
 
 
 def test_navigation_output_defaults():
@@ -308,12 +298,12 @@ def test_spacecraft_data_defaults():
     )
 
     assert np.array_equal(
-        data.current_force_exerted,
+        data.exerted_data.force,
         np.zeros(3),
     )
 
     assert np.array_equal(
-        data.current_torque_exerted,
+        data.exerted_data.torque,
         np.zeros(3),
     )
 
@@ -328,13 +318,13 @@ def test_spacecraft_data_nested_defaults_are_independent():
     data_1.navigation_data.spacecraft_state.position[0] = 200.0
     data_1.guidance_data.state.position[0] = 300.0
     data_1.control_data.force[0] = 400.0
-    data_1.current_force_exerted[0] = 500.0
+    data_1.exerted_data.force[0] = 500.0
 
     assert data_2.true_state.position[0] == 0.0
     assert data_2.navigation_data.spacecraft_state.position[0] == 0.0
     assert data_2.guidance_data.state.position[0] == 0.0
     assert data_2.control_data.force[0] == 0.0
-    assert data_2.current_force_exerted[0] == 0.0
+    assert data_2.exerted_data.force[0] == 0.0
 
 
 def test_spacecraft_data_stores_values():

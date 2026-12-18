@@ -1,13 +1,9 @@
-[build-system]
-requires = ["setuptools>=61"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "argos-toolkit"
+name = "argos-gnc"
 version = "0.1.0"
 description = "ARGOS - Aerospace Research for GNC Operational Scenarios toolkit"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 
 authors = [
     { name = "Andres Rodriguez" }
@@ -32,30 +28,60 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Astronomy",
 ]
 
 dependencies = [
-    "numpy>=2.5",
-    "scipy>=1.18",
-    "matplotlib>=3.11",
-    "pandas>=3.0",
-    "psutil>=7.0",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "pandas>=2.0",
+    "psutil>=5.9",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+    "ruff>=0.8",
+]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.26",
 ]
 
 [project.urls]
 Homepage = "https://rodandres.github.io/"
-Repository = "https://github.com/rodandres/ARGOS-Toolkit"
-
-[tool.setuptools.packages.find]
-where = ["src"]
+Documentation = "https://rodandres.github.io/ARGOS-GNC-Toolkit/"
+Repository = "https://github.com/rodandres/ARGOS-GNC-Toolkit"
+Issues = "https://github.com/rodandres/ARGOS-GNC-Toolkit/issues"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+ignore = ["E501", "E741", "B027", "B905"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[build-system]
+requires = [
+    "scikit-build-core>=0.10",
+    "pybind11>=2.13",
+]
+build-backend = "scikit_build_core.build"
+
+[tool.scikit-build]
+wheel.packages = ["src/argos"]

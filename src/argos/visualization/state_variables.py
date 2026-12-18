@@ -1,11 +1,20 @@
-from pathlib import Path
 import json
+from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
-from argos.visualization.style import *
+from argos.visualization.style import (
+    ACCENT_COLOR,
+    AXES_BG,
+    DEFAULT_OUTPUT_DIR,
+    LINE_COLOR,
+    SECONDARY_COLOR,
+    TEXT_COLOR,
+    finalize_figure,
+    style_axes,
+    style_figure,
+)
 
 
 def plot_attitude_quaternions(
@@ -61,26 +70,20 @@ def plot_attitude_quaternions(
         spacecraft_names = [spacecraft_names]
 
     if not spacecraft_names:
-        raise ValueError(
-            "At least one spacecraft name must be provided."
-        )
+        raise ValueError("At least one spacecraft name must be provided.")
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -98,7 +101,6 @@ def plot_attitude_quaternions(
         unique_id = metadata["unique_id"]
 
     else:
-
         # SimulationHistoryMetadata instance
         data_file_path = metadata.data_file_path
         available_spacecrafts = metadata.spacecraft_names
@@ -110,14 +112,9 @@ def plot_attitude_quaternions(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         # Fallback:
         # data_file_path is something like:
         #
@@ -131,7 +128,6 @@ def plot_attitude_quaternions(
     # ------------------------------------------------------------------
 
     for spacecraft_name in spacecraft_names:
-
         if spacecraft_name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{spacecraft_name}' not found in "
@@ -176,20 +172,15 @@ def plot_attitude_quaternions(
     # ------------------------------------------------------------------
 
     for column, spacecraft_name in enumerate(spacecraft_names):
-
         # --------------------------------------------------------------
         # Load CSV
         # --------------------------------------------------------------
 
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
         data = pd.read_csv(csv_file)
@@ -200,17 +191,14 @@ def plot_attitude_quaternions(
 
         required_columns = [
             "t",
-
             "true_attitude_0",
             "true_attitude_1",
             "true_attitude_2",
             "true_attitude_3",
-
             "estimated_sc_attitude_0",
             "estimated_sc_attitude_1",
             "estimated_sc_attitude_2",
             "estimated_sc_attitude_3",
-
             "guidance_attitude_0",
             "guidance_attitude_1",
             "guidance_attitude_2",
@@ -218,15 +206,12 @@ def plot_attitude_quaternions(
         ]
 
         missing_columns = [
-            column_name
-            for column_name in required_columns
-            if column_name not in data.columns
+            column_name for column_name in required_columns if column_name not in data.columns
         ]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
         # --------------------------------------------------------------
@@ -274,7 +259,6 @@ def plot_attitude_quaternions(
         # --------------------------------------------------------------
 
         for i, label in enumerate(quaternion_labels):
-
             ax_true.plot(
                 t,
                 true_q[:, i],
@@ -317,7 +301,6 @@ def plot_attitude_quaternions(
         # --------------------------------------------------------------
 
         for i, label in enumerate(quaternion_labels):
-
             ax_navigation.plot(
                 t,
                 navigation_q[:, i],
@@ -366,9 +349,7 @@ def plot_attitude_quaternions(
         y=0.99,
     )
 
-    fig.tight_layout(
-        rect=[0, 0, 1, 0.96]
-    )
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
 
     # ------------------------------------------------------------------
     # Finalize
@@ -382,6 +363,7 @@ def plot_attitude_quaternions(
         filename=filename,
         dpi=dpi,
     )
+
 
 def plot_position(
     spacecraft_names: str | list[str],
@@ -437,26 +419,20 @@ def plot_position(
         spacecraft_names = [spacecraft_names]
 
     if not spacecraft_names:
-        raise ValueError(
-            "At least one spacecraft name must be provided."
-        )
+        raise ValueError("At least one spacecraft name must be provided.")
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -470,7 +446,6 @@ def plot_position(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -481,14 +456,9 @@ def plot_position(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -496,7 +466,6 @@ def plot_position(
     # ------------------------------------------------------------------
 
     for name in spacecraft_names:
-
         if name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{name}' not found in simulation "
@@ -537,20 +506,15 @@ def plot_position(
     # ------------------------------------------------------------------
 
     for column, spacecraft_name in enumerate(spacecraft_names):
-
         # --------------------------------------------------------------
         # Load CSV
         # --------------------------------------------------------------
 
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
         data = pd.read_csv(csv_file)
@@ -561,30 +525,24 @@ def plot_position(
 
         required_columns = [
             "t",
-
             "true_position_0",
             "true_position_1",
             "true_position_2",
-
             "estimated_sc_position_0",
             "estimated_sc_position_1",
             "estimated_sc_position_2",
-
             "guidance_position_0",
             "guidance_position_1",
             "guidance_position_2",
         ]
 
         missing_columns = [
-            column_name
-            for column_name in required_columns
-            if column_name not in data.columns
+            column_name for column_name in required_columns if column_name not in data.columns
         ]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
         # --------------------------------------------------------------
@@ -622,7 +580,6 @@ def plot_position(
         # --------------------------------------------------------------
 
         for i, label in enumerate(labels):
-
             ax = axes[i, column]
 
             ax.plot(
@@ -665,9 +622,7 @@ def plot_position(
                 facecolor=AXES_BG,
             )
 
-        axes[-1, column].set_xlabel(
-            "Time [s]"
-        )
+        axes[-1, column].set_xlabel("Time [s]")
 
     # ------------------------------------------------------------------
     # Figure title
@@ -679,9 +634,7 @@ def plot_position(
         y=0.99,
     )
 
-    fig.tight_layout(
-        rect=[0, 0, 1, 0.96]
-    )
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
 
     # ------------------------------------------------------------------
     # Finalize
@@ -695,6 +648,7 @@ def plot_position(
         filename=filename,
         dpi=dpi,
     )
+
 
 def plot_velocity(
     spacecraft_names: str | list[str],
@@ -750,26 +704,20 @@ def plot_velocity(
         spacecraft_names = [spacecraft_names]
 
     if not spacecraft_names:
-        raise ValueError(
-            "At least one spacecraft name must be provided."
-        )
+        raise ValueError("At least one spacecraft name must be provided.")
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -783,7 +731,6 @@ def plot_velocity(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -794,14 +741,9 @@ def plot_velocity(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -809,7 +751,6 @@ def plot_velocity(
     # ------------------------------------------------------------------
 
     for name in spacecraft_names:
-
         if name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{name}' not found in simulation "
@@ -850,20 +791,15 @@ def plot_velocity(
     # ------------------------------------------------------------------
 
     for column, spacecraft_name in enumerate(spacecraft_names):
-
         # --------------------------------------------------------------
         # Load CSV
         # --------------------------------------------------------------
 
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
         data = pd.read_csv(csv_file)
@@ -874,30 +810,24 @@ def plot_velocity(
 
         required_columns = [
             "t",
-
             "true_velocity_0",
             "true_velocity_1",
             "true_velocity_2",
-
             "estimated_sc_velocity_0",
             "estimated_sc_velocity_1",
             "estimated_sc_velocity_2",
-
             "guidance_velocity_0",
             "guidance_velocity_1",
             "guidance_velocity_2",
         ]
 
         missing_columns = [
-            column_name
-            for column_name in required_columns
-            if column_name not in data.columns
+            column_name for column_name in required_columns if column_name not in data.columns
         ]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
         # --------------------------------------------------------------
@@ -935,7 +865,6 @@ def plot_velocity(
         # --------------------------------------------------------------
 
         for i, label in enumerate(labels):
-
             ax = axes[i, column]
 
             ax.plot(
@@ -978,9 +907,7 @@ def plot_velocity(
                 facecolor=AXES_BG,
             )
 
-        axes[-1, column].set_xlabel(
-            "Time [s]"
-        )
+        axes[-1, column].set_xlabel("Time [s]")
 
     # ------------------------------------------------------------------
     # Figure title
@@ -992,9 +919,7 @@ def plot_velocity(
         y=0.99,
     )
 
-    fig.tight_layout(
-        rect=[0, 0, 1, 0.96]
-    )
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
 
     # ------------------------------------------------------------------
     # Finalize
@@ -1008,6 +933,7 @@ def plot_velocity(
         filename=filename,
         dpi=dpi,
     )
+
 
 def plot_angular_velocity(
     spacecraft_names: str | list[str],
@@ -1063,26 +989,20 @@ def plot_angular_velocity(
         spacecraft_names = [spacecraft_names]
 
     if not spacecraft_names:
-        raise ValueError(
-            "At least one spacecraft name must be provided."
-        )
+        raise ValueError("At least one spacecraft name must be provided.")
 
     # ------------------------------------------------------------------
     # Load metadata
     # ------------------------------------------------------------------
 
     if isinstance(metadata, (str, Path)):
-
         metadata_path = Path(metadata)
 
         if not metadata_path.exists():
-            raise FileNotFoundError(
-                f"Metadata file not found: '{metadata_path}'"
-            )
+            raise FileNotFoundError(f"Metadata file not found: '{metadata_path}'")
 
         with open(
             metadata_path,
-            "r",
             encoding="utf-8",
         ) as file:
             metadata = json.load(file)
@@ -1096,7 +1016,6 @@ def plot_angular_velocity(
         )
 
     else:
-
         unique_id = metadata.unique_id
         available_spacecrafts = metadata.spacecraft_names
         data_file_path = metadata.data_file_path
@@ -1107,14 +1026,9 @@ def plot_angular_velocity(
     # ------------------------------------------------------------------
 
     if csv_folder_path:
-
-        csv_directory = (
-            Path(csv_folder_path)
-            / f"simulation_{unique_id}"
-        )
+        csv_directory = Path(csv_folder_path) / f"simulation_{unique_id}"
 
     else:
-
         csv_directory = Path(data_file_path)
 
     # ------------------------------------------------------------------
@@ -1122,7 +1036,6 @@ def plot_angular_velocity(
     # ------------------------------------------------------------------
 
     for name in spacecraft_names:
-
         if name not in available_spacecrafts:
             raise KeyError(
                 f"Spacecraft '{name}' not found in simulation "
@@ -1163,20 +1076,15 @@ def plot_angular_velocity(
     # ------------------------------------------------------------------
 
     for column, spacecraft_name in enumerate(spacecraft_names):
-
         # --------------------------------------------------------------
         # Load CSV
         # --------------------------------------------------------------
 
-        csv_file = (
-            csv_directory
-            / f"{spacecraft_name}.csv"
-        )
+        csv_file = csv_directory / f"{spacecraft_name}.csv"
 
         if not csv_file.exists():
             raise FileNotFoundError(
-                f"CSV file for spacecraft '{spacecraft_name}' "
-                f"not found: '{csv_file}'"
+                f"CSV file for spacecraft '{spacecraft_name}' not found: '{csv_file}'"
             )
 
         data = pd.read_csv(csv_file)
@@ -1187,30 +1095,24 @@ def plot_angular_velocity(
 
         required_columns = [
             "t",
-
             "true_angular_velocity_0",
             "true_angular_velocity_1",
             "true_angular_velocity_2",
-
             "estimated_sc_angular_velocity_0",
             "estimated_sc_angular_velocity_1",
             "estimated_sc_angular_velocity_2",
-
             "guidance_angular_velocity_0",
             "guidance_angular_velocity_1",
             "guidance_angular_velocity_2",
         ]
 
         missing_columns = [
-            column_name
-            for column_name in required_columns
-            if column_name not in data.columns
+            column_name for column_name in required_columns if column_name not in data.columns
         ]
 
         if missing_columns:
             raise ValueError(
-                f"CSV file '{csv_file}' is missing required "
-                f"columns: {missing_columns}"
+                f"CSV file '{csv_file}' is missing required columns: {missing_columns}"
             )
 
         # --------------------------------------------------------------
@@ -1248,7 +1150,6 @@ def plot_angular_velocity(
         # --------------------------------------------------------------
 
         for i, label in enumerate(labels):
-
             ax = axes[i, column]
 
             ax.plot(
@@ -1291,9 +1192,7 @@ def plot_angular_velocity(
                 facecolor=AXES_BG,
             )
 
-        axes[-1, column].set_xlabel(
-            "Time [s]"
-        )
+        axes[-1, column].set_xlabel("Time [s]")
 
     # ------------------------------------------------------------------
     # Figure title
@@ -1305,9 +1204,7 @@ def plot_angular_velocity(
         y=0.99,
     )
 
-    fig.tight_layout(
-        rect=[0, 0, 1, 0.96]
-    )
+    fig.tight_layout(rect=[0, 0, 1, 0.96])
 
     # ------------------------------------------------------------------
     # Finalize

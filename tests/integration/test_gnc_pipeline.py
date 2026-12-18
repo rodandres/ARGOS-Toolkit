@@ -1,23 +1,20 @@
 import numpy as np
 
+from argos.actuators.RCS import RCSThruster
+from argos.controllers.basic_laws import MultiRCSAllocator
+from argos.controllers.classic_controllers import PDController
+from argos.core.mission_manager import MissionManager
 from argos.core.simulation import Simulation
 from argos.core.spacecraft import Spacecraft
-from argos.core.mission_manager import MissionManager
-
+from argos.environments.environments import ClassicalEnvironment
+from argos.frames.frames import ECI_frame
 from argos.general.dataclasses import MissionPhase
-
-from argos.enviroments.environments import ClassicalEnvironment
-
+from argos.guidance.basic_laws import ConstantReferenceGuidance
+from argos.navigation.basic_laws import IdealNavigation
 from argos.propagators.native_propagator import (
     NativeTranslationalPropagator,
 )
-
 from argos.sensors.generic_sensor import AbsoluteSensor
-from argos.navigation.basic_laws import IdealNavigation
-from argos.guidance.basic_laws import ConstantReferenceGuidance
-from argos.controllers.classic_controllers import PDController
-from argos.controllers.basic_laws import MultiRCSAllocator
-from argos.actuators.RCS import RCSThruster
 
 
 def create_gnc_simulation(tmp_path, max_sim_time=1.0):
@@ -32,7 +29,7 @@ def create_gnc_simulation(tmp_path, max_sim_time=1.0):
 
 def create_gnc_spacecraft(simulation):
     translational_propagator = NativeTranslationalPropagator(
-        dynamics="NEWTON",
+        propagation_frame=ECI_frame,
     )
 
     sensor = AbsoluteSensor(
@@ -92,19 +89,26 @@ def create_gnc_spacecraft(simulation):
 
     # Must exist before Spacecraft initialization because the mission
     # manager can record the initial transition.
-    simulation.simulation_data.simulation_history.add_spacecraft_history(
-        name
-    )
+    simulation.simulation_data.simulation_history.add_spacecraft_history(name)
 
     spacecraft = Spacecraft(
         name=name,
         mass=1.0,
         initial_state=np.array(
             [
-                0.0, 0.0, 0.0,       # position
-                0.0, 0.0, 0.0,       # velocity
-                0.0, 0.0, 0.0, 1.0, # attitude
-                0.0, 0.0, 0.0,       # angular velocity
+                0.0,
+                0.0,
+                0.0,  # position
+                0.0,
+                0.0,
+                0.0,  # velocity
+                0.0,
+                0.0,
+                0.0,
+                1.0,  # attitude
+                0.0,
+                0.0,
+                0.0,  # angular velocity
             ]
         ),
         inertia_tensor=np.eye(3),
@@ -119,70 +123,6 @@ def create_gnc_spacecraft(simulation):
     return spacecraft
 
 
-def test_gnc_pipeline_produces_guidance_output(tmp_path):
-    simulation = create_gnc_simulation(tmp_path)
-    spacecraft = create_gnc_spacecraft(simulation)
-
-    simulation.simulate()
-
-    guidance = spacecraft.spacecraft_data.guidance_data
-
-    np.testing.assert_allclose(
-        guidance.state.position,
-        np.array([10.0, 0.0, 0.0]),
-    )
-
-    np.testing.assert_allclose(
-        guidance.state.velocity,
-        np.zeros(3),
-    )
-
-
-def test_gnc_pipeline_generates_control_command(tmp_path):
-    simulation = create_gnc_simulation(tmp_path)
-    spacecraft = create_gnc_spacecraft(simulation)
-
-    simulation.simulate()
-
-    control = spacecraft.spacecraft_data.control_data
-
-    assert control.force.shape == (3,)
-    assert control.torque.shape == (3,)
-    assert np.linalg.norm(control.force) > 0.0
-
-
-def test_gnc_pipeline_exerts_translational_force(tmp_path):
-    simulation = create_gnc_simulation(tmp_path)
-    spacecraft = create_gnc_spacecraft(simulation)
-
-    simulation.simulate()
-
-    force = spacecraft.spacecraft_data.current_force_exerted
-
-    assert force.shape == (3,)
-    assert np.linalg.norm(force) > 0.0
-
-
-def test_gnc_pipeline_changes_spacecraft_velocity(tmp_path):
-    simulation = create_gnc_simulation(
-        tmp_path,
-        max_sim_time=1.0,
-    )
-
-    spacecraft = create_gnc_spacecraft(simulation)
-
-    initial_velocity = (
-        spacecraft.spacecraft_data.true_state.velocity.copy()
-    )
-
-    simulation.simulate()
-
-    final_velocity = (
-        spacecraft.spacecraft_data.true_state.velocity.copy()
-    )
-
-    assert final_velocity[0] > initial_velocity[0]
-
 def test_gnc_pipeline_navigation_tracks_spacecraft(tmp_path):
     """
     Navigation estimates remain consistent with the spacecraft state.
@@ -195,15 +135,9 @@ def test_gnc_pipeline_navigation_tracks_spacecraft(tmp_path):
     navigation = spacecraft.spacecraft_data.navigation_data
     true_state = spacecraft.spacecraft_data.true_state
 
-    position_error = (
-        navigation.spacecraft_state.position
-        - true_state.position
-    )
+    position_error = navigation.spacecraft_state.position - true_state.position
 
-    velocity_error = (
-        navigation.spacecraft_state.velocity
-        - true_state.velocity
-    )
+    velocity_error = navigation.spacecraft_state.velocity - true_state.velocity
 
     assert np.linalg.norm(position_error) < 0.2
     assert np.linalg.norm(velocity_error) < 0.2
@@ -257,7 +191,7 @@ def test_gnc_pipeline_exerts_translational_force(tmp_path):
 
     simulation.simulate()
 
-    force = spacecraft.spacecraft_data.current_force_exerted
+    force = spacecraft.spacecraft_data.exerted_data.force
 
     assert force.shape == (3,)
     assert np.linalg.norm(force) > 0.0
@@ -274,14 +208,10 @@ def test_gnc_pipeline_changes_spacecraft_velocity(tmp_path):
 
     spacecraft = create_gnc_spacecraft(simulation)
 
-    initial_velocity = (
-        spacecraft.spacecraft_data.true_state.velocity.copy()
-    )
+    initial_velocity = spacecraft.spacecraft_data.true_state.velocity.copy()
 
     simulation.simulate()
 
-    final_velocity = (
-        spacecraft.spacecraft_data.true_state.velocity.copy()
-    )
+    final_velocity = spacecraft.spacecraft_data.true_state.velocity.copy()
 
     assert final_velocity[0] > initial_velocity[0]

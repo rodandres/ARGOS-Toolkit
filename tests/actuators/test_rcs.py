@@ -3,13 +3,12 @@ import pytest
 
 from argos.actuators.RCS import RCSThruster
 
-
 # ============================================================================
 # Initialization
 # ============================================================================
 
-class TestRCSThrusterInitialization:
 
+class TestRCSThrusterInitialization:
     def test_default_initialization(self):
         thruster = RCSThruster(nominal_thrust=10.0)
 
@@ -95,8 +94,8 @@ class TestRCSThrusterInitialization:
 # Commands
 # ============================================================================
 
-class TestRCSThrusterCommands:
 
+class TestRCSThrusterCommands:
     def test_command_must_be_scalar(self):
         thruster = RCSThruster(nominal_thrust=10.0)
 
@@ -140,8 +139,8 @@ class TestRCSThrusterCommands:
 # PWM command computation
 # ============================================================================
 
-class TestRCSThrusterPWMCommand:
 
+class TestRCSThrusterPWMCommand:
     def test_zero_command_produces_zero_on_time(self):
         thruster = RCSThruster(
             nominal_thrust=10.0,
@@ -222,8 +221,8 @@ class TestRCSThrusterPWMCommand:
 # The first update establishes command_time.
 # ============================================================================
 
-class TestRCSThrusterPWMTiming:
 
+class TestRCSThrusterPWMTiming:
     def test_first_update_starts_pwm_window(self):
         thruster = RCSThruster(
             nominal_thrust=10.0,
@@ -351,8 +350,8 @@ class TestRCSThrusterPWMTiming:
 # PWM behavior when integrated with repeated simulation cycles
 # ============================================================================
 
-class TestRCSThrusterPWMSimulationFlow:
 
+class TestRCSThrusterPWMSimulationFlow:
     def test_command_and_update_in_same_simulation_cycle(self):
         """
         Reproduce the actual Spacecraft flow:
@@ -445,8 +444,8 @@ class TestRCSThrusterPWMSimulationFlow:
 # Force
 # ============================================================================
 
-class TestRCSThrusterForce:
 
+class TestRCSThrusterForce:
     @pytest.mark.parametrize(
         "direction",
         [
@@ -504,8 +503,8 @@ class TestRCSThrusterForce:
 # Torque
 # ============================================================================
 
-class TestRCSThrusterTorque:
 
+class TestRCSThrusterTorque:
     def test_torque_is_cross_product_of_position_and_force(self):
         position = np.array([0.0, 1.0, 0.0])
 
@@ -565,8 +564,8 @@ class TestRCSThrusterTorque:
 # Torque override
 # ============================================================================
 
-class TestRCSThrusterTorqueOverride:
 
+class TestRCSThrusterTorqueOverride:
     def test_override_torque_is_used_when_enabled(self):
         thruster = RCSThruster(
             nominal_thrust=10.0,
@@ -585,7 +584,7 @@ class TestRCSThrusterTorqueOverride:
 
         np.testing.assert_allclose(output.force, expected_force)
         np.testing.assert_allclose(output.torque, expected_torque)
-        
+
     def test_override_torque_does_not_change_force(self):
         thruster = RCSThruster(
             nominal_thrust=10.0,
@@ -631,8 +630,8 @@ class TestRCSThrusterTorqueOverride:
 # Bang-bang mode
 # ============================================================================
 
-class TestRCSThrusterBangBang:
 
+class TestRCSThrusterBangBang:
     def test_bangbang_below_threshold_is_inactive(self):
         thruster = RCSThruster(
             nominal_thrust=10.0,
@@ -731,8 +730,8 @@ class TestRCSThrusterBangBang:
 # Update behavior
 # ============================================================================
 
-class TestRCSThrusterUpdate:
 
+class TestRCSThrusterUpdate:
     def test_update_without_command_produces_zero_output(self):
         thruster = RCSThruster(nominal_thrust=10.0)
 
@@ -764,8 +763,8 @@ class TestRCSThrusterUpdate:
 # Output
 # ============================================================================
 
-class TestRCSThrusterOutput:
 
+class TestRCSThrusterOutput:
     def test_get_output_returns_actuator_output(self):
         thruster = RCSThruster(nominal_thrust=10.0)
 
@@ -804,8 +803,8 @@ class TestRCSThrusterOutput:
 # Information display
 # ============================================================================
 
-class TestRCSThrusterInformation:
 
+class TestRCSThrusterInformation:
     def test_print_information(self, capsys):
         thruster = RCSThruster(
             nominal_thrust=10.0,

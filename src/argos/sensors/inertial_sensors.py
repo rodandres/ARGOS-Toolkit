@@ -1,8 +1,24 @@
-import numpy as np
-from argos.sensors.sensor_base import SensorBase
-from argos.general_tools import _as_3d_array
+from __future__ import annotations
 
-from argos.sensors.error_models import *
+import warnings
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from argos.frames.frames import BODY_frame, NONE_frame
+from argos.general_tools import _as_3d_array
+from argos.sensors.error_models import (
+    Bias,
+    Quantization,
+    RandomWalk,
+    Saturation,
+    WhiteNoise,
+)
+from argos.sensors.sensor_base import SensorBase
+
+if TYPE_CHECKING:
+    pass
+
 
 class Accelerometer(SensorBase):
     """
@@ -11,6 +27,12 @@ class Accelerometer(SensorBase):
     The accelerometer computes specific force, transforms it from the
     inertial frame to the sensor frame, and applies the configured bias,
     white-noise, random-walk, saturation, and quantization models.
+
+    NOTE: The current accelerometer implementation assumes that the angular velocity
+    and angular acceleration provided by the propagation state correspond to the
+    body's rotation relative to an inertial frame. It does not explicitly account
+    for the corrections required if these quantities are defined relative to a
+    non-inertial propagation frame.
 
     Parameters
     ----------
@@ -35,26 +57,29 @@ class Accelerometer(SensorBase):
     verbose : bool, optional
         If True, print sensor information during initialization.
     """
-    def __init__(self,
-                 position: np.ndarray | float = 0.0,
-                 rotation: np.ndarray | float = 0.0,
-                 bias: np.ndarray | float = 0.0,                 
-                 noise_std: np.ndarray | float = 0.0,
-                 random_walk_std: np.ndarray | float = 0.0,
-                 sample_rate_freq: float = 100.0,
-                 saturation_limit: np.ndarray | float = np.inf,
-                 quantization_bits: int | None = 16,
-                 name: str = None,
-                 verbose: bool = False):
-                
+
+    def __init__(
+        self,
+        position: np.ndarray | float = 0.0,
+        rotation: np.ndarray | float = 0.0,
+        bias: np.ndarray | float = 0.0,
+        noise_std: np.ndarray | float = 0.0,
+        random_walk_std: np.ndarray | float = 0.0,
+        sample_rate_freq: float = 100.0,
+        saturation_limit: np.ndarray | float = np.inf,
+        quantization_bits: int | None = 16,
+        name: str = None,
+        verbose: bool = False,
+    ):
+
         error_models = (
             Bias(_as_3d_array(bias, "bias")),
             WhiteNoise(_as_3d_array(noise_std, "noise_std")),
             RandomWalk(_as_3d_array(random_walk_std, "random_walk_std")),
             Saturation(_as_3d_array(saturation_limit, "saturation_limit")),
             Quantization(_as_3d_array(saturation_limit, "saturation_limit"), quantization_bits),
-            )
-        
+        )
+
         super().__init__(
             type="Accelerometer",
             position=position,
@@ -62,92 +87,100 @@ class Accelerometer(SensorBase):
             sample_rate_freq=sample_rate_freq,
             error_models=error_models,
             name=name,
-            verbose=verbose)        
+            verbose=verbose,
+        )
 
-    def compute_specific_accel(self, spacecraft_data, simulation_data) -> np.ndarray:
+    def compute_specific_accel(self) -> np.ndarray:
         """
-        Compute the specific acceleration measured by the accelerometer.
+        Compute the specific acceleration measured in the body frame.
 
-        Specific acceleration is computed as spacecraft acceleration minus the
-        gravitational acceleration provided by the simulation.
-
-        Parameters
-        ----------
-        spacecraft_data : SpacecraftData
-            Current spacecraft state.
-        simulation_data : SimulationData
-            Current simulation data containing gravitational acceleration.
+        Specific acceleration is computed based on exerted forces from actuators and
+        perturbations.
 
         Returns
         -------
         np.ndarray, shape (3,)
             Specific acceleration [m/s²].
         """
-        spacecraft_accel = spacecraft_data.true_accel
-        gravity_accel = simulation_data.gravity_accel
 
-        specific_accel = spacecraft_accel - gravity_accel
-        return specific_accel
-    
-    def transform_to_sensor_frame(
-        self,
-        accel,
-        spacecraft_data,
-        simulation_data,
-    ) -> np.ndarray:
-        """
-        Transform an acceleration vector into the accelerometer frame.
+        exerted_data = self.spacecraft_data.exerted_data
+        exerted_force = exerted_data.force
+        exerted_frame = exerted_data.frame
 
-        The transformation accounts for the spacecraft attitude and the
-        accelerometer position relative to the spacecraft center of mass.
+        perturbation_data = self.spacecraft_data.perturbation_data
+        perturbation_force = perturbation_data.force
+        perturbation_frame = perturbation_data.frame
 
-        Parameters
-        ----------
-        accel : np.ndarray, shape (3,)
-            Acceleration vector in the inertial frame [m/s²].
-        spacecraft_data : SpacecraftData
-            Current spacecraft rotational state.
-        simulation_data : SimulationData
-            Current simulation data containing the inertial-to-body DCM.
+        # Transform to body frame:
+        exerted_force_body_frame = self.spacecraft_transform_manager.transform_vector(
+            exerted_force, exerted_frame, BODY_frame
+        )
+        perturbation_force_body_frame = self.spacecraft_transform_manager.transform_vector(
+            perturbation_force, perturbation_frame, BODY_frame
+        )
 
-        Returns
-        -------
-        np.ndarray, shape (3,)
-            Acceleration expressed in the sensor frame [m/s²].
-        """
-        
-        # Correction of the accel in the inertial frame to the body frame
-        accel_body = simulation_data.DCM_inertial_to_body @ accel
+        # Compute specific acceleration in the body frame
+        sc_mass = self.parent_spacecraft.mass
 
-        # Correction of the accel in the body frame to the sensor frame
-        accel_body += (np.cross(spacecraft_data.true_alpha, self.position) + np.cross(spacecraft_data.true_omega, np.cross(spacecraft_data.true_omega, self.position)))
-        
+        if sc_mass <= 0:
+            warnings.warn(
+                f"Spacecraft mass is non-positive ({sc_mass} kg). "
+                "Specific acceleration will be set to zero.",
+                stacklevel=2,
+            )
+            return np.zeros(3)
 
-        return self.DCM_sensor_to_body.T @ accel_body
-            
+        specific_accel_in_body = (
+            exerted_force_body_frame + perturbation_force_body_frame
+        ) / sc_mass
+
+        return specific_accel_in_body
+
     def get_ideal_measurement(
         self,
-        spacecraft_data,
-        simulation_data,
     ) -> np.ndarray:
         """
         Compute the ideal accelerometer measurement.
-
-        Parameters
-        ----------
-        spacecraft_data : SpacecraftData
-            Current spacecraft state.
-        simulation_data : SimulationData
-            Current simulation data.
 
         Returns
         -------
         np.ndarray, shape (3,)
             Specific acceleration expressed in the sensor frame [m/s²].
         """
-        specific_accel = self.compute_specific_accel(spacecraft_data, simulation_data)
-        corrected_accel = self.transform_to_sensor_frame(specific_accel, spacecraft_data, simulation_data)
+        specific_accel_in_body = self.compute_specific_accel()
+
+        # Transform the specific acceleration from the body frame to the sensor frame
+        true_state_data = self.spacecraft_data.true_state
+        rotational_propagation_frame = true_state_data.rotational_frame
+
+        if rotational_propagation_frame != NONE_frame:
+            # Transform specific acceleration from the propagation frame to the body frame
+            omega_body = self.spacecraft_transform_manager.transform_vector(
+                self.spacecraft_data.true_state.angular_velocity,
+                rotational_propagation_frame,
+                BODY_frame,
+            )
+            alpha_body = self.spacecraft_transform_manager.transform_vector(
+                self.spacecraft_data.true_state.angular_acceleration,
+                rotational_propagation_frame,
+                BODY_frame,
+            )
+
+            tangential_accel_body = np.cross(alpha_body, self.position)
+            centripetal_accel_body = np.cross(omega_body, np.cross(omega_body, self.position))
+
+            specific_accel_in_body_from_propagation = (
+                specific_accel_in_body + tangential_accel_body + centripetal_accel_body
+            )
+        else:
+            specific_accel_in_body_from_propagation = specific_accel_in_body
+
+        corrected_accel = self.spacecraft_transform_manager.transform_vector(
+            specific_accel_in_body_from_propagation, BODY_frame, self.frame
+        )
+
         return corrected_accel
+
 
 class Gyroscope(SensorBase):
     """
@@ -180,17 +213,20 @@ class Gyroscope(SensorBase):
     verbose : bool, optional
         If True, print sensor information during initialization.
     """
-    def __init__(self,
-                 position: np.ndarray | float = 0.0,
-                 rotation: np.ndarray | float = 0.0,
-                 bias: np.ndarray | float = 0.0,                 
-                 noise_std: np.ndarray | float = 0.0,
-                 random_walk_std: np.ndarray | float = 0.0,
-                 sample_rate_freq: float = 100.0,
-                 saturation_limit: np.ndarray | float = np.inf,
-                 quantization_bits: int = 16,
-                 name: str = None,
-                 verbose: bool = False):                
+
+    def __init__(
+        self,
+        position: np.ndarray | float = 0.0,
+        rotation: np.ndarray | float = 0.0,
+        bias: np.ndarray | float = 0.0,
+        noise_std: np.ndarray | float = 0.0,
+        random_walk_std: np.ndarray | float = 0.0,
+        sample_rate_freq: float = 100.0,
+        saturation_limit: np.ndarray | float = np.inf,
+        quantization_bits: int = 16,
+        name: str = None,
+        verbose: bool = False,
+    ):
 
         error_models = (
             Bias(_as_3d_array(bias, "bias")),
@@ -198,8 +234,8 @@ class Gyroscope(SensorBase):
             RandomWalk(_as_3d_array(random_walk_std, "random_walk_std")),
             Saturation(_as_3d_array(saturation_limit, "saturation_limit")),
             Quantization(_as_3d_array(saturation_limit, "saturation_limit"), quantization_bits),
-            )
-        
+        )
+
         super().__init__(
             type="Gyroscope",
             position=position,
@@ -207,48 +243,29 @@ class Gyroscope(SensorBase):
             sample_rate_freq=sample_rate_freq,
             error_models=error_models,
             name=name,
-            verbose=verbose)
+            verbose=verbose,
+        )
 
-    def transform_to_sensor_frame(self, gyro, simulation_data) -> np.ndarray:
-        """
-        Transform angular velocity into the gyroscope frame.
-
-        Parameters
-        ----------
-        gyro : np.ndarray, shape (3,)
-            Angular velocity in the inertial frame [rad/s].
-        simulation_data : SimulationData
-            Current simulation data containing the inertial-to-body DCM.
-
-        Returns
-        -------
-        np.ndarray, shape (3,)
-            Angular velocity expressed in the sensor frame [rad/s].
-        """
-        # Correction of the gyro in the inertial frame to the body frame
-        gyro_body = simulation_data.DCM_inertial_to_body @ gyro        
-    
-        return self.DCM_sensor_to_body.T @ gyro_body
-
-    def get_ideal_measurement(
-        self,
-        spacecraft_data,
-        simulation_data,
-    ) -> np.ndarray:
+    def get_ideal_measurement(self) -> np.ndarray:
         """
         Compute the ideal gyroscope measurement.
-
-        Parameters
-        ----------
-        spacecraft_data : SpacecraftData
-            Current spacecraft state.
-        simulation_data : SimulationData
-            Current simulation data.
 
         Returns
         -------
         np.ndarray, shape (3,)
             Spacecraft angular velocity expressed in the sensor frame [rad/s].
         """
-        # Gyroscope ideally measures the angular velocity of the spacecraft in the body frame
-        return self.transform_to_sensor_frame(spacecraft_data.true_omega, simulation_data)
+
+        true_state = self.spacecraft_data.true_state
+        rotational_frame = true_state.rotational_frame
+
+        if rotational_frame == NONE_frame:
+            return np.zeros(3)
+
+        omega_sensor = self.spacecraft_transform_manager.transform_vector(
+            true_state.angular_velocity,
+            rotational_frame,
+            self.frame,
+        )
+
+        return omega_sensor

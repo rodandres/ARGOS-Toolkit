@@ -1,3 +1,5 @@
+<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">argos.general</span></span>
+
 # General
 
 ## Benchmark Utilities

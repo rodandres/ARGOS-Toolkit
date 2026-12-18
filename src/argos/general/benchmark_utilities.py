@@ -1,7 +1,8 @@
 import os
-import time
-import psutil
 import threading
+import time
+
+import psutil
 
 
 def benchmark(func, *args, **kwargs):
@@ -71,28 +72,22 @@ def benchmark(func, *args, **kwargs):
     # Cálculos
     tiempo = fin - inicio
 
-    cpu = (
-        (cpu_final.user - cpu_inicial.user) +
-        (cpu_final.system - cpu_inicial.system)
-    )
+    cpu = (cpu_final.user - cpu_inicial.user) + (cpu_final.system - cpu_inicial.system)
 
     stats = {
-            "resultado": resultado,
-            "tiempo_s": tiempo,
-            "tiempo_ms": tiempo * 1000,
-            "cpu_s": cpu,
-            "cpu_ms": cpu * 1000,
-            "ram_inicial_mb": ram_inicial / 1024**2,
-            "ram_final_mb": ram_final / 1024**2,
-            "ram_maxima_mb": ram_maxima / 1024**2,
-            "ram_incremento_mb": (ram_final - ram_inicial) / 1024**2,
-        }
+        "resultado": resultado,
+        "tiempo_s": tiempo,
+        "tiempo_ms": tiempo * 1000,
+        "cpu_s": cpu,
+        "cpu_ms": cpu * 1000,
+        "ram_inicial_mb": ram_inicial / 1024**2,
+        "ram_final_mb": ram_final / 1024**2,
+        "ram_maxima_mb": ram_maxima / 1024**2,
+        "ram_incremento_mb": (ram_final - ram_inicial) / 1024**2,
+    }
 
     print(f"Tiempo:       {stats['tiempo_ms']:.2f} ms")
     print(f"CPU:          {stats['cpu_ms']:.2f} ms")
     print(f"RAM inicial:  {stats['ram_inicial_mb']:.2f} MB")
     print(f"RAM máxima:   {stats['ram_maxima_mb']:.2f} MB")
     print(f"RAM final:    {stats['ram_final_mb']:.2f} MB")
-
-
-    

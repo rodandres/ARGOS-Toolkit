@@ -1,8 +1,14 @@
+<span class="argos-kicker">API REFERENCE <span class="argos-kicker-sep">&middot;</span> <span class="argos-kicker-sub">argos.solvers</span></span>
+
 # Solvers
 
-## Rk45
+## RK45
 
 ::: argos.solvers.RK45
+
+## Solver Statistics
+
+::: argos.solvers.solver_statistics
 
 ## Solver Utilities
 
