@@ -1,19 +1,17 @@
 import numpy as np
 import pytest
 
+from argos.propagators.dynamic_models import (
+    cr3bp,
+    newton,
+    quaternion_dynamics,
+    rel2bp,
+)
 from argos.propagators.native_propagator import (
+    SUPPORTED_DYNAMICS,
     NativeRotationalPropagator,
     NativeTranslationalPropagator,
-    SUPPORTED_DYNAMICS,
 )
-
-from argos.propagators.dynamic_models import (
-    quaternion_dynamics,
-    cr3bp,
-    rel2bp,
-    newton,
-)
-
 
 # ============================================================================
 # NativeTranslationalPropagator - initialization
@@ -374,8 +372,6 @@ def test_rotational_propagator_custom_integration_method():
 
 
 def test_quaternion_dynamics_with_zero_angular_velocity():
-    propagator = NativeRotationalPropagator()
-
     inertia = np.diag([10.0, 20.0, 30.0])
     inverse_inertia = np.linalg.inv(inertia)
 
@@ -397,8 +393,6 @@ def test_quaternion_dynamics_with_zero_angular_velocity():
 
 
 def test_quaternion_dynamics_with_applied_torque():
-    propagator = NativeRotationalPropagator()
-
     inertia = np.diag([10.0, 20.0, 30.0])
     inverse_inertia = np.linalg.inv(inertia)
 
@@ -445,8 +439,6 @@ def test_quaternion_dynamics_with_applied_torque():
 
 
 def test_quaternion_dynamics_with_disturbance_torque():
-    propagator = NativeRotationalPropagator()
-
     inertia = np.diag([10.0, 20.0, 30.0])
     inverse_inertia = np.linalg.inv(inertia)
 
@@ -488,8 +480,6 @@ def test_quaternion_dynamics_with_disturbance_torque():
 
 
 def test_quaternion_dynamics_includes_gyroscopic_term():
-    propagator = NativeRotationalPropagator()
-
     inertia = np.diag([2.0, 3.0, 4.0])
     inverse_inertia = np.linalg.inv(inertia)
 
@@ -511,12 +501,9 @@ def test_quaternion_dynamics_includes_gyroscopic_term():
         np.zeros(3),
     )
 
-    expected_angular_acceleration = (
-        -inverse_inertia
-        @ np.cross(
-            angular_velocity,
-            inertia @ angular_velocity,
-        )
+    expected_angular_acceleration = -inverse_inertia @ np.cross(
+        angular_velocity,
+        inertia @ angular_velocity,
     )
 
     assert np.allclose(
@@ -526,8 +513,6 @@ def test_quaternion_dynamics_includes_gyroscopic_term():
 
 
 def test_quaternion_dynamics_normalizes_quaternion():
-    propagator = NativeRotationalPropagator()
-
     inertia = np.eye(3)
     inverse_inertia = np.eye(3)
 

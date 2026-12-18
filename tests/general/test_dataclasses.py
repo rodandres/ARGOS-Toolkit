@@ -61,7 +61,7 @@ def test_simulation_data_defaults():
     assert simulation_data.tick == 0
     assert simulation_data.verbose is False
 
-    assert simulation_data.simulation_history is None    
+    assert simulation_data.simulation_history is None
 
 
 def test_simulation_data_stores_configuration():
@@ -131,7 +131,7 @@ def test_state_variables_defaults():
     assert np.array_equal(
         state.angular_acceleration,
         np.zeros(3),
-    )    
+    )
 
 
 def test_state_variables_default_arrays_are_independent():
@@ -154,7 +154,7 @@ def test_state_variables_stores_values():
         acceleration=np.array([7.0, 8.0, 9.0]),
         attitude=np.array([0.0, 0.0, 0.0, 1.0]),
         angular_velocity=np.array([0.1, 0.2, 0.3]),
-        angular_acceleration=np.array([0.4, 0.5, 0.6]),        
+        angular_acceleration=np.array([0.4, 0.5, 0.6]),
     )
 
     assert np.array_equal(
@@ -185,7 +185,7 @@ def test_state_variables_stores_values():
     assert np.array_equal(
         state.angular_acceleration,
         [0.4, 0.5, 0.6],
-    )    
+    )
 
 
 def test_navigation_output_defaults():

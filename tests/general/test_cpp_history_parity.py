@@ -1,14 +1,12 @@
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from argos.frames.frames import BODY_frame, CR3BP_ROTATING_frame, ECI_frame, NONE_frame
 from argos.frames.frames_base import Frame
 from argos.general.data_save import (
     SimulationHistory,
     SpacecraftHistory,
-    save_simulation_history_csv,
 )
 from argos.general.dataclasses import SpacecraftData
 from argos.general_tools import get_state_at
@@ -21,7 +19,9 @@ def _make_sample_data(step: int, frames_cycle: bool = True) -> SpacecraftData:
 
     data.true_state.position = np.array([1.0 + step, 2.0 + step, 3.0 + step], dtype=np.float64)
     data.true_state.velocity = np.array([0.1 * step, -0.2 * step, 0.3 * step], dtype=np.float64)
-    data.true_state.acceleration = np.array([1e-3 * step, 2e-3 * step, -3e-3 * step], dtype=np.float64)
+    data.true_state.acceleration = np.array(
+        [1e-3 * step, 2e-3 * step, -3e-3 * step], dtype=np.float64
+    )
     q = np.array([0.1 * step, 0.2, -0.1, 1.0], dtype=np.float64)
     data.true_state.attitude = q / np.linalg.norm(q)
     data.true_state.angular_velocity = np.array([0.01 * step, -0.02, 0.03], dtype=np.float64)
@@ -39,7 +39,9 @@ def _make_sample_data(step: int, frames_cycle: bool = True) -> SpacecraftData:
     data.navigation_data.spacecraft_state.acceleration = data.true_state.acceleration * 0.5
     data.navigation_data.spacecraft_state.attitude = data.true_state.attitude.copy()
     data.navigation_data.spacecraft_state.angular_velocity = data.true_state.angular_velocity + 1e-4
-    data.navigation_data.spacecraft_state.angular_acceleration = data.true_state.angular_acceleration.copy()
+    data.navigation_data.spacecraft_state.angular_acceleration = (
+        data.true_state.angular_acceleration.copy()
+    )
     data.navigation_data.spacecraft_state.translational_frame = CR3BP_ROTATING_frame
     data.navigation_data.spacecraft_state.rotational_frame = BODY_frame
 
@@ -72,8 +74,18 @@ def test_split_recording_matches_record_all_npz_and_csv(tmp_path):
     csv_full = tmp_path / "csv_full"
     csv_split = tmp_path / "csv_split"
 
-    h_full = SimulationHistory(chunk_size=4, data_file_path=str(dir_full), auto_convert_to_csv=True, csv_folder_path=str(csv_full))
-    h_split = SimulationHistory(chunk_size=4, data_file_path=str(dir_split), auto_convert_to_csv=True, csv_folder_path=str(csv_split))
+    h_full = SimulationHistory(
+        chunk_size=4,
+        data_file_path=str(dir_full),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_full),
+    )
+    h_split = SimulationHistory(
+        chunk_size=4,
+        data_file_path=str(dir_split),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_split),
+    )
     h_full.add_spacecraft_history("Chaser")
     h_split.add_spacecraft_history("Chaser")
 
@@ -97,8 +109,12 @@ def test_split_recording_matches_record_all_npz_and_csv(tmp_path):
                 assert d1[key].dtype == d2[key].dtype, f"dtype mismatch on {key} chunk {c}"
                 assert np.array_equal(d1[key], d2[key]), f"value mismatch on {key} chunk {c}"
 
-    csv1 = (csv_full / f"simulation_{meta_full.unique_id}" / "Chaser.csv").read_text(encoding="utf-8")
-    csv2 = (csv_split / f"simulation_{meta_split.unique_id}" / "Chaser.csv").read_text(encoding="utf-8")
+    csv1 = (csv_full / f"simulation_{meta_full.unique_id}" / "Chaser.csv").read_text(
+        encoding="utf-8"
+    )
+    csv2 = (csv_split / f"simulation_{meta_split.unique_id}" / "Chaser.csv").read_text(
+        encoding="utf-8"
+    )
     assert csv1 == csv2
 
 
@@ -108,8 +124,18 @@ def test_static_rest_mode_produces_bit_identical_npz_and_csv(tmp_path):
     csv_norm = tmp_path / "csv_norm"
     csv_stat = tmp_path / "csv_stat"
 
-    h_norm = SimulationHistory(chunk_size=5, data_file_path=str(dir_norm), auto_convert_to_csv=True, csv_folder_path=str(csv_norm))
-    h_stat = SimulationHistory(chunk_size=5, data_file_path=str(dir_stat), auto_convert_to_csv=True, csv_folder_path=str(csv_stat))
+    h_norm = SimulationHistory(
+        chunk_size=5,
+        data_file_path=str(dir_norm),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_norm),
+    )
+    h_stat = SimulationHistory(
+        chunk_size=5,
+        data_file_path=str(dir_stat),
+        auto_convert_to_csv=True,
+        csv_folder_path=str(csv_stat),
+    )
     h_norm.add_spacecraft_history("Target")
     h_stat.add_spacecraft_history("Target")
     h_stat.spacecrafts_history["Target"].set_static_rest(True)
@@ -140,8 +166,12 @@ def test_static_rest_mode_produces_bit_identical_npz_and_csv(tmp_path):
                 assert d1[key].dtype == d2[key].dtype, f"dtype mismatch on {key}"
                 assert np.array_equal(d1[key], d2[key]), f"value mismatch on {key}"
 
-    csv1 = (csv_norm / f"simulation_{meta_norm.unique_id}" / "Target.csv").read_text(encoding="utf-8")
-    csv2 = (csv_stat / f"simulation_{meta_stat.unique_id}" / "Target.csv").read_text(encoding="utf-8")
+    csv1 = (csv_norm / f"simulation_{meta_norm.unique_id}" / "Target.csv").read_text(
+        encoding="utf-8"
+    )
+    csv2 = (csv_stat / f"simulation_{meta_stat.unique_id}" / "Target.csv").read_text(
+        encoding="utf-8"
+    )
     assert csv1 == csv2
 
 
@@ -172,7 +202,9 @@ def test_static_rest_mid_chunk_disable_preserves_prior_rows(tmp_path):
 
 
 def test_get_state_at_works_with_cpp_history_buffer(tmp_path):
-    history = SimulationHistory(chunk_size=10, data_file_path=str(tmp_path), auto_convert_to_csv=False)
+    history = SimulationHistory(
+        chunk_size=10, data_file_path=str(tmp_path), auto_convert_to_csv=False
+    )
     history.add_spacecraft_history("Target")
 
     for step in range(5):

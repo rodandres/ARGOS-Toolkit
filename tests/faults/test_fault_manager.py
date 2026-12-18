@@ -44,7 +44,6 @@ def make_manager():
 
 
 class TestFaultEvent:
-
     def test_default_active_state_is_false(self):
         event = FaultEvent(
             event_name="test_event",
@@ -67,7 +66,6 @@ class TestFaultEvent:
 
 
 class TestFaultManager:
-
     def test_initialization(self):
         spacecraft = MockSpacecraft()
 

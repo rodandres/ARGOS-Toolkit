@@ -1,7 +1,9 @@
 import matplotlib
+
 matplotlib.use("Agg")
 
 from pathlib import Path
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
@@ -10,7 +12,6 @@ import argos.visualization as viz
 from argos.frames.frames import BODY_frame, ECI_frame
 from argos.general.data_save import SimulationHistory
 from argos.general.dataclasses import SpacecraftData
-
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -171,7 +172,9 @@ def test_astro_graphs_smoke(tmp_path):
 def test_attitude_graphs_smoke(tmp_path):
     out_dir = tmp_path / "plots"
     t = np.linspace(0.0, 5.0, 20)
-    q = np.array([Rotation.from_euler("xyz", [0.1 * ti, -0.05 * ti, 0.2 * ti]).as_quat() for ti in t])
+    q = np.array(
+        [Rotation.from_euler("xyz", [0.1 * ti, -0.05 * ti, 0.2 * ti]).as_quat() for ti in t]
+    )
     q_des = Rotation.from_euler("xyz", [0.2, 0.0, 0.3]).as_quat()
     w = np.tile([0.1, -0.05, 0.2], (len(t), 1))
     tau_c = np.tile([0.05, -0.02, 0.01], (len(t), 1))
@@ -185,9 +188,7 @@ def test_attitude_graphs_smoke(tmp_path):
     )
     _assert_valid_png(out_dir / "euler.png")
 
-    viz.plot_attitude_error(
-        t, q, q_des, show=False, save_path=out_dir / "att_err.png", dpi=72
-    )
+    viz.plot_attitude_error(t, q, q_des, show=False, save_path=out_dir / "att_err.png", dpi=72)
     _assert_valid_png(out_dir / "att_err.png")
 
     results = {

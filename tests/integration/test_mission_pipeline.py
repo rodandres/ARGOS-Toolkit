@@ -1,15 +1,15 @@
 import numpy as np
 
+from argos.core.mission_manager import MissionManager
 from argos.core.simulation import Simulation
 from argos.core.spacecraft import Spacecraft
-from argos.core.mission_manager import MissionManager
-from argos.general.dataclasses import MissionPhase
 from argos.environments.environments import ClassicalEnvironment
-from argos.propagators.native_propagator import (
-    NativeTranslationalPropagator,
-    NativeRotationalPropagator,
-)
+from argos.general.dataclasses import MissionPhase
 from argos.guidance.basic_laws import ConstantReferenceGuidance
+from argos.propagators.native_propagator import (
+    NativeRotationalPropagator,
+    NativeTranslationalPropagator,
+)
 
 
 def create_mission_simulation(tmp_path):
@@ -71,24 +71,31 @@ def create_mission_simulation(tmp_path):
     mission_manager.add_transition(
         from_phase=phase_1,
         target_phase=phase_2,
-        condition=lambda data: (
-            data.spacecrafts[0].spacecraft_data.t >= 0.2
-        ),
+        condition=lambda data: data.spacecrafts[0].spacecraft_data.t >= 0.2,
     )
 
-    simulation.simulation_data.simulation_history.add_spacecraft_history(
-        "TestSpacecraft"
-    )
+    simulation.simulation_data.simulation_history.add_spacecraft_history("TestSpacecraft")
 
     spacecraft = Spacecraft(
         name="TestSpacecraft",
         mass=1.0,
-        initial_state=np.array([
-            0.0, 0.0, 0.0,
-            0.0, 0.0, 0.0,
-            0.0, 0.0, 0.0, 1.0,
-            0.0, 0.0, 0.0,
-        ]),
+        initial_state=np.array(
+            [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
+                0.0,
+                0.0,
+            ]
+        ),
         inertia_tensor=np.eye(3),
         mission_manager=mission_manager,
         parent=simulation,

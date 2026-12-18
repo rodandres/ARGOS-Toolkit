@@ -1,17 +1,15 @@
 import numpy as np
 import pytest
 
+from argos.core.mission_manager import MissionManager
 from argos.core.simulation import Simulation
 from argos.core.spacecraft import Spacecraft
-from argos.general.dataclasses import MissionPhase
-
-from argos.core.mission_manager import MissionManager
-from argos.propagators.native_propagator import (
-    NativeTranslationalPropagator,
-    NativeRotationalPropagator
-)
-
 from argos.environments.environments import ClassicalEnvironment
+from argos.general.dataclasses import MissionPhase
+from argos.propagators.native_propagator import (
+    NativeRotationalPropagator,
+    NativeTranslationalPropagator,
+)
 
 
 def create_spacecraft(

@@ -40,7 +40,6 @@ from argos.guidance.basic_laws import ConstantReferenceGuidance
 from argos.maneuvers.impulsive_maneuver import ImpulsiveManeuver
 from argos.navigation.basic_laws import IdealNavigation
 from argos.propagators.native_propagator import (
-    NativeRotationalPropagator,
     NativeTranslationalPropagator,
 )
 from argos.sensors.generic_sensor import AbsoluteSensor
@@ -70,7 +69,9 @@ def _make_mock_sc(
                 velocity=np.array(vel, dtype=float),
             ),
             target_state=StateVariables(
-                position=np.array(nav_target_pos if nav_target_pos is not None else [0.0, 0.0, 0.0], dtype=float),
+                position=np.array(
+                    nav_target_pos if nav_target_pos is not None else [0.0, 0.0, 0.0], dtype=float
+                ),
                 velocity=np.zeros(3, dtype=float),
             ),
         ),
@@ -80,7 +81,9 @@ def _make_mock_sc(
             torque=np.zeros(3, dtype=float),
         ),
         exerted_data=ExertedData(
-            force=np.array(exerted_force if exerted_force is not None else [0.0, 0.0, 0.0], dtype=float),
+            force=np.array(
+                exerted_force if exerted_force is not None else [0.0, 0.0, 0.0], dtype=float
+            ),
             torque=np.zeros(3, dtype=float),
         ),
         target_name=target_name,
@@ -144,10 +147,18 @@ def test_relative_distance_and_velocity_parity():
         for ref_pt in (None, [110.0, 0.0, 0.0]):
             for thresh in (4.0, 5.0, 15.0, 20.0):
                 c_py = RelativeDistanceTransition(
-                    thresh, comparison="<=", reference_point=ref_pt, use_navigation=use_nav, backend="python"
+                    thresh,
+                    comparison="<=",
+                    reference_point=ref_pt,
+                    use_navigation=use_nav,
+                    backend="python",
                 )
                 c_cpp = RelativeDistanceTransition(
-                    thresh, comparison="<=", reference_point=ref_pt, use_navigation=use_nav, backend="cpp"
+                    thresh,
+                    comparison="<=",
+                    reference_point=ref_pt,
+                    use_navigation=use_nav,
+                    backend="cpp",
                 )
                 assert c_cpp(sim, spacecraft=chaser) == c_py(sim, spacecraft=chaser)
 
@@ -164,7 +175,9 @@ def test_combinators_all_of_and_any_of_parity():
     all_py = AllOfTransition(
         [
             TimeTransition(10.0, ">=", backend="python"),
-            RelativeDistanceTransition(6.0, "<=", reference_point=[0.0, 0.0, 0.0], backend="python"),
+            RelativeDistanceTransition(
+                6.0, "<=", reference_point=[0.0, 0.0, 0.0], backend="python"
+            ),
         ],
         backend="python",
     )
@@ -181,7 +194,9 @@ def test_combinators_all_of_and_any_of_parity():
     any_py = AnyOfTransition(
         [
             TimeTransition(50.0, ">=", backend="python"),
-            RelativeDistanceTransition(5.0, "<=", reference_point=[0.0, 0.0, 0.0], backend="python"),
+            RelativeDistanceTransition(
+                5.0, "<=", reference_point=[0.0, 0.0, 0.0], backend="python"
+            ),
         ],
         backend="python",
     )
@@ -325,13 +340,27 @@ def test_custom_cpp_transition_plugin_and_on_transition_callback(tmp_path: Path)
 
     # Tick 1 & 2: residual = 10 N > 5 N, consecutive = 1, 2 -> not triggered yet
     for t in (1.0, 2.0):
-        sc = _make_mock_sc("Chaser", t=t, pos=[0, 0, 0], vel=[0, 0, 0], ctrl_force=[10, 0, 0], exerted_force=[0, 0, 0])
+        sc = _make_mock_sc(
+            "Chaser",
+            t=t,
+            pos=[0, 0, 0],
+            vel=[0, 0, 0],
+            ctrl_force=[10, 0, 0],
+            exerted_force=[0, 0, 0],
+        )
         sim = SimulationData(max_sim_time=10.0, spacecrafts=[sc], t=t)
         changed, info = mm.update(sim, spacecraft=sc)
         assert not changed and info is None
 
     # Tick 3: consecutive = 3 -> triggers!
-    sc = _make_mock_sc("Chaser", t=3.0, pos=[0, 0, 0], vel=[0, 0, 0], ctrl_force=[10, 0, 0], exerted_force=[0, 0, 0])
+    sc = _make_mock_sc(
+        "Chaser",
+        t=3.0,
+        pos=[0, 0, 0],
+        vel=[0, 0, 0],
+        ctrl_force=[10, 0, 0],
+        exerted_force=[0, 0, 0],
+    )
     sim = SimulationData(max_sim_time=10.0, spacecrafts=[sc], t=3.0)
     changed, info = mm.update(sim, spacecraft=sc)
     assert changed is True
@@ -374,12 +403,36 @@ def test_mixed_cpp_and_python_transitions_preserve_registration_order():
 
 def _run_two_phase_sim(tmp_path: Path, backend: str) -> tuple[np.ndarray, str]:
     thrusters = [
-        RCSThruster(nominal_thrust=5.0, direction=np.array([1.0, 0.0, 0.0]), name="translational_thruster_xp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([-1.0, 0.0, 0.0]), name="translational_thruster_xm"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 1.0, 0.0]), name="translational_thruster_yp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, -1.0, 0.0]), name="translational_thruster_ym"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 0.0, 1.0]), name="translational_thruster_zp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 0.0, -1.0]), name="translational_thruster_zm"),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([1.0, 0.0, 0.0]),
+            name="translational_thruster_xp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([-1.0, 0.0, 0.0]),
+            name="translational_thruster_xm",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 1.0, 0.0]),
+            name="translational_thruster_yp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, -1.0, 0.0]),
+            name="translational_thruster_ym",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 0.0, 1.0]),
+            name="translational_thruster_zp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 0.0, -1.0]),
+            name="translational_thruster_zm",
+        ),
     ]
 
     p1 = MissionPhase(

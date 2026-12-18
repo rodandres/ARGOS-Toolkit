@@ -46,7 +46,6 @@ from argos.propagators.native_propagator import (
 )
 from argos.sensors.generic_sensor import AbsoluteSensor
 
-
 # ============================================================================
 # SDK path discovery
 # ============================================================================
@@ -130,8 +129,12 @@ def test_pd_controller_cpp_python_parity():
 
 def test_pd_attitude_controller_cpp_python_parity():
     rng = np.random.default_rng(7)
-    ctrl_py = PDAttitudeController(Kp=2.0, Kd=0.5, minimum_torque=-1.0, maximum_torque=1.0, backend="python")
-    ctrl_cpp = PDAttitudeController(Kp=2.0, Kd=0.5, minimum_torque=-1.0, maximum_torque=1.0, backend="cpp")
+    ctrl_py = PDAttitudeController(
+        Kp=2.0, Kd=0.5, minimum_torque=-1.0, maximum_torque=1.0, backend="python"
+    )
+    ctrl_cpp = PDAttitudeController(
+        Kp=2.0, Kd=0.5, minimum_torque=-1.0, maximum_torque=1.0, backend="cpp"
+    )
 
     for _ in range(15):
         q_act = rng.normal(size=4)
@@ -178,11 +181,33 @@ def test_constant_reference_guidance_cpp_python_parity():
 def test_multi_and_basic_rcs_allocators_cpp_python_parity():
     def make_thrusters():
         return [
-            RCSThruster(nominal_thrust=1.0, direction=np.array([1.0, 0.0, 0.0]), name="translational_thruster_xp_small"),
-            RCSThruster(nominal_thrust=10.0, direction=np.array([1.0, 0.0, 0.0]), name="translational_thruster_xp_large"),
-            RCSThruster(nominal_thrust=5.0, direction=np.array([-1.0, 0.0, 0.0]), name="translational_thruster_xm"),
-            RCSThruster(nominal_thrust=0.0, override_torque_value=2.0, direction=np.array([0.0, 0.0, 1.0]), name="rotational_thruster_zp"),
-            RCSThruster(nominal_thrust=0.0, override_torque_value=2.0, direction=np.array([0.0, 0.0, -1.0]), name="rotational_thruster_zm"),
+            RCSThruster(
+                nominal_thrust=1.0,
+                direction=np.array([1.0, 0.0, 0.0]),
+                name="translational_thruster_xp_small",
+            ),
+            RCSThruster(
+                nominal_thrust=10.0,
+                direction=np.array([1.0, 0.0, 0.0]),
+                name="translational_thruster_xp_large",
+            ),
+            RCSThruster(
+                nominal_thrust=5.0,
+                direction=np.array([-1.0, 0.0, 0.0]),
+                name="translational_thruster_xm",
+            ),
+            RCSThruster(
+                nominal_thrust=0.0,
+                override_torque_value=2.0,
+                direction=np.array([0.0, 0.0, 1.0]),
+                name="rotational_thruster_zp",
+            ),
+            RCSThruster(
+                nominal_thrust=0.0,
+                override_torque_value=2.0,
+                direction=np.array([0.0, 0.0, -1.0]),
+                name="rotational_thruster_zm",
+            ),
         ]
 
     t_py = make_thrusters()
@@ -420,7 +445,9 @@ def test_custom_cpp_plugins_jit_cache_and_lifecycle(tmp_path: Path):
 
     cloned_ctrl = ctrl.copy()
     c3_clone = cloned_ctrl.compute_control(nav_out, guid_out)
-    np.testing.assert_allclose(c3_clone.force, [3.5, 0.0, 0.0])  # independent clone started at integral=2
+    np.testing.assert_allclose(
+        c3_clone.force, [3.5, 0.0, 0.0]
+    )  # independent clone started at integral=2
 
     ctrl.reset()
     c_reset = ctrl.compute_control(nav_out, guid_out)
@@ -451,18 +478,72 @@ def test_compile_plugin_syntax_error_raises(tmp_path: Path):
 
 def _run_closed_loop_sim(tmp_path: Path, backend: str) -> tuple[np.ndarray, np.ndarray]:
     thrusters = [
-        RCSThruster(nominal_thrust=5.0, direction=np.array([1.0, 0.0, 0.0]), name="translational_thruster_xp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([-1.0, 0.0, 0.0]), name="translational_thruster_xm"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 1.0, 0.0]), name="translational_thruster_yp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, -1.0, 0.0]), name="translational_thruster_ym"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 0.0, 1.0]), name="translational_thruster_zp"),
-        RCSThruster(nominal_thrust=5.0, direction=np.array([0.0, 0.0, -1.0]), name="translational_thruster_zm"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([1.0, 0.0, 0.0]), name="rotational_thruster_xp"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([-1.0, 0.0, 0.0]), name="rotational_thruster_xm"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([0.0, 1.0, 0.0]), name="rotational_thruster_yp"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([0.0, -1.0, 0.0]), name="rotational_thruster_ym"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([0.0, 0.0, 1.0]), name="rotational_thruster_zp"),
-        RCSThruster(nominal_thrust=0.0, override_torque_value=1.0, direction=np.array([0.0, 0.0, -1.0]), name="rotational_thruster_zm"),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([1.0, 0.0, 0.0]),
+            name="translational_thruster_xp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([-1.0, 0.0, 0.0]),
+            name="translational_thruster_xm",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 1.0, 0.0]),
+            name="translational_thruster_yp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, -1.0, 0.0]),
+            name="translational_thruster_ym",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 0.0, 1.0]),
+            name="translational_thruster_zp",
+        ),
+        RCSThruster(
+            nominal_thrust=5.0,
+            direction=np.array([0.0, 0.0, -1.0]),
+            name="translational_thruster_zm",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([1.0, 0.0, 0.0]),
+            name="rotational_thruster_xp",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([-1.0, 0.0, 0.0]),
+            name="rotational_thruster_xm",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([0.0, 1.0, 0.0]),
+            name="rotational_thruster_yp",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([0.0, -1.0, 0.0]),
+            name="rotational_thruster_ym",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([0.0, 0.0, 1.0]),
+            name="rotational_thruster_zp",
+        ),
+        RCSThruster(
+            nominal_thrust=0.0,
+            override_torque_value=1.0,
+            direction=np.array([0.0, 0.0, -1.0]),
+            name="rotational_thruster_zm",
+        ),
     ]
 
     phase = MissionPhase(
@@ -520,7 +601,10 @@ def _run_closed_loop_sim(tmp_path: Path, backend: str) -> tuple[np.ndarray, np.n
     )
     sim.simulate(profile=True)
     sc = sim.simulation_data.spacecrafts[0]
-    return sc.spacecraft_data.true_state.position.copy(), sc.spacecraft_data.true_state.attitude.copy()
+    return (
+        sc.spacecraft_data.true_state.position.copy(),
+        sc.spacecraft_data.true_state.attitude.copy(),
+    )
 
 
 def test_closed_loop_all_cpp_matches_all_python(tmp_path: Path):
@@ -554,7 +638,9 @@ def test_closed_loop_with_custom_cpp_gnc_plugins(tmp_path: Path):
             propagation_frame=ECI_frame,
         ),
         navigation=load_navigation(nav_src, output_dir=cache_dir, position_offset=np.zeros(3)),
-        guidance=load_guidance(guid_src, output_dir=cache_dir, ramp_velocity=np.array([1.0, 0.0, 0.0])),
+        guidance=load_guidance(
+            guid_src, output_dir=cache_dir, ramp_velocity=np.array([1.0, 0.0, 0.0])
+        ),
         controller=load_controller(ctrl_alloc_src, output_dir=cache_dir, kp=5.0, ki=0.0),
         allocator=load_allocator(ctrl_alloc_src, output_dir=cache_dir),
         dt_nav=0.1,

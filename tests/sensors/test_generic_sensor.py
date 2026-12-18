@@ -1,18 +1,23 @@
 from types import SimpleNamespace
+
 import numpy as np
 
-from argos.sensors.sensor_base import SensorBase
 from argos.sensors.error_models import Bias
+from argos.sensors.sensor_base import SensorBase
 
 
 class DummySensor(SensorBase):
     def __init__(
         self,
         measurement,
-        position=np.zeros(3),
-        rotation=np.zeros(3),
+        position=None,
+        rotation=None,
         **kwargs,
     ):
+        if position is None:
+            position = np.zeros(3)
+        if rotation is None:
+            rotation = np.zeros(3)
         super().__init__(
             type="DummySensor",
             position=position,
@@ -38,9 +43,7 @@ class DummySpacecraftData:
 def _bind_sensor(sensor, spacecraft_data, simulation_data=None):
     sensor.spacecraft_data = spacecraft_data
     sensor.simulation_data = (
-        simulation_data
-        if simulation_data is not None
-        else SimpleNamespace(simulation_history=None)
+        simulation_data if simulation_data is not None else SimpleNamespace(simulation_history=None)
     )
     return sensor
 

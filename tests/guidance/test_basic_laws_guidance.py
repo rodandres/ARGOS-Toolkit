@@ -1,13 +1,12 @@
 import numpy as np
 import pytest
 
+from argos.general.dataclasses import GuidanceOutput
 from argos.guidance.basic_laws import (
     ConstantReferenceGuidance,
     CustomGuidanceLaw,
     GuidancePlaceholder,
 )
-from argos.general.dataclasses import GuidanceOutput
-
 
 # ============================================================
 # ConstantReferenceGuidance
@@ -15,13 +14,10 @@ from argos.general.dataclasses import GuidanceOutput
 
 
 class TestConstantReferenceGuidanceInitialization:
-
     def test_initialization_with_position_only(self):
         desired_position = np.array([1.0, 2.0, 3.0])
 
-        guidance = ConstantReferenceGuidance(
-            desired_position=desired_position
-        )
+        guidance = ConstantReferenceGuidance(desired_position=desired_position)
 
         np.testing.assert_array_equal(
             guidance.desired_position,
@@ -85,18 +81,14 @@ class TestConstantReferenceGuidanceInitialization:
         ],
     )
     def test_vector_parameters_must_be_numpy_arrays(self, parameter):
-        kwargs = {
-            parameter: [1.0, 2.0, 3.0]
-        }
+        kwargs = {parameter: [1.0, 2.0, 3.0]}
 
         with pytest.raises(TypeError):
             ConstantReferenceGuidance(**kwargs)
 
     def test_quaternion_must_be_numpy_array(self):
         with pytest.raises(TypeError):
-            ConstantReferenceGuidance(
-                desired_quaternion=[1.0, 0.0, 0.0, 0.0]
-            )
+            ConstantReferenceGuidance(desired_quaternion=[1.0, 0.0, 0.0, 0.0])
 
     @pytest.mark.parametrize(
         "parameter",
@@ -109,23 +101,17 @@ class TestConstantReferenceGuidanceInitialization:
         ],
     )
     def test_vector_parameters_must_have_shape_3(self, parameter):
-        kwargs = {
-            parameter: np.zeros(2)
-        }
+        kwargs = {parameter: np.zeros(2)}
 
         with pytest.raises(ValueError):
             ConstantReferenceGuidance(**kwargs)
 
     def test_quaternion_must_have_shape_4(self):
         with pytest.raises(ValueError):
-            ConstantReferenceGuidance(
-                desired_quaternion=np.zeros(3)
-            )
+            ConstantReferenceGuidance(desired_quaternion=np.zeros(3))
 
     def test_missing_vector_components_default_to_zero(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([1.0, 2.0, 3.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([1.0, 2.0, 3.0]))
 
         np.testing.assert_array_equal(
             guidance.desired_velocity,
@@ -148,9 +134,7 @@ class TestConstantReferenceGuidanceInitialization:
         )
 
     def test_missing_quaternion_defaults_to_identity(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([1.0, 2.0, 3.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([1.0, 2.0, 3.0]))
 
         np.testing.assert_array_equal(
             guidance.desired_quaternion,
@@ -158,9 +142,7 @@ class TestConstantReferenceGuidanceInitialization:
         )
 
     def test_missing_components_are_float_arrays(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([1.0, 2.0, 3.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([1.0, 2.0, 3.0]))
 
         assert guidance.desired_velocity.dtype == float
         assert guidance.desired_acceleration.dtype == float
@@ -170,11 +152,8 @@ class TestConstantReferenceGuidanceInitialization:
 
 
 class TestConstantReferenceGuidanceComputeReference:
-
     def test_returns_guidance_output(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([1.0, 2.0, 3.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([1.0, 2.0, 3.0]))
 
         output = guidance.compute_reference(
             navigation_data=None,
@@ -257,9 +236,7 @@ class TestConstantReferenceGuidanceComputeReference:
         )
 
     def test_navigation_data_does_not_change_reference(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([10.0, 20.0, 30.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([10.0, 20.0, 30.0]))
 
         navigation_1 = object()
         navigation_2 = object()
@@ -280,9 +257,7 @@ class TestConstantReferenceGuidanceComputeReference:
         )
 
     def test_default_components_are_present_in_output(self):
-        guidance = ConstantReferenceGuidance(
-            desired_position=np.array([1.0, 2.0, 3.0])
-        )
+        guidance = ConstantReferenceGuidance(desired_position=np.array([1.0, 2.0, 3.0]))
 
         output = guidance.compute_reference(
             navigation_data=None,
@@ -321,7 +296,6 @@ class TestConstantReferenceGuidanceComputeReference:
 
 
 class TestCustomGuidanceLaw:
-
     def test_initialization_with_callable(self):
         def reference_function(navigation, simulation):
             return GuidanceOutput(state=None)
@@ -378,7 +352,6 @@ class TestCustomGuidanceLaw:
 
 
 class TestGuidancePlaceholder:
-
     def test_compute_reference_raises_not_implemented(self):
         guidance = GuidancePlaceholder()
 

@@ -5,10 +5,10 @@ import pytest
 
 from argos.core.simulation import Simulation
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def make_simulation(max_sim_time=10.0, **kwargs):
     return Simulation(
@@ -55,6 +55,7 @@ def make_mock_spacecraft(
 # ---------------------------------------------------------------------------
 # Initialization
 # ---------------------------------------------------------------------------
+
 
 def test_simulation_initialization():
     environment = Mock()
@@ -110,6 +111,7 @@ def test_simulation_uses_default_csv_folder():
 # ---------------------------------------------------------------------------
 # add_spacecraft
 # ---------------------------------------------------------------------------
+
 
 def test_add_spacecraft_with_explicit_values():
     simulation = make_simulation()
@@ -249,6 +251,7 @@ def test_add_spacecraft_registers_target():
 # Target management
 # ---------------------------------------------------------------------------
 
+
 def test_add_spacecraft_target():
     simulation = make_simulation()
 
@@ -297,6 +300,7 @@ def test_add_spacecraft_target_does_nothing_if_spacecraft_not_found():
 # ---------------------------------------------------------------------------
 # _set_dt_master
 # ---------------------------------------------------------------------------
+
 
 def test_set_dt_master_uses_minimum_dt():
     simulation = make_simulation()
@@ -364,6 +368,7 @@ def test_set_dt_master_includes_propagation_dt():
 # record_transition
 # ---------------------------------------------------------------------------
 
+
 def test_record_transition():
     simulation = make_simulation()
 
@@ -386,6 +391,7 @@ def test_record_transition():
 # _init_simulation
 # ---------------------------------------------------------------------------
 
+
 def test_init_simulation_sets_master_dt():
     simulation = make_simulation()
 
@@ -399,6 +405,7 @@ def test_init_simulation_sets_master_dt():
     simulation._init_simulation()
 
     assert simulation.simulation_data.dt_master == 0.1
+
 
 def test_init_simulation_records_initial_spacecraft_state():
     simulation = make_simulation()
@@ -414,9 +421,7 @@ def test_init_simulation_records_initial_spacecraft_state():
 
     simulation._init_simulation()
 
-    spacecraft.init_sensors_parameters.assert_called_once_with(
-        simulation.simulation_data
-    )
+    spacecraft.init_sensors_parameters.assert_called_once_with(simulation.simulation_data)
     spacecraft.fault_manager.set_faults.assert_called_once()
 
 
@@ -450,6 +455,7 @@ def test_init_simulation_records_all_spacecrafts():
 # ---------------------------------------------------------------------------
 # simulate
 # ---------------------------------------------------------------------------
+
 
 def test_simulate_requires_at_least_one_spacecraft():
     simulation = make_simulation()
@@ -499,11 +505,7 @@ def test_simulate_calls_spacecraft_operations_in_order():
         "propagate_rotational",
     ]
 
-    actual = [
-        call[0]
-        for call in spacecraft.method_calls
-        if call[0] in expected
-    ]
+    actual = [call[0] for call in spacecraft.method_calls if call[0] in expected]
 
     assert actual == expected
 
@@ -566,6 +568,7 @@ def test_simulate_finalizes_history_and_returns_metadata():
 # Simulation state
 # ---------------------------------------------------------------------------
 
+
 def test_simulate_initializes_simulation_time_and_tick():
     simulation = make_simulation(max_sim_time=1.0)
 
@@ -601,6 +604,7 @@ def test_simulate_uses_fused_cpp_gnc_path_when_eligible():
 # ---------------------------------------------------------------------------
 # Multiple spacecraft
 # ---------------------------------------------------------------------------
+
 
 def test_simulate_updates_all_spacecrafts():
     simulation = make_simulation(max_sim_time=1.0)
@@ -656,6 +660,7 @@ def test_simulate_records_all_spacecrafts():
 # Spacecraft already beyond simulation time
 # ---------------------------------------------------------------------------
 
+
 def test_simulate_skips_spacecraft_past_max_sim_time():
     simulation = make_simulation(max_sim_time=1.0)
 
@@ -684,6 +689,7 @@ def test_simulate_skips_spacecraft_past_max_sim_time():
 # ---------------------------------------------------------------------------
 # Verbose output
 # ---------------------------------------------------------------------------
+
 
 def test_simulation_verbose_prints_initialization_and_completion(capsys):
     simulation = make_simulation(

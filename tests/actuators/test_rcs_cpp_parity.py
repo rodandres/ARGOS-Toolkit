@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from argos.actuators.RCS import RCSThruster
 from argos.actuators.actuators_base import ActuatorBase
+from argos.actuators.RCS import RCSThruster
 from argos.core.spacecraft import Spacecraft
 from argos.faults.actuator_faults.rcs_faults import (
     RCSThrusterCompleteLoss,
@@ -123,7 +123,6 @@ class _CustomRCSSubclass(RCSThruster):
 
 
 class TestRCSCppActuationParity:
-
     def test_pwm_timing_parity_and_restart(self):
         kwargs = dict(
             nominal_thrust=100.0,
@@ -247,7 +246,6 @@ class TestRCSCppActuationParity:
 
 
 class TestRCSFaultParity:
-
     @pytest.mark.parametrize("via_direct_activate", [False, True])
     def test_complete_and_partial_loss_lifecycle(self, via_direct_activate):
         kwargs = dict(
@@ -462,11 +460,12 @@ class TestRCSFaultParity:
 
 
 class TestRCSFallbacksAndObservability:
-
     def test_custom_fault_mode_fallback_alongside_healthy_cpp_thrusters(self):
         py_healthy = RCSThruster(nominal_thrust=20.0, direction=np.array([1.0, 0.0, 0.0]), name="h")
         py_custom = RCSThruster(nominal_thrust=30.0, direction=np.array([0.0, 1.0, 0.0]), name="c")
-        cpp_healthy = RCSThruster(nominal_thrust=20.0, direction=np.array([1.0, 0.0, 0.0]), name="h")
+        cpp_healthy = RCSThruster(
+            nominal_thrust=20.0, direction=np.array([1.0, 0.0, 0.0]), name="h"
+        )
         cpp_custom = RCSThruster(nominal_thrust=30.0, direction=np.array([0.0, 1.0, 0.0]), name="c")
 
         sc = _make_spacecraft([cpp_healthy, cpp_custom])
@@ -574,7 +573,6 @@ class TestRCSFallbacksAndObservability:
 
 
 class TestFaultInjectorFastPath:
-
     def test_empty_faults_returns_same_object(self):
         injector = FaultInjector()
         out = ActuatorOutput(

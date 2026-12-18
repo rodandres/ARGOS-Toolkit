@@ -34,7 +34,6 @@ class ContextFault(FaultMode):
 
 
 class TestFaultMode:
-
     def test_initial_state_is_inactive(self):
         fault = AddFault(1)
 
@@ -100,7 +99,6 @@ class TestFaultMode:
 
 
 class TestFaultInjector:
-
     def test_initialization_has_no_faults(self):
         injector = FaultInjector()
 

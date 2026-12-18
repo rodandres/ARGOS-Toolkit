@@ -3,12 +3,11 @@ import pytest
 
 from argos.sensors.error_models import (
     Bias,
-    WhiteNoise,
+    Quantization,
     RandomWalk,
     Saturation,
-    Quantization,
+    WhiteNoise,
 )
-
 
 # ============================================================================
 # Bias

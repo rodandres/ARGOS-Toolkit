@@ -17,12 +17,14 @@ def test_quaternion_from_euler_identity():
         0.0,
     )
 
-    expected = np.array([
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-    ])
+    expected = np.array(
+        [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ]
+    )
 
     assert np.allclose(result, expected)
 
@@ -34,12 +36,14 @@ def test_quaternion_from_euler_roll_90_degrees():
         0.0,
     )
 
-    expected = np.array([
-        np.sqrt(0.5),
-        0.0,
-        0.0,
-        np.sqrt(0.5),
-    ])
+    expected = np.array(
+        [
+            np.sqrt(0.5),
+            0.0,
+            0.0,
+            np.sqrt(0.5),
+        ]
+    )
 
     assert np.allclose(result, expected)
 
@@ -51,12 +55,14 @@ def test_quaternion_from_euler_pitch_90_degrees():
         0.0,
     )
 
-    expected = np.array([
-        0.0,
-        np.sqrt(0.5),
-        0.0,
-        np.sqrt(0.5),
-    ])
+    expected = np.array(
+        [
+            0.0,
+            np.sqrt(0.5),
+            0.0,
+            np.sqrt(0.5),
+        ]
+    )
 
     assert np.allclose(result, expected)
 
@@ -68,22 +74,26 @@ def test_quaternion_from_euler_yaw_90_degrees():
         np.pi / 2,
     )
 
-    expected = np.array([
-        0.0,
-        0.0,
-        np.sqrt(0.5),
-        np.sqrt(0.5),
-    ])
+    expected = np.array(
+        [
+            0.0,
+            0.0,
+            np.sqrt(0.5),
+            np.sqrt(0.5),
+        ]
+    )
 
     assert np.allclose(result, expected)
 
 
 def test_euler_quaternion_round_trip():
-    expected = np.array([
-        0.3,
-        -0.4,
-        1.2,
-    ])
+    expected = np.array(
+        [
+            0.3,
+            -0.4,
+            1.2,
+        ]
+    )
 
     quaternion = quaternion_from_euler(*expected)
 
@@ -93,12 +103,14 @@ def test_euler_quaternion_round_trip():
 
 
 def test_quaternion_to_DCM_identity():
-    quaternion = np.array([
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-    ])
+    quaternion = np.array(
+        [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ]
+    )
 
     result = quaternion_to_DCM(quaternion)
 
@@ -157,12 +169,14 @@ def test_quaternion_multiply_identity():
         1.2,
     )
 
-    identity = np.array([
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-    ])
+    identity = np.array(
+        [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ]
+    )
 
     result_1 = quaternion_multiply(
         quaternion,
@@ -205,10 +219,7 @@ def test_quaternion_multiply_composes_rotations():
 
     result_DCM = quaternion_to_DCM(result)
 
-    expected_DCM = (
-        quaternion_to_DCM(quaternion_x)
-        @ quaternion_to_DCM(quaternion_y)
-    )
+    expected_DCM = quaternion_to_DCM(quaternion_x) @ quaternion_to_DCM(quaternion_y)
 
     assert np.allclose(
         result_DCM,
@@ -228,23 +239,27 @@ def test_quaternion_error_when_attitudes_are_equal():
         quaternion,
     )
 
-    expected = np.array([
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-    ])
+    expected = np.array(
+        [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ]
+    )
 
     assert np.allclose(result, expected)
 
 
 def test_quaternion_error_identity_target():
-    target = np.array([
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-    ])
+    target = np.array(
+        [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+        ]
+    )
 
     actual = quaternion_from_euler(
         0.3,
@@ -285,10 +300,7 @@ def test_quaternion_error_represents_relative_rotation():
     actual_DCM = quaternion_to_DCM(actual)
     result_DCM = quaternion_to_DCM(result)
 
-    expected_DCM = (
-        target_DCM.T
-        @ actual_DCM
-    )
+    expected_DCM = target_DCM.T @ actual_DCM
 
     assert np.allclose(
         result_DCM,

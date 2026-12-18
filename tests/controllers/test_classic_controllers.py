@@ -2,10 +2,9 @@ import numpy as np
 import pytest
 
 from argos.controllers.classic_controllers import (
-    PDController,
     PDAttitudeController,
+    PDController,
 )
-from argos.general.dataclasses import ControlOutput
 
 
 class MockState:
@@ -16,19 +15,11 @@ class MockState:
         attitude=None,
         angular_velocity=None,
     ):
-        self.position = np.array(
-            position if position is not None else [0.0, 0.0, 0.0]
-        )
-        self.velocity = np.array(
-            velocity if velocity is not None else [0.0, 0.0, 0.0]
-        )
-        self.attitude = np.array(
-            attitude if attitude is not None else [0.0, 0.0, 0.0, 1.0]
-        )
+        self.position = np.array(position if position is not None else [0.0, 0.0, 0.0])
+        self.velocity = np.array(velocity if velocity is not None else [0.0, 0.0, 0.0])
+        self.attitude = np.array(attitude if attitude is not None else [0.0, 0.0, 0.0, 1.0])
         self.angular_velocity = np.array(
-            angular_velocity
-            if angular_velocity is not None
-            else [0.0, 0.0, 0.0]
+            angular_velocity if angular_velocity is not None else [0.0, 0.0, 0.0]
         )
 
 
@@ -48,7 +39,6 @@ class MockGuidanceOutput:
 
 
 class TestPDControllerInitialization:
-
     def test_initialization(self):
         controller = PDController(
             Kp_rotational=2.0,
@@ -161,7 +151,6 @@ class TestPDControllerInitialization:
 
 
 class TestPDControllerControl:
-
     def test_zero_error_produces_zero_force_and_torque(self):
         controller = PDController(
             Kp_rotational=10.0,
@@ -281,10 +270,7 @@ class TestPDControllerControl:
         position_error = np.array([2.0, 3.0, 4.0])
         velocity_error = np.array([1.0, 2.0, 3.0])
 
-        expected_force = (
-            2.0 * position_error
-            + 3.0 * velocity_error
-        )
+        expected_force = 2.0 * position_error + 3.0 * velocity_error
 
         np.testing.assert_allclose(output.force, expected_force)
 
@@ -418,7 +404,6 @@ class TestPDControllerControl:
 
 
 class TestPDAttitudeControllerInitialization:
-
     def test_initialization(self):
         controller = PDAttitudeController(
             Kp=2.0,
@@ -481,7 +466,6 @@ class TestPDAttitudeControllerInitialization:
 
 
 class TestPDAttitudeControllerControl:
-
     def test_zero_attitude_error_and_zero_rate_produce_zero_torque(self):
         controller = PDAttitudeController(
             Kp=10.0,

@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+
 import numpy as np
 
 from argos.frames.frames import BODY_frame, ECI_frame, NONE_frame
@@ -7,7 +8,6 @@ from argos.frames.transform_manager import TransformsManager
 from argos.general.dataclasses import SpacecraftData
 from argos.math import quaternion_to_DCM
 from argos.sensors.inertial_sensors import Accelerometer, Gyroscope
-
 
 # ============================================================================
 # Helpers
@@ -107,11 +107,13 @@ def test_accelerometer_perturbation_and_spacecraft_rotation():
     )
 
     # ECI -> BODY rotation of -90 deg about z: [1, 0, 0]_ECI -> [0, -1, 0]_BODY
-    dcm = np.array([
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ])
+    dcm = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    )
     attach_sensor(
         sensor,
         mass=1.0,
@@ -138,11 +140,13 @@ def test_accelerometer_identity_transform():
 def test_accelerometer_spacecraft_rotation():
     """ECI force is transformed into BODY/sensor frame according to spacecraft attitude."""
     sensor = Accelerometer(position=np.zeros(3), rotation=np.zeros(3))
-    dcm = np.array([
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ])
+    dcm = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    )
     attach_sensor(
         sensor,
         mass=1.0,
@@ -231,11 +235,13 @@ def test_accelerometer_complete_physical_case():
         position=[1.0, 0.0, 0.0],
         rotation=[0.0, 0.0, 90.0],
     )
-    dcm = np.array([
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ])
+    dcm = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    )
     attach_sensor(
         sensor,
         mass=1.0,
@@ -275,11 +281,13 @@ def test_gyroscope_identity_transform():
 def test_gyroscope_transforms_inertial_to_body():
     """Gyroscope rotates inertial angular velocity into BODY frame."""
     gyro = Gyroscope(position=np.zeros(3), rotation=np.zeros(3))
-    dcm = np.array([
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ])
+    dcm = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    )
     attach_sensor(gyro, angular_velocity=[1.0, 0.0, 0.0], dcm_eci_to_body=dcm)
 
     result = gyro.get_ideal_measurement()
@@ -301,11 +309,13 @@ def test_gyroscope_sensor_rotation():
 def test_gyroscope_spacecraft_and_sensor_rotation():
     """Gyroscope applies both spacecraft attitude and sensor mounting rotation."""
     gyro = Gyroscope(position=np.zeros(3), rotation=[0.0, 0.0, 90.0])
-    dcm = np.array([
-        [0.0, 1.0, 0.0],
-        [-1.0, 0.0, 0.0],
-        [0.0, 0.0, 1.0],
-    ])
+    dcm = np.array(
+        [
+            [0.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ]
+    )
     attach_sensor(gyro, angular_velocity=[1.0, 0.0, 0.0], dcm_eci_to_body=dcm)
 
     omega_body = dcm @ np.array([1.0, 0.0, 0.0])

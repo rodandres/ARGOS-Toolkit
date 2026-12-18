@@ -8,7 +8,7 @@ from argos.controllers.basic_laws import CustomControlAllocator, CustomControlle
 from argos.core.mission_manager import MissionManager, MissionPhase
 from argos.core.simulation import Simulation
 from argos.environments.environment_base import EnvironmentBase
-from argos.frames.frames import BODY_frame, CR3BP_ROTATING_frame, ECI_frame
+from argos.frames.frames import BODY_frame, CR3BP_ROTATING_frame
 from argos.frames.frames_base import Frame
 from argos.frames.transform_manager import TransformsManager
 from argos.general.dataclasses import ControlOutput, GuidanceOutput, StateVariables
@@ -213,7 +213,9 @@ def test_step_rotational_into_matches_native_rk45():
     )
     end_py = sol_py.y[:, -1]
     q_py = end_py[0:4] / np.linalg.norm(end_py[0:4])
-    alpha_py = py_prop.evaluate_dynamics(dt, end_py, I, I_inv, applied_torque, disturbance_torque)[4:7]
+    alpha_py = py_prop.evaluate_dynamics(dt, end_py, I, I_inv, applied_torque, disturbance_torque)[
+        4:7
+    ]
 
     q_cpp = q0.copy()
     omega_cpp = omega0.copy()
@@ -292,7 +294,9 @@ def test_simulation_cpp_vs_python_parity_and_disturbance_torque(tmp_path):
     sc_py, _, _ = run_sim("NATIVE_RK45", profile=True)
 
     # Disturbance torque actually integrated into angular velocity
-    assert not np.allclose(sc_cpp.spacecraft_data.true_state.angular_velocity, np.array([0.01, -0.02, 0.005]))
+    assert not np.allclose(
+        sc_cpp.spacecraft_data.true_state.angular_velocity, np.array([0.01, -0.02, 0.005])
+    )
 
     # Exact parity between CPP_RK45 fast stepper and Python NATIVE_RK45
     np.testing.assert_allclose(
@@ -625,13 +629,18 @@ def test_closed_loop_absolute_sensor_cpp_vs_native_rk45_parity(tmp_path):
             hist_cpp["estimated_sc_position"][k],
             hist_cpp["estimated_sc_position"][0],
         )
-        assert np.linalg.norm(
-            hist_cpp["true_position"][k] - hist_cpp["estimated_sc_position"][k]
-        ) > 1.0
+        assert (
+            np.linalg.norm(hist_cpp["true_position"][k] - hist_cpp["estimated_sc_position"][k])
+            > 1.0
+        )
 
     # Full trajectory parity between CPP_RK45 and NATIVE_RK45 across all closed-loop channels
-    np.testing.assert_allclose(hist_cpp["true_position"], hist_py["true_position"], rtol=1e-11, atol=1e-9)
-    np.testing.assert_allclose(hist_cpp["true_velocity"], hist_py["true_velocity"], rtol=1e-11, atol=1e-9)
+    np.testing.assert_allclose(
+        hist_cpp["true_position"], hist_py["true_position"], rtol=1e-11, atol=1e-9
+    )
+    np.testing.assert_allclose(
+        hist_cpp["true_velocity"], hist_py["true_velocity"], rtol=1e-11, atol=1e-9
+    )
     np.testing.assert_allclose(
         hist_cpp["estimated_sc_position"],
         hist_py["estimated_sc_position"],
@@ -644,7 +653,9 @@ def test_closed_loop_absolute_sensor_cpp_vs_native_rk45_parity(tmp_path):
         rtol=1e-11,
         atol=1e-9,
     )
-    np.testing.assert_allclose(hist_cpp["control_force"], hist_py["control_force"], rtol=1e-9, atol=1e-9)
+    np.testing.assert_allclose(
+        hist_cpp["control_force"], hist_py["control_force"], rtol=1e-9, atol=1e-9
+    )
     np.testing.assert_allclose(
         hist_cpp["current_force_exerted"],
         hist_py["current_force_exerted"],

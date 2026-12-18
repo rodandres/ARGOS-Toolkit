@@ -14,13 +14,8 @@ from argos.general.data_save import (
     save_simulation_history_csv,
 )
 from argos.general.dataclasses import (
-    ControlOutput,
-    GuidanceOutput,
-    NavigationOutput,
     SpacecraftData,
-    StateVariables,
 )
-
 
 # ---------------------------------------------------------------------------
 # Dataclasses
@@ -91,9 +86,7 @@ def test_simulation_history_initializes(tmp_path):
     assert isinstance(history.unique_id, int)
 
     assert history.data_file_path.startswith(str(tmp_path))
-    assert history.data_file_path.endswith(
-        f"simulation_{history.unique_id}"
-    )
+    assert history.data_file_path.endswith(f"simulation_{history.unique_id}")
 
 
 def test_simulation_history_creates_directory(tmp_path):
@@ -246,13 +239,9 @@ def test_record_spacecraft_data(tmp_path):
     data.true_state.velocity = np.array([4.0, 5.0, 6.0])
     data.true_state.attitude = np.array([0.1, 0.2, 0.3, 0.4])
 
-    data.navigation_data.spacecraft_state.position = np.array(
-        [10.0, 20.0, 30.0]
-    )
+    data.navigation_data.spacecraft_state.position = np.array([10.0, 20.0, 30.0])
 
-    data.guidance_data.state.position = np.array(
-        [100.0, 200.0, 300.0]
-    )
+    data.guidance_data.state.position = np.array([100.0, 200.0, 300.0])
 
     data.control_data.force = np.array([7.0, 8.0, 9.0])
     data.exerted_data.force = np.array([11.0, 12.0, 13.0])
@@ -321,9 +310,7 @@ def test_record_flushes_when_chunk_is_full(tmp_path):
     assert history.index == 0
     assert history.chunk_index == 1
 
-    chunk_file = (
-        tmp_path / "Chaser_history_chunk_0.npz"
-    )
+    chunk_file = tmp_path / "Chaser_history_chunk_0.npz"
 
     assert chunk_file.exists()
 
@@ -343,9 +330,7 @@ def test_flush_saves_recorded_data(tmp_path):
     history.record(data)
     history.flush()
 
-    chunk_file = (
-        tmp_path / "Chaser_history_chunk_0.npz"
-    )
+    chunk_file = tmp_path / "Chaser_history_chunk_0.npz"
 
     assert chunk_file.exists()
 
@@ -426,14 +411,12 @@ def test_finalize_writes_metadata(tmp_path):
 
     metadata = history.finalize()
 
-    metadata_file = (
-        Path(history.data_file_path) / "simulation_history_metadata.json"
-    )
+    metadata_file = Path(history.data_file_path) / "simulation_history_metadata.json"
 
     assert metadata_file.exists()
     assert isinstance(metadata, SimulationHistoryMetadata)
 
-    with open(metadata_file, "r") as file:
+    with open(metadata_file) as file:
         saved_metadata = json.load(file)
 
     assert saved_metadata["unique_id"] == history.unique_id
@@ -456,10 +439,7 @@ def test_finalize_flushes_remaining_data(tmp_path):
     history.record_spacecraft("Chaser", data)
     history.finalize()
 
-    chunk_file = (
-        Path(history.data_file_path)
-        / "Chaser_history_chunk_0.npz"
-    )
+    chunk_file = Path(history.data_file_path) / "Chaser_history_chunk_0.npz"
 
     assert chunk_file.exists()
 
@@ -489,14 +469,11 @@ def test_finalize_saves_transition_events(tmp_path):
     history.record_event("Chaser", event)
     history.finalize()
 
-    event_file = (
-        Path(history.data_file_path)
-        / "Chaser_transition_events.json"
-    )
+    event_file = Path(history.data_file_path) / "Chaser_transition_events.json"
 
     assert event_file.exists()
 
-    with open(event_file, "r") as file:
+    with open(event_file) as file:
         saved_events = json.load(file)
 
     assert len(saved_events) == 1
@@ -507,6 +484,7 @@ def test_finalize_saves_transition_events(tmp_path):
 # ---------------------------------------------------------------------------
 # CSV conversion
 # ---------------------------------------------------------------------------
+
 
 def test_save_simulation_history_csv(tmp_path):
     history = SimulationHistory(
@@ -528,10 +506,7 @@ def test_save_simulation_history_csv(tmp_path):
 
     csv_directory = Path(
         save_simulation_history_csv(
-            str(
-                Path(history.data_file_path)
-                / "simulation_history_metadata.json"
-            ),
+            str(Path(history.data_file_path) / "simulation_history_metadata.json"),
             main_directory=str(tmp_path),
         )
     )
@@ -569,17 +544,11 @@ def test_save_simulation_history_csv_missing_chunk_raises_error(
     history.record_spacecraft("Chaser", data)
     history.finalize()
 
-    chunk_file = (
-        Path(history.data_file_path)
-        / "Chaser_history_chunk_0.npz"
-    )
+    chunk_file = Path(history.data_file_path) / "Chaser_history_chunk_0.npz"
 
     chunk_file.unlink()
 
-    metadata_file = (
-        Path(history.data_file_path)
-        / "simulation_history_metadata.json"
-    )
+    metadata_file = Path(history.data_file_path) / "simulation_history_metadata.json"
 
     with pytest.raises(FileNotFoundError):
         save_simulation_history_csv(

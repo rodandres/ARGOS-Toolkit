@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from argos.core.mission_manager import MissionManager
 from argos.core.simulation import Simulation
@@ -64,7 +63,9 @@ def _run_two_sc_sim(
 
     tgt_phase = MissionPhase(
         name="TargetPhase",
-        translational_model=NativeTranslationalPropagator(orbital_model="NEWTON", integration_method="CPP_RK45"),
+        translational_model=NativeTranslationalPropagator(
+            orbital_model="NEWTON", integration_method="CPP_RK45"
+        ),
         dt_propagation=target_dt,
     )
     sim.add_spacecraft(
@@ -97,14 +98,16 @@ def _run_two_sc_sim(
 
     chaser_phase = MissionPhase(
         name="ChaserPhase",
-        translational_model=NativeTranslationalPropagator(orbital_model="NEWTON", integration_method="CPP_RK45"),
+        translational_model=NativeTranslationalPropagator(
+            orbital_model="NEWTON", integration_method="CPP_RK45"
+        ),
         dt_propagation=chaser_dt,
     )
     sim.add_spacecraft(
         name="Chaser",
         mass=500.0,
         initial_position=np.array([10.0, 20.0, 150.0]),  # 150 triggers saturation at 100
-        initial_velocity=np.array([0.5, 6.0, -1.0]),      # 6.0 triggers saturation at 5.0
+        initial_velocity=np.array([0.5, 6.0, -1.0]),  # 6.0 triggers saturation at 5.0
         actuators=[],
         sensors=[sensor_a, sensor_b],
         mission_manager=MissionManager(chaser_phase, verbose=False),
@@ -116,7 +119,9 @@ def _run_two_sc_sim(
             event_name="abs_a_loss",
             component_name="AbsA",
             fault_mode=AbsoluteSensorCompleteLoss(),
-            activation_condition=lambda sim_data: sim_data.spacecrafts[1].spacecraft_data.t >= 0.25 - 1e-9,
+            activation_condition=lambda sim_data: (
+                sim_data.spacecrafts[1].spacecraft_data.t >= 0.25 - 1e-9
+            ),
         )
         sim.add_faults("Chaser", fault_event)
 
@@ -137,7 +142,9 @@ def test_cpp_absolute_sensor_exact_parity_synchronized_target(tmp_path):
 def test_cpp_absolute_sensor_exact_parity_unsynchronized_target(tmp_path):
     # Target steps at 0.0625 s (finer than Chaser's 0.125 s) -> exercises history fallback
     py_a, py_b = _run_two_sc_sim(tmp_path / "py", use_cpp=False, target_dt=0.0625, chaser_dt=0.125)
-    cpp_a, cpp_b = _run_two_sc_sim(tmp_path / "cpp", use_cpp=True, target_dt=0.0625, chaser_dt=0.125)
+    cpp_a, cpp_b = _run_two_sc_sim(
+        tmp_path / "cpp", use_cpp=True, target_dt=0.0625, chaser_dt=0.125
+    )
 
     for grp in range(2):
         for comp in range(6):
