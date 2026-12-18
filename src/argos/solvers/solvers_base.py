@@ -1,14 +1,13 @@
 import time
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from scipy.integrate import solve_ivp
 
-from argos.solvers.solver_utilities import OdeResult
-from argos.solvers.solver_statistics import SolverStatistics
-from argos.solvers.RK45 import rk45
 from argos import _cpp
-
+from argos.solvers.RK45 import rk45
+from argos.solvers.solver_statistics import SolverStatistics
+from argos.solvers.solver_utilities import OdeResult
 
 # ============================================================================
 # Solver statistics
@@ -21,6 +20,7 @@ PYTHON_RK45_STATS = SolverStatistics()
 # ============================================================================
 # Native Python RK45
 # ============================================================================
+
 
 def native_rk45(f, t_span, y0, **kwargs):
     """
@@ -52,6 +52,7 @@ def native_rk45(f, t_span, y0, **kwargs):
 # ============================================================================
 # SciPy RK45
 # ============================================================================
+
 
 def scipy_rk45(f, t_span, y0, **kwargs):
     """
@@ -90,6 +91,7 @@ def scipy_rk45(f, t_span, y0, **kwargs):
 # ============================================================================
 # Native C++ RK45
 # ============================================================================
+
 
 def cpp_rk45(f, t_span, y0, **kwargs):
     """
@@ -150,9 +152,7 @@ def cpp_rk45(f, t_span, y0, **kwargs):
     # ------------------------------------------------------------------------
 
     if not isinstance(f, str):
-        raise TypeError(
-            "CPP_RK45 requires the dynamics model to be specified as a string."
-        )
+        raise TypeError("CPP_RK45 requires the dynamics model to be specified as a string.")
 
     dynamics_model = str(f).upper()
 
@@ -189,10 +189,7 @@ def cpp_rk45(f, t_span, y0, **kwargs):
     if kwargs:
         unsupported = ", ".join(sorted(kwargs))
 
-        raise TypeError(
-            f"cpp_rk45() got unsupported keyword argument(s): "
-            f"{unsupported}"
-        )
+        raise TypeError(f"cpp_rk45() got unsupported keyword argument(s): {unsupported}")
 
     # ------------------------------------------------------------------------
     # Convert common inputs
@@ -209,16 +206,13 @@ def cpp_rk45(f, t_span, y0, **kwargs):
     )
 
     if t_span.size != 2:
-        raise ValueError(
-            "t_span must contain exactly two time values."
-        )
+        raise ValueError("t_span must contain exactly two time values.")
 
     # =========================================================================
     # ROTATIONAL DYNAMICS
     # =========================================================================
 
     if dynamics_model == "QUATERNION_DYNAMICS":
-
         if len(args) != 4:
             raise ValueError(
                 "CPP_RK45 with QUATERNION_DYNAMICS expects args to contain: "
@@ -289,7 +283,6 @@ def cpp_rk45(f, t_span, y0, **kwargs):
     # =========================================================================
 
     else:
-
         if len(args) != 5:
             raise ValueError(
                 "CPP_RK45 expects translational args to contain: "
@@ -312,33 +305,23 @@ def cpp_rk45(f, t_span, y0, **kwargs):
         if orbital_model_arguments is None:
             orbital_model_arguments = ()
 
-        orbital_model_arguments = tuple(
-            orbital_model_arguments
-        )
+        orbital_model_arguments = tuple(orbital_model_arguments)
 
-        orbital_model = (
-            None
-            if orbital_model is None
-            else str(orbital_model).upper()
-        )
+        orbital_model = None if orbital_model is None else str(orbital_model).upper()
 
         # --------------------------------------------------------------------
         # Orbital model parameters
         # --------------------------------------------------------------------
 
         if orbital_model == "REL2BP":
-
             if len(orbital_model_arguments) != 1:
-                raise ValueError(
-                    "REL2BP requires one orbital model argument: mu."
-                )
+                raise ValueError("REL2BP requires one orbital model argument: mu.")
 
             mu = orbital_model_arguments[0]
             length_factor = 1.0
             time_factor = 1.0
 
         elif orbital_model == "CR3BP":
-
             if len(orbital_model_arguments) != 3:
                 raise ValueError(
                     "CR3BP requires three orbital model arguments: "
@@ -352,16 +335,12 @@ def cpp_rk45(f, t_span, y0, **kwargs):
             ) = orbital_model_arguments
 
         elif orbital_model in (None, ""):
-
             mu = 0.0
             length_factor = 1.0
             time_factor = 1.0
 
         else:
-
-            raise ValueError(
-                f"Unsupported orbital model: '{orbital_model}'."
-            )
+            raise ValueError(f"Unsupported orbital model: '{orbital_model}'.")
 
         # --------------------------------------------------------------------
         # Convert translational inputs
@@ -450,6 +429,7 @@ SUPPORTED_SOLVERS = {
 # Generic solver interface
 # ============================================================================
 
+
 def solve(f, t_span, y0, method, **kwargs):
     """
     Integrate an ordinary differential equation using a supported solver.
@@ -485,11 +465,10 @@ def solve(f, t_span, y0, method, **kwargs):
     try:
         solver = SUPPORTED_SOLVERS[method.upper()]
 
-    except KeyError:
+    except KeyError as err:
         raise ValueError(
-            f"Método '{method}' no soportado. "
-            f"Disponibles: {', '.join(SUPPORTED_SOLVERS)}"
-        )
+            f"Unsupported solver method '{method}'. Available: {', '.join(SUPPORTED_SOLVERS)}"
+        ) from err
 
     return solver(
         f,
@@ -502,6 +481,7 @@ def solve(f, t_span, y0, method, **kwargs):
 # ============================================================================
 # Statistics management
 # ============================================================================
+
 
 def reset_solver_statistics():
     """
@@ -529,17 +509,14 @@ def get_python_rk45_statistics():
             PYTHON_RK45_STATS.nfev,
             dtype=float,
         ).copy(),
-
         "accepted_steps": np.asarray(
             PYTHON_RK45_STATS.accepted_steps,
             dtype=float,
         ).copy(),
-
         "rejected_steps": np.asarray(
             PYTHON_RK45_STATS.rejected_steps,
             dtype=float,
         ).copy(),
-
         "elapsed_time": np.asarray(
             PYTHON_RK45_STATS.elapsed_time,
             dtype=float,
@@ -557,17 +534,14 @@ def get_cpp_rk45_statistics():
             CPP_RK45_STATS.nfev,
             dtype=float,
         ).copy(),
-
         "accepted_steps": np.asarray(
             CPP_RK45_STATS.accepted_steps,
             dtype=float,
         ).copy(),
-
         "rejected_steps": np.asarray(
             CPP_RK45_STATS.rejected_steps,
             dtype=float,
         ).copy(),
-
         "elapsed_time": np.asarray(
             CPP_RK45_STATS.elapsed_time,
             dtype=float,
@@ -578,6 +552,7 @@ def get_cpp_rk45_statistics():
 # ============================================================================
 # Comparison
 # ============================================================================
+
 
 def print_solver_comparison(python_stats, cpp_stats):
     """
@@ -596,12 +571,7 @@ def print_solver_comparison(python_stats, cpp_stats):
     print("RK45 SOLVER COMPARISON")
     print("=" * 90)
 
-    print(
-        f"{'Metric':<25}"
-        f"{'Python':>15}"
-        f"{'C++':>15}"
-        f"{'C++ / Python':>18}"
-    )
+    print(f"{'Metric':<25}{'Python':>15}{'C++':>15}{'C++ / Python':>18}")
 
     print("-" * 90)
 
@@ -610,22 +580,12 @@ def print_solver_comparison(python_stats, cpp_stats):
     # ------------------------------------------------------------------------
 
     for key, label in metrics:
-
         py_total = np.sum(python_stats[key])
         cpp_total = np.sum(cpp_stats[key])
 
-        ratio = (
-            cpp_total / py_total
-            if py_total != 0
-            else np.nan
-        )
+        ratio = cpp_total / py_total if py_total != 0 else np.nan
 
-        print(
-            f"{label:<25}"
-            f"{py_total:>15.3f}"
-            f"{cpp_total:>15.3f}"
-            f"{ratio:>18.3f}x"
-        )
+        print(f"{label:<25}{py_total:>15.3f}{cpp_total:>15.3f}{ratio:>18.3f}x")
 
     # ------------------------------------------------------------------------
     # Mean
@@ -633,30 +593,15 @@ def print_solver_comparison(python_stats, cpp_stats):
 
     print("-" * 90)
 
-    print(
-        f"{'Mean per propagation':<25}"
-        f"{'Python':>15}"
-        f"{'C++':>15}"
-        f"{'C++ / Python':>18}"
-    )
+    print(f"{'Mean per propagation':<25}{'Python':>15}{'C++':>15}{'C++ / Python':>18}")
 
     for key, label in metrics:
-
         py_mean = np.mean(python_stats[key])
         cpp_mean = np.mean(cpp_stats[key])
 
-        ratio = (
-            cpp_mean / py_mean
-            if py_mean != 0
-            else np.nan
-        )
+        ratio = cpp_mean / py_mean if py_mean != 0 else np.nan
 
-        print(
-            f"{label:<25}"
-            f"{py_mean:>15.6f}"
-            f"{cpp_mean:>15.6f}"
-            f"{ratio:>18.3f}x"
-        )
+        print(f"{label:<25}{py_mean:>15.6f}{cpp_mean:>15.6f}{ratio:>18.3f}x")
 
     # ------------------------------------------------------------------------
     # Median
@@ -664,30 +609,15 @@ def print_solver_comparison(python_stats, cpp_stats):
 
     print("-" * 90)
 
-    print(
-        f"{'Median per propagation':<25}"
-        f"{'Python':>15}"
-        f"{'C++':>15}"
-        f"{'C++ / Python':>18}"
-    )
+    print(f"{'Median per propagation':<25}{'Python':>15}{'C++':>15}{'C++ / Python':>18}")
 
     for key, label in metrics:
-
         py_median = np.median(python_stats[key])
         cpp_median = np.median(cpp_stats[key])
 
-        ratio = (
-            cpp_median / py_median
-            if py_median != 0
-            else np.nan
-        )
+        ratio = cpp_median / py_median if py_median != 0 else np.nan
 
-        print(
-            f"{label:<25}"
-            f"{py_median:>15.6f}"
-            f"{cpp_median:>15.6f}"
-            f"{ratio:>18.3f}x"
-        )
+        print(f"{label:<25}{py_median:>15.6f}{cpp_median:>15.6f}{ratio:>18.3f}x")
 
     print("=" * 90)
 
@@ -695,6 +625,7 @@ def print_solver_comparison(python_stats, cpp_stats):
 # ============================================================================
 # Solver comparison plots
 # ============================================================================
+
 
 def plot_solver_comparison(python_stats, cpp_stats):
     """
@@ -721,7 +652,6 @@ def plot_solver_comparison(python_stats, cpp_stats):
     ]
 
     for key, title in metrics:
-
         plt.figure(figsize=(8, 5))
 
         plt.boxplot(
@@ -751,32 +681,19 @@ def plot_solver_comparison(python_stats, cpp_stats):
 # Rejection rate
 # ============================================================================
 
+
 def plot_rejection_rate(python_stats, cpp_stats):
     """
     Plot the percentage of rejected RK45 steps per propagation.
     """
 
-    python_total_steps = (
-        python_stats["accepted_steps"]
-        + python_stats["rejected_steps"]
-    )
+    python_total_steps = python_stats["accepted_steps"] + python_stats["rejected_steps"]
 
-    cpp_total_steps = (
-        cpp_stats["accepted_steps"]
-        + cpp_stats["rejected_steps"]
-    )
+    cpp_total_steps = cpp_stats["accepted_steps"] + cpp_stats["rejected_steps"]
 
-    python_rate = (
-        python_stats["rejected_steps"]
-        / np.maximum(python_total_steps, 1)
-        * 100.0
-    )
+    python_rate = python_stats["rejected_steps"] / np.maximum(python_total_steps, 1) * 100.0
 
-    cpp_rate = (
-        cpp_stats["rejected_steps"]
-        / np.maximum(cpp_total_steps, 1)
-        * 100.0
-    )
+    cpp_rate = cpp_stats["rejected_steps"] / np.maximum(cpp_total_steps, 1) * 100.0
 
     plt.figure(figsize=(8, 5))
 
@@ -807,25 +724,20 @@ def plot_rejection_rate(python_stats, cpp_stats):
 # Evaluations per accepted step
 # ============================================================================
 
+
 def plot_evaluations_per_step(python_stats, cpp_stats):
     """
     Plot the number of function evaluations per accepted step.
     """
 
-    python_ratio = (
-        python_stats["nfev"]
-        / np.maximum(
-            python_stats["accepted_steps"],
-            1,
-        )
+    python_ratio = python_stats["nfev"] / np.maximum(
+        python_stats["accepted_steps"],
+        1,
     )
 
-    cpp_ratio = (
-        cpp_stats["nfev"]
-        / np.maximum(
-            cpp_stats["accepted_steps"],
-            1,
-        )
+    cpp_ratio = cpp_stats["nfev"] / np.maximum(
+        cpp_stats["accepted_steps"],
+        1,
     )
 
     plt.figure(figsize=(8, 5))

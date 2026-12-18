@@ -8,11 +8,11 @@ and attitude plotting functions along with shared styling helpers.
 from argos.visualization.astro_graphs import (
     graph_effective_potential_2d,
     graph_effective_potential_3d,
-    plot_L_points,
     plot_beta_evolution,
     plot_eigenvalues,
     plot_family_summary,
     plot_halo,
+    plot_L_points,
     plot_lyapunov_family,
     zvc_plot,
 )

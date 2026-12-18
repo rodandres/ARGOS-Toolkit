@@ -1,12 +1,15 @@
+from typing import TYPE_CHECKING
+
 import numpy as np
+
 from argos import _cpp
 from argos.cpp.wrappers import cpp_guid_to_python
-from argos.guidance.guidance_base import GuidanceBase
 from argos.general.dataclasses import GuidanceOutput, SimulationData, StateVariables
+from argos.guidance.guidance_base import GuidanceBase
 
-from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from argos.navigation.navigation_base import NavigationOutput
+
 
 class ConstantReferenceGuidance(GuidanceBase):
     """
@@ -40,10 +43,17 @@ class ConstantReferenceGuidance(GuidanceBase):
     TypeError
         If a provided state component is not a NumPy array.
     """
-    def __init__(self,
-                 desired_position: np.ndarray | None=None, desired_velocity: np.ndarray | None=None, desired_acceleration: np.ndarray | None=None,
-                 desired_quaternion: np.ndarray | None=None, desired_angular_velocity: np.ndarray | None=None, desired_angular_acceleration: np.ndarray | None=None,
-                 backend: str = "cpp"):
+
+    def __init__(
+        self,
+        desired_position: np.ndarray | None = None,
+        desired_velocity: np.ndarray | None = None,
+        desired_acceleration: np.ndarray | None = None,
+        desired_quaternion: np.ndarray | None = None,
+        desired_angular_velocity: np.ndarray | None = None,
+        desired_angular_acceleration: np.ndarray | None = None,
+        backend: str = "cpp",
+    ):
         self.desired_position = desired_position
         self.desired_velocity = desired_velocity
         self.desired_acceleration = desired_acceleration
@@ -78,18 +88,21 @@ class ConstantReferenceGuidance(GuidanceBase):
     def _check_initialization(self):
         if self.backend not in ("cpp", "python"):
             raise ValueError(f"backend must be 'cpp' or 'python', got '{self.backend}'.")
-        if all(x is None for x in (
-            self.desired_position,
-            self.desired_velocity,
-            self.desired_acceleration,
-            self.desired_quaternion,
-            self.desired_angular_velocity,
-            self.desired_angular_acceleration,
-        )):
+        if all(
+            x is None
+            for x in (
+                self.desired_position,
+                self.desired_velocity,
+                self.desired_acceleration,
+                self.desired_quaternion,
+                self.desired_angular_velocity,
+                self.desired_angular_acceleration,
+            )
+        ):
             raise ValueError(
                 "At least one desired state must be provided for ConstantReferenceGuidance."
             )
-        
+
         for attr in (
             "desired_position",
             "desired_velocity",
@@ -107,9 +120,7 @@ class ConstantReferenceGuidance(GuidanceBase):
                 raise TypeError(f"{attr} must be a numpy.ndarray.")
 
             if value.shape != (3,):
-                raise ValueError(
-                    f"{attr} must have shape (3,), but got {value.shape}."
-                )
+                raise ValueError(f"{attr} must have shape (3,), but got {value.shape}.")
 
         if self.desired_quaternion is None:
             self.desired_quaternion = np.array([1.0, 0.0, 0.0, 0.0], dtype=float)
@@ -146,17 +157,16 @@ class ConstantReferenceGuidance(GuidanceBase):
             )
 
         state = StateVariables(
-            position = self.desired_position,
-            velocity = self.desired_velocity,
-            acceleration = self.desired_acceleration,
-            attitude = self.desired_quaternion,
-            angular_velocity = self.desired_angular_velocity,
-            angular_acceleration = self.desired_angular_acceleration
+            position=self.desired_position,
+            velocity=self.desired_velocity,
+            acceleration=self.desired_acceleration,
+            attitude=self.desired_quaternion,
+            angular_velocity=self.desired_angular_velocity,
+            angular_acceleration=self.desired_angular_acceleration,
         )
 
-        return GuidanceOutput(
-            state=state   
-        )
+        return GuidanceOutput(state=state)
+
 
 class CustomGuidanceLaw(GuidanceBase):
     """
@@ -174,6 +184,7 @@ class CustomGuidanceLaw(GuidanceBase):
     ValueError
         If ``custom_reference_function`` is not callable.
     """
+
     def __init__(self, custom_reference_function):
         self.custom_reference_function = custom_reference_function
         super().__init__()
@@ -182,7 +193,9 @@ class CustomGuidanceLaw(GuidanceBase):
         if not callable(self.custom_reference_function):
             raise ValueError("custom_reference_function must be callable.")
 
-    def compute_reference(self, navigation_data: NavigationOutput, simulation_data: SimulationData) -> GuidanceOutput:
+    def compute_reference(
+        self, navigation_data: NavigationOutput, simulation_data: SimulationData
+    ) -> GuidanceOutput:
         """
         Compute the guidance reference using the user-defined function.
 
@@ -208,7 +221,7 @@ class CustomGuidanceLaw(GuidanceBase):
 
         if not isinstance(reference, GuidanceOutput):
             raise TypeError("The custom_reference_function must return a GuidanceOutput object.")
-        
+
         return reference
 
 
@@ -216,6 +229,7 @@ class GuidancePlaceholder(GuidanceBase):
     """
     Placeholder guidance law for unsupported or unimplemented guidance logic.
     """
+
     def _check_initialization(self):
         pass  # No specific initialization checks for the placeholder
 
@@ -235,6 +249,6 @@ class GuidancePlaceholder(GuidanceBase):
         NotImplementedError
             Always raised because the guidance computation is not implemented.
         """
-        raise NotImplementedError("This is a placeholder method. Please implement your own guidance law.")
-
-    
+        raise NotImplementedError(
+            "This is a placeholder method. Please implement your own guidance law."
+        )

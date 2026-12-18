@@ -1,27 +1,25 @@
-import copy
 import numpy as np
+
 from argos.faults.fault_base import FaultMode
+from argos.general.dataclasses import ActuatorOutput
 
-from typing import TYPE_CHECKING
 
-from argos.general.dataclasses import ActuatorOutput    
-
-class RCSThrusterCompleteLoss(FaultMode):    
+class RCSThrusterCompleteLoss(FaultMode):
     def __init__(self):
         self.active = False
-    
+
     def on_activate(self):
         """
         Perform subclass-specific actions when the fault is activated.
         """
         pass
-    
+
     def on_deactivate(self):
         """
         Perform subclass-specific actions when the fault is deactivated.
         """
         pass
-    
+
     def apply(self, value: ActuatorOutput, context=None):
         """
         Apply the fault behavior to a component value.
@@ -39,33 +37,31 @@ class RCSThrusterCompleteLoss(FaultMode):
             Fault-modified value.
         """
         if self.active:
-            #print("RCS thruster complete loss fault active")
-            #print(f"Original force value: {value.force}")
-            #print(f"Original torque value: {value.torque}")
-            return ActuatorOutput(
-                force= np.zeros(3),
-                torque= np.zeros(3)
-            )
+            # print("RCS thruster complete loss fault active")
+            # print(f"Original force value: {value.force}")
+            # print(f"Original torque value: {value.torque}")
+            return ActuatorOutput(force=np.zeros(3), torque=np.zeros(3))
 
         return value
+
 
 class RCSThrusterPartialLoss(FaultMode):
     def __init__(self, loss_factor: float):
         self.active = False
         self.loss_factor = loss_factor
-    
+
     def on_activate(self):
         """
         Perform subclass-specific actions when the fault is activated.
         """
         pass
-    
+
     def on_deactivate(self):
         """
         Perform subclass-specific actions when the fault is deactivated.
         """
         pass
-    
+
     def apply(self, value: ActuatorOutput, context=None):
         """
         Apply the fault behavior to a component value.
@@ -84,11 +80,12 @@ class RCSThrusterPartialLoss(FaultMode):
         """
         if self.active:
             return ActuatorOutput(
-                force= value.force * (1-self.loss_factor),
-                torque= value.torque * (1-self.loss_factor)
+                force=value.force * (1 - self.loss_factor),
+                torque=value.torque * (1 - self.loss_factor),
             )
 
         return value
+
 
 # class RCSThrusterStuck(FaultMode):
 #     def __init__(self, stuck_on=True,
@@ -109,7 +106,7 @@ class RCSThrusterPartialLoss(FaultMode):
 #         self.last_valid_force = None
 #         self.last_valid_torque = None
 
-    
+
 #     def on_deactivate(self):
 #         """
 #         Perform subclass-specific actions when the fault is deactivated.
@@ -117,7 +114,7 @@ class RCSThrusterPartialLoss(FaultMode):
 #         self.last_valid_force = None
 #         self.last_valid_torque = None
 
-    
+
 #     def apply(self, value: ActuatorOutput, context=None):
 #         """
 #         Apply the fault behavior to a component value.
@@ -133,7 +130,7 @@ class RCSThrusterPartialLoss(FaultMode):
 #         -------
 #         object
 #             Fault-modified value.
-#         """        
+#         """
 #         if not self.active:
 #             return value
 
@@ -174,8 +171,8 @@ class RCSThrusterPartialLoss(FaultMode):
 #             torque=torque
 #         )
 
-class RCSThrusterStuck(FaultMode):
 
+class RCSThrusterStuck(FaultMode):
     def __init__(
         self,
         stuck_on=True,
@@ -213,36 +210,26 @@ class RCSThrusterStuck(FaultMode):
         # STUCK ON
         # =====================================================
         if self.stuck_on:
-
             # Capture first non-zero force
             if self.force_stuck and self.last_valid_force is None:
-
                 if np.any(current_force != 0.0):
                     self.last_valid_force = current_force.copy()
 
                     if self.verbose:
-                        print(
-                            f"[STUCK ON] Force captured: "
-                            f"{self.last_valid_force}"
-                        )
+                        print(f"[STUCK ON] Force captured: {self.last_valid_force}")
 
             # Capture first non-zero torque
             if self.torque_stuck and self.last_valid_torque is None:
-
                 if np.any(current_torque != 0.0):
                     self.last_valid_torque = current_torque.copy()
 
                     if self.verbose:
-                        print(
-                            f"[STUCK ON] Torque captured: "
-                            f"{self.last_valid_torque}"
-                        )
+                        print(f"[STUCK ON] Torque captured: {self.last_valid_torque}")
 
         # =====================================================
         # STUCK OFF
         # =====================================================
         else:
-
             if self.force_stuck and self.last_valid_force is None:
                 self.last_valid_force = np.zeros(3, dtype=float)
 
@@ -262,11 +249,11 @@ class RCSThrusterStuck(FaultMode):
         if self.torque_stuck and self.last_valid_torque is not None:
             torque = self.last_valid_torque
 
-        #print(
+        # print(
         #    f"[STUCK] Force: {force}, Torque: {torque}"
-        #)
+        # )
 
         return ActuatorOutput(
             force=np.asarray(force, dtype=float).copy(),
-            torque=np.asarray(torque, dtype=float).copy()
+            torque=np.asarray(torque, dtype=float).copy(),
         )

@@ -2,9 +2,8 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from matplotlib import colors
-from matplotlib.figure import Figure
 import numpy as np
+from matplotlib import colors
 
 from argos.cislunar_astrodynamics.cr3bp_engine import (
     effective_potential,
@@ -22,12 +21,12 @@ from argos.visualization.style import (
     SECONDARY_COLOR,
     SPINE_COLOR,
     TEXT_COLOR,
-    finalize_figure as _finalize_figure,
-    style_3d_axes as _style_3d_axes,
-    style_axes as _style_axes,
-    style_colorbar as _style_colorbar,
-    style_figure as _style_figure,
 )
+from argos.visualization.style import finalize_figure as _finalize_figure
+from argos.visualization.style import style_3d_axes as _style_3d_axes
+from argos.visualization.style import style_axes as _style_axes
+from argos.visualization.style import style_colorbar as _style_colorbar
+from argos.visualization.style import style_figure as _style_figure
 
 
 def _set_orbit_limits(
@@ -1122,6 +1121,3 @@ def plot_halo(
         filename=filename,
         dpi=dpi,
     )
-
-
-

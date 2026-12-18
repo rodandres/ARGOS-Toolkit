@@ -1,11 +1,10 @@
 from abc import ABC, abstractmethod
 
 import numpy as np
-from typing import TYPE_CHECKING
-
-from argos.general.dataclasses import ActuatorOutput
 
 from argos.faults.fault_injector import FaultInjector
+from argos.general.dataclasses import ActuatorOutput
+
 
 class ActuatorBase(ABC):
     """
@@ -35,7 +34,7 @@ class ActuatorBase(ABC):
         instead of the torque computed from its force and position.
     """
 
-    def __init__(self, name: str):        
+    def __init__(self, name: str):
         self.available = True  # Flag to indicate if the actuator is available for use
         self.used = False  # Flag to indicate if the actuator has been used at least once
         self.controllable = True  # Flag to indicate if the actuator can be controlled
@@ -44,10 +43,12 @@ class ActuatorBase(ABC):
         self._actual_force = np.zeros(3)  # Initialize the actual force output
         self._actual_torque = np.zeros(3)  # Initialize the actual torque output
 
-        self.fault_injector = FaultInjector()        
+        self.fault_injector = FaultInjector()
 
-    @abstractmethod 
-    def set_command(self, command):  # Saves the value of force or torque command for later application.
+    @abstractmethod
+    def set_command(
+        self, command
+    ):  # Saves the value of force or torque command for later application.
         """
         Set the command received by the actuator.
 
@@ -77,8 +78,7 @@ class ActuatorBase(ABC):
         """
         pass
 
-    
-    def get_output(self) -> 'ActuatorOutput':
+    def get_output(self) -> "ActuatorOutput":
         """
         Return the current actuator output.
 
@@ -102,19 +102,19 @@ class ActuatorBase(ABC):
         """
         pass
 
-    def is_available(self) -> bool: #NOTE: This should be remove
+    def is_available(self) -> bool:  # NOTE: This should be remove
         """
         Check if the actuator is available for use.
         """
         return self.available
 
-    def is_controllable(self) -> bool: #NOTE: This should be remove
+    def is_controllable(self) -> bool:  # NOTE: This should be remove
         """
         Check if the actuator can be controlled.
         """
         return self.controllable
 
-    def has_been_used(self) -> bool: #NOTE: This should be remove
+    def has_been_used(self) -> bool:  # NOTE: This should be remove
         """
         Check if the actuator has been used at least once.
         """

@@ -1,8 +1,8 @@
-import numpy as np
 from argos import _cpp
 from argos.cpp.wrappers import cpp_nav_to_python
-from argos.navigation.navigation_base import NavigationBase
 from argos.general.dataclasses import NavigationOutput, StateVariables
+from argos.navigation.navigation_base import NavigationBase
+
 
 class IdealNavigation(NavigationBase):
     """
@@ -19,6 +19,7 @@ class IdealNavigation(NavigationBase):
     backend : {"cpp", "python"}, optional
         Execution backend. Defaults to ``"cpp"``.
     """
+
     def __init__(self, sensor_to_be_use=1, backend: str = "cpp"):
         self.sensor_to_be_use = sensor_to_be_use
         self.backend = backend
@@ -87,7 +88,7 @@ class IdealNavigation(NavigationBase):
             acceleration=spacecraft_sensor_data[2],
             attitude=spacecraft_sensor_data[3],
             angular_velocity=spacecraft_sensor_data[4],
-            angular_acceleration=spacecraft_sensor_data[5]
+            angular_acceleration=spacecraft_sensor_data[5],
         )
 
         target_state = StateVariables(
@@ -96,14 +97,11 @@ class IdealNavigation(NavigationBase):
             acceleration=reference_sensor_data[2],
             attitude=reference_sensor_data[3],
             angular_velocity=reference_sensor_data[4],
-            angular_acceleration=reference_sensor_data[5]
+            angular_acceleration=reference_sensor_data[5],
         )
 
-        return NavigationOutput(
-            spacecraft_state=spacecraft_state,
-            target_state=target_state
-        )
-       
+        return NavigationOutput(spacecraft_state=spacecraft_state, target_state=target_state)
+
 
 class CustomNavigation(NavigationBase):
     """
@@ -120,6 +118,7 @@ class CustomNavigation(NavigationBase):
     ValueError
         If ``custom_estimation_function`` is not callable.
     """
+
     def __init__(self, custom_estimation_function):
         self.custom_estimation_function = custom_estimation_function
         super().__init__()
@@ -155,11 +154,13 @@ class CustomNavigation(NavigationBase):
 
         return output
 
+
 class NavigationPlaceholder(NavigationBase):
     """
     Placeholder navigation model for unsupported or unimplemented
     navigation logic.
     """
+
     def __init__(self):
         super().__init__()
 

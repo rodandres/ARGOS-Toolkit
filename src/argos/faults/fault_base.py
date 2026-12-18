@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
+
 
 class FaultMode(ABC):
     """
@@ -9,6 +9,7 @@ class FaultMode(ABC):
     A fault mode defines how a fault is activated, deactivated, and applied
     to a component value.
     """
+
     def __init__(self):
         self.active = False
 
@@ -65,7 +66,8 @@ class FaultMode(ABC):
         """
         return value
 
-@dataclass 
+
+@dataclass
 class FaultEvent:
     """
     Define the conditions and fault mode associated with a fault event.
@@ -87,14 +89,14 @@ class FaultEvent:
     active : bool
         Current activation state of the fault event.
     """
+
     event_name: str
     component_name: str
     fault_mode: FaultMode
     activation_condition: callable
-    deactivation_condition: Optional[callable] = None
+    deactivation_condition: callable | None = None
 
     @property
     def active(self) -> bool:
         """Whether the underlying fault mode is currently active."""
         return bool(self.fault_mode.active)
- 

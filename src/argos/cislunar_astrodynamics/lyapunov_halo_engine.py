@@ -1,19 +1,22 @@
 from dataclasses import dataclass, field
-from typing import List, Optional
 
 import numpy as np
 from numpy.linalg import svd
-
 from scipy.integrate import solve_ivp
 from scipy.integrate._ivp.ivp import OdeResult
 
-
-from argos.cislunar_astrodynamics.cr3bp_engine import *
+from argos.cislunar_astrodynamics.cr3bp_engine import (
+    cr3bp,
+    cr3bp_with_stm,
+    find_L_points,
+    jacobi_constant,
+)
 
 # Normalized constants for the Earth-Moon system
 MU = 1.215e-2
 LU_KM = 384400.0  # Distance from Earth to Moon in kilometers
 TU_DAYS = 27.321661 / (2.0 * np.pi)  # Time unit in days (sideral lunar month)
+
 
 @dataclass
 class OrbitData:
@@ -65,6 +68,7 @@ class OrbitData:
     period_days : float
         Full orbital period [days].
     """
+
     x0: float = 0.0
     y0: float = 0.0
     z0: float = 0.0
@@ -78,11 +82,12 @@ class OrbitData:
     monodromy: np.ndarray = field(default_factory=lambda: np.zeros((6, 6)))
     trajectory: np.ndarray = field(default_factory=lambda: np.zeros((6, 1)))
     u: np.ndarray = field(default_factory=lambda: np.zeros(4))
-    tangent: Optional[np.ndarray] = None
-    stability_indices: Optional[np.ndarray] = field(default=None)
+    tangent: np.ndarray | None = None
+    stability_indices: np.ndarray | None = field(default=None)
     perilune_km: float = 0.0
     apolune_km: float = 0.0
     period_days: float = 0.0
+
 
 @dataclass
 class PropagationResult:
@@ -105,6 +110,7 @@ class PropagationResult:
     Phi_final: np.ndarray
     trajectory: np.ndarray
     solution: OdeResult
+
 
 @dataclass
 class ResidualResult:
@@ -138,6 +144,7 @@ class ResidualResult:
     trajectory: np.ndarray
     solution: OdeResult
 
+
 @dataclass
 class ContinuationStep:
     """
@@ -165,6 +172,7 @@ class ContinuationStep:
     residual_norm: float
     iterations: int
     converged: bool
+
 
 def build_state_vector(
     x0: float,
@@ -198,6 +206,7 @@ def build_state_vector(
         dtype=float,
     )
 
+
 def unpack_state_vector(
     state_vector: np.ndarray,
 ) -> tuple[float, float, float, float]:
@@ -224,6 +233,7 @@ def unpack_state_vector(
         state_vector[3],
     )
 
+
 def differential_corrector(
     x0: float,
     ydot0: float,
@@ -241,7 +251,7 @@ def differential_corrector(
     half-period to satisfy the periodic-orbit symmetry and crossing
     conditions.
 
-    
+
     Returns
     -------
     tuple of float or None
@@ -287,7 +297,6 @@ def differential_corrector(
     # ==========================================================
 
     if z0 is None:
-
         # ------------------------------------------------------
         # Lyapunov
         # ------------------------------------------------------
@@ -295,12 +304,11 @@ def differential_corrector(
         z0_is_free_variable = False
         n_constraints = 1
 
-        z0 = 0.0        
+        z0 = 0.0
 
         free_variable_indices = [0, 4]
 
     else:
-
         # ------------------------------------------------------
         # Halo
         # ------------------------------------------------------
@@ -309,7 +317,6 @@ def differential_corrector(
         n_constraints = 2
 
         free_variable_indices = [0, 2, 4]
-    
 
     n_variables = len(free_variable_indices)
 
@@ -318,7 +325,6 @@ def differential_corrector(
     # ==========================================================
 
     if verbose:
-
         orbit_type = "Halo" if z0_is_free_variable else "Lyapunov"
 
         print("\n" + "=" * 70)
@@ -339,12 +345,11 @@ def differential_corrector(
 
     half_period_guard = 0.05 * period_guess
 
-    max_propagation_time = 3.0 * period_guess    
+    max_propagation_time = 3.0 * period_guess
 
     def positive_y_crossing(t, state_stm, mu):
 
         if t > half_period_guard:
-
             return state_stm[1]
 
         return 1.0
@@ -352,7 +357,6 @@ def differential_corrector(
     def negative_y_crossing(t, state_stm, mu):
 
         if t > half_period_guard:
-
             return state_stm[1]
 
         return -1.0
@@ -367,8 +371,7 @@ def differential_corrector(
     # Newton iterations
     # ==========================================================
 
-    for iteration in range(max_iter):        
-
+    for iteration in range(max_iter):
         initial_state = np.zeros(42)
 
         initial_state[:6] = [
@@ -380,7 +383,7 @@ def differential_corrector(
             0.0,
         ]
 
-        initial_state[6:] = np.eye(6).flatten()        
+        initial_state[6:] = np.eye(6).flatten()
 
         sol = solve_ivp(
             cr3bp_with_stm,
@@ -393,31 +396,15 @@ def differential_corrector(
             ],
             rtol=1e-12,
             atol=1e-13,
-        )        
-
-        positive_crossing_time = (
-            sol.t_events[0][0]
-            if len(sol.t_events[0]) > 0
-            else np.inf
         )
 
-        negative_crossing_time = (
-            sol.t_events[1][0]
-            if len(sol.t_events[1]) > 0
-            else np.inf
-        )        
+        positive_crossing_time = sol.t_events[0][0] if len(sol.t_events[0]) > 0 else np.inf
 
-        if (
-            np.isinf(positive_crossing_time)
-            and np.isinf(negative_crossing_time)
-        ):
+        negative_crossing_time = sol.t_events[1][0] if len(sol.t_events[1]) > 0 else np.inf
 
+        if np.isinf(positive_crossing_time) and np.isinf(negative_crossing_time):
             if verbose:
-
-                print(
-                    f"Iteration {iteration}: "
-                    "no y = 0 crossing found."
-                )
+                print(f"Iteration {iteration}: no y = 0 crossing found.")
 
             return None, None, None, None
 
@@ -426,13 +413,11 @@ def differential_corrector(
         # ======================================================
 
         if positive_crossing_time < negative_crossing_time:
-
             half_period = positive_crossing_time
 
             state_at_half_period = sol.y_events[0][0]
 
         else:
-
             half_period = negative_crossing_time
 
             state_at_half_period = sol.y_events[1][0]
@@ -441,10 +426,7 @@ def differential_corrector(
         # State and STM at half period
         # ======================================================
 
-        STM_at_half_period = (
-            state_at_half_period[6:]
-            .reshape(6, 6)
-        )
+        STM_at_half_period = state_at_half_period[6:].reshape(6, 6)
 
         xdot_at_half_period = state_at_half_period[3]
 
@@ -464,10 +446,9 @@ def differential_corrector(
 
         xddot_at_half_period = state_derivative[3]
 
-        zddot_at_half_period = state_derivative[5]        
+        zddot_at_half_period = state_derivative[5]
 
         if verbose:
-
             print(f"\nIteration {iteration:2d}")
             print(f"  t_half  = {half_period:+.12e}")
             print(f"  xdot_f  = {xdot_at_half_period:+.12e}")
@@ -485,15 +466,13 @@ def differential_corrector(
         # Convergence check
         # ======================================================
 
-        if z0_is_free_variable:            
-            converged = (abs(xdot_at_half_period) < tol and abs(zdot_at_half_period) < tol)
+        if z0_is_free_variable:
+            converged = abs(xdot_at_half_period) < tol and abs(zdot_at_half_period) < tol
         else:
-            converged = (abs(xdot_at_half_period) < tol)        
+            converged = abs(xdot_at_half_period) < tol
 
         if converged:
-
             if verbose:
-
                 print(f"\nConverged in {iteration} iterations.")
                 print(f"  x0         = {x0:.15f}")
                 print(f"  z0         = {z0:.15f}")
@@ -504,7 +483,7 @@ def differential_corrector(
             if z0_is_free_variable:
                 return x0, ydot0, half_period, z0
             else:
-                return x0, ydot0, half_period, None                
+                return x0, ydot0, half_period, None
 
         # ======================================================
         # Crossing-time singularity check
@@ -515,44 +494,34 @@ def differential_corrector(
                 print("ydot ≈ 0 at symmetry-plane crossing.")
             return None, None, None, None
 
-        jacobian = np.zeros(
-            (n_constraints, n_variables)
-        )
+        jacobian = np.zeros((n_constraints, n_variables))
 
         for column, state_index in enumerate(free_variable_indices):
-
             jacobian[0, column] = (
                 STM_at_half_period[
                     3,
                     state_index,
                 ]
-                -
-                xddot_at_half_period
-                *
-                STM_at_half_period[
+                - xddot_at_half_period
+                * STM_at_half_period[
                     1,
                     state_index,
                 ]
-                /
-                ydot_at_half_period
-            )            
+                / ydot_at_half_period
+            )
 
             if z0_is_free_variable:
-
                 jacobian[1, column] = (
                     STM_at_half_period[
                         5,
                         state_index,
                     ]
-                    -
-                    zddot_at_half_period
-                    *
-                    STM_at_half_period[
+                    - zddot_at_half_period
+                    * STM_at_half_period[
                         1,
                         state_index,
                     ]
-                    /
-                    ydot_at_half_period
+                    / ydot_at_half_period
                 )
 
         # ======================================================
@@ -560,7 +529,6 @@ def differential_corrector(
         # ======================================================
 
         if z0_is_free_variable:
-
             residual = np.array(
                 [
                     xdot_at_half_period,
@@ -568,15 +536,14 @@ def differential_corrector(
                 ]
             )
 
-        else:            
-
+        else:
             residual = np.array(
                 [
                     xdot_at_half_period,
                 ]
             )
 
-        gram_matrix = (jacobian @ jacobian.T)        
+        gram_matrix = jacobian @ jacobian.T
 
         determinant = np.linalg.det(gram_matrix)
 
@@ -585,17 +552,14 @@ def differential_corrector(
             print(jacobian)
             print(f"det(J J^T) = {determinant:+.6e}")
 
-        if (not np.isfinite(determinant) or abs(determinant) < 1e-30):
+        if not np.isfinite(determinant) or abs(determinant) < 1e-30:
             if verbose:
                 print("Degenerate Jacobian.")
-            return None, None, None, None        
+            return None, None, None, None
 
-        correction = (
-            -jacobian.T
-            @ np.linalg.solve(
-                gram_matrix,
-                residual,
-            )
+        correction = -jacobian.T @ np.linalg.solve(
+            gram_matrix,
+            residual,
         )
 
         correction_norm = np.linalg.norm(correction)
@@ -606,7 +570,7 @@ def differential_corrector(
             print(f"||Δ|| = {correction_norm:.6e}")
 
         if correction_norm > 0.05:
-            correction *= (0.05 / correction_norm)
+            correction *= 0.05 / correction_norm
 
             if verbose:
                 print("Newton step limited to 0.05.")
@@ -622,13 +586,13 @@ def differential_corrector(
 
         else:
             x0 += correction[0]
-            ydot0 += correction[1]    
+            ydot0 += correction[1]
 
     if verbose:
-
         print("\nDifferential corrector did not converge.")
 
     return None, None, None, None
+
 
 def compute_monodromy(
     x0: float,
@@ -676,6 +640,7 @@ def compute_monodromy(
 
     return monodromy_matrix
 
+
 def analyze_monodromy(
     monodromy_matrix: np.ndarray,
     verbose: bool = False,
@@ -710,7 +675,6 @@ def analyze_monodromy(
     real_eigenvalues = []
 
     for index, eigenvalue in enumerate(eigenvalues):
-
         if abs(abs(eigenvalue) - 1.0) < 0.1:
             unit_circle_eigenvalues.append((index, eigenvalue))
         else:
@@ -724,16 +688,11 @@ def analyze_monodromy(
     vertical_mode_index = None
 
     for index, eigenvalue in unit_circle_eigenvalues:
-
         eigenvector = eigenvectors[:, index]
 
-        vertical_component = (
-            abs(eigenvector[2])
-            + abs(eigenvector[5])
-        )
+        vertical_component = abs(eigenvector[2]) + abs(eigenvector[5])
 
         if vertical_component > 0.05:
-
             distance_to_unity = abs(eigenvalue - 1.0)
 
             if distance_to_unity < minimum_distance_to_unity:
@@ -745,9 +704,7 @@ def analyze_monodromy(
     # ==========================================================
 
     if vertical_mode_index is None:
-
         for index, eigenvalue in unit_circle_eigenvalues:
-
             distance_to_unity = abs(eigenvalue - 1.0)
 
             if distance_to_unity < minimum_distance_to_unity:
@@ -764,26 +721,17 @@ def analyze_monodromy(
     }
 
     if vertical_mode_index is not None:
-
         lambda_z = eigenvalues[vertical_mode_index]
 
         analysis["lambda_z"] = lambda_z
         analysis["beta_z"] = np.angle(lambda_z)
-        analysis["vertical_eigenvector"] = (
-            eigenvectors[:, vertical_mode_index]
-        )
+        analysis["vertical_eigenvector"] = eigenvectors[:, vertical_mode_index]
 
     if verbose:
-
         print("\nMonodromy matrix eigenvalues:")
 
         for index, eigenvalue in enumerate(eigenvalues):
-
-            marker = (
-                " <-- vertical mode"
-                if index == vertical_mode_index
-                else ""
-            )
+            marker = " <-- vertical mode" if index == vertical_mode_index else ""
 
             print(
                 f"  [{index}] "
@@ -795,18 +743,12 @@ def analyze_monodromy(
             )
 
         if analysis["lambda_z"] is not None:
+            print(f"\nDistance to λ = 1 : {minimum_distance_to_unity:.6f}")
 
-            print(
-                f"\nDistance to λ = 1 : "
-                f"{minimum_distance_to_unity:.6f}"
-            )
-
-            print(
-                f"β_z = "
-                f"{np.degrees(analysis['beta_z']):.4f}°"
-            )
+            print(f"β_z = {np.degrees(analysis['beta_z']):.4f}°")
 
     return analysis
+
 
 def propagate_half_period(
     state_vector: np.ndarray,
@@ -822,7 +764,7 @@ def propagate_half_period(
     state to obtain the sensitivity information required by the orbit
     correction process.
 
-    
+
     Returns
     -------
     PropagationResult
@@ -832,9 +774,7 @@ def propagate_half_period(
 
     x0, z0, ydot0, half_period = unpack_state_vector(state_vector)
 
-    initial_state = np.array(
-        [x0, 0.0, z0, 0.0, ydot0, 0.0]
-    )
+    initial_state = np.array([x0, 0.0, z0, 0.0, ydot0, 0.0])
 
     initial_conditions = np.concatenate(
         [
@@ -860,6 +800,7 @@ def propagate_half_period(
         solution=solution,
     )
 
+
 def propagate_full_period(
     state_vector: np.ndarray,
     mu: float,
@@ -873,7 +814,7 @@ def propagate_full_period(
     The state transition matrix is propagated together with the spacecraft
     state to obtain the monodromy matrix of the periodic orbit.
 
-    
+
     Returns
     -------
     PropagationResult
@@ -883,9 +824,7 @@ def propagate_full_period(
 
     x0, z0, ydot0, half_period = unpack_state_vector(state_vector)
 
-    initial_state = np.array(
-        [x0, 0.0, z0, 0.0, ydot0, 0.0]
-    )
+    initial_state = np.array([x0, 0.0, z0, 0.0, ydot0, 0.0])
 
     initial_conditions = np.concatenate(
         [
@@ -911,6 +850,7 @@ def propagate_full_period(
         solution=solution,
     )
 
+
 def compute_residual(
     state_vector: np.ndarray,
     mu: float,
@@ -925,7 +865,7 @@ def compute_residual(
     state and state transition matrix are used to construct the residual
     required by the correction algorithm.
 
-    
+
     Returns
     -------
     ResidualResult
@@ -988,6 +928,7 @@ def compute_residual(
         solution=propagation.solution,
     )
 
+
 def newton_minimum_norm(
     initial_state_vector: np.ndarray,
     mu: float,
@@ -1002,7 +943,7 @@ def newton_minimum_norm(
     The correction is obtained using the singular value decomposition of the
     system Jacobian.
 
-    
+
     Returns
     -------
     np.ndarray
@@ -1012,16 +953,12 @@ def newton_minimum_norm(
     state_vector = initial_state_vector.copy()
 
     for iteration in range(max_iter):
-
         residual = compute_residual(state_vector, mu)
 
         residual_norm = np.linalg.norm(residual.F)
 
         if verbose:
-            print(
-                f"[Seed] Iteration {iteration:2d} | "
-                f"||F|| = {residual_norm:.3e}"
-            )
+            print(f"[Seed] Iteration {iteration:2d} | ||F|| = {residual_norm:.3e}")
 
         if residual_norm < tol:
             return state_vector
@@ -1031,9 +968,9 @@ def newton_minimum_norm(
         state_vector += correction
 
     raise RuntimeError(
-        "Initial seed failed to converge in newton_minimum_norm(). "
-        "Check the initial guess."
+        "Initial seed failed to converge in newton_minimum_norm(). Check the initial guess."
     )
+
 
 def compute_stability_indices(
     monodromy_matrix: np.ndarray,
@@ -1055,21 +992,14 @@ def compute_stability_indices(
 
     eigenvalues = np.linalg.eigvals(monodromy_matrix)
 
-    trivial_indices = np.argsort(
-        np.abs(eigenvalues - 1.0)
-    )[:2]
+    trivial_indices = np.argsort(np.abs(eigenvalues - 1.0))[:2]
 
-    remaining_indices = [
-        index
-        for index in range(6)
-        if index not in trivial_indices
-    ]
+    remaining_indices = [index for index in range(6) if index not in trivial_indices]
 
     reciprocal_pairs = []
     used_indices = set()
 
     for index in remaining_indices:
-
         if index in used_indices:
             continue
 
@@ -1079,14 +1009,10 @@ def compute_stability_indices(
         minimum_error = np.inf
 
         for candidate in remaining_indices:
-
             if candidate == index or candidate in used_indices:
                 continue
 
-            error = abs(
-                eigenvalues[candidate]
-                - 1.0 / eigenvalue
-            )
+            error = abs(eigenvalues[candidate] - 1.0 / eigenvalue)
 
             if error < minimum_error:
                 minimum_error = error
@@ -1107,13 +1033,11 @@ def compute_stability_indices(
         )
 
     stability_indices = np.array(
-        [
-            0.5 * (eigenvalue + 1.0 / eigenvalue)
-            for eigenvalue, _ in reciprocal_pairs
-        ]
+        [0.5 * (eigenvalue + 1.0 / eigenvalue) for eigenvalue, _ in reciprocal_pairs]
     )
 
     return stability_indices, eigenvalues
+
 
 def compute_orbit_extrema(
     state_vector: np.ndarray,
@@ -1127,7 +1051,7 @@ def compute_orbit_extrema(
     The normalized CR3BP trajectory is converted to physical distance using
     the configured characteristic length unit.
 
-    
+
     Returns
     -------
     tuple of float
@@ -1187,14 +1111,15 @@ def compute_orbit_extrema(
 
     return perilune_distance, apolune_distance
 
+
 def compute_initial_tangent(
     jacobian: np.ndarray,
-    orientation_hint: Optional[float] = None,
+    orientation_hint: float | None = None,
 ) -> np.ndarray:
     """
     Compute the initial tangent vector for pseudo-arclength continuation.
 
-    
+
     Returns
     -------
     np.ndarray
@@ -1207,13 +1132,11 @@ def compute_initial_tangent(
     tangent = right_singular_vectors[-1].copy()
     tangent /= np.linalg.norm(tangent)
 
-    if (
-        orientation_hint is not None
-        and np.sign(tangent[1]) != np.sign(orientation_hint)
-    ):
+    if orientation_hint is not None and np.sign(tangent[1]) != np.sign(orientation_hint):
         tangent *= -1.0
 
     return tangent
+
 
 def update_tangent(
     jacobian: np.ndarray,
@@ -1222,7 +1145,7 @@ def update_tangent(
     """
     Update the continuation tangent vector between neighboring solutions.
 
-    
+
     Returns
     -------
     np.ndarray
@@ -1248,6 +1171,7 @@ def update_tangent(
 
     return tangent
 
+
 def predictor(
     state_vector: np.ndarray,
     tangent_vector: np.ndarray,
@@ -1256,13 +1180,14 @@ def predictor(
     """
     Predict the next solution along a continuation branch.
 
-    
+
     Returns
     -------
     np.ndarray
         Predicted state for the next continuation step.
     """
     return state_vector + continuation_step * tangent_vector
+
 
 def compute_augmented_system(
     state_vector: np.ndarray,
@@ -1276,7 +1201,7 @@ def compute_augmented_system(
     The augmented system combines the periodic-orbit residual with the
     pseudo-arclength constraint.
 
-    
+
     Returns
     -------
     tuple of np.ndarray
@@ -1297,6 +1222,7 @@ def compute_augmented_system(
 
     return augmented_residual, augmented_jacobian
 
+
 def pseudo_arclength_corrector(
     predicted_state: np.ndarray,
     tangent_vector: np.ndarray,
@@ -1309,7 +1235,7 @@ def pseudo_arclength_corrector(
     """
     Correct a predicted solution using pseudo-arclength continuation.
 
-    
+
     Returns
     -------
     ContinuationStep
@@ -1320,7 +1246,6 @@ def pseudo_arclength_corrector(
     corrected_state = predicted_state.copy()
 
     for iteration in range(max_iter):
-
         augmented_residual, augmented_jacobian = compute_augmented_system(
             corrected_state,
             predicted_state,
@@ -1331,12 +1256,9 @@ def pseudo_arclength_corrector(
         residual_norm = np.linalg.norm(augmented_residual)
 
         if verbose:
-            print(
-                f"  Newton {iteration:2d} |G| = {residual_norm:.3e}"
-            )
+            print(f"  Newton {iteration:2d} |G| = {residual_norm:.3e}")
 
         if residual_norm < tol:
-
             residual = compute_residual(corrected_state, mu)
             updated_tangent = update_tangent(
                 residual.J,
@@ -1368,6 +1290,7 @@ def pseudo_arclength_corrector(
         converged=False,
     )
 
+
 def compute_lyapunov_family(
     x0_start: float,
     ydot0_start: float,
@@ -1385,7 +1308,7 @@ def compute_lyapunov_family(
     from an initial corrected orbit and progressively computing neighboring
     solutions.
 
-    
+
     Returns
     -------
     tuple
@@ -1416,7 +1339,6 @@ def compute_lyapunov_family(
         print(f"{'─' * 60}")
 
     for orbit_index in range(number_of_orbits):
-
         full_period = 2.0 * current_half_period
 
         # ==========================================================
@@ -1450,9 +1372,7 @@ def compute_lyapunov_family(
         )
 
         beta_z_deg = (
-            np.degrees(monodromy_data["beta_z"])
-            if monodromy_data["beta_z"] is not None
-            else np.nan
+            np.degrees(monodromy_data["beta_z"]) if monodromy_data["beta_z"] is not None else np.nan
         )
 
         distance_to_unity = monodromy_data["distance_to_unity"]
@@ -1473,7 +1393,7 @@ def compute_lyapunov_family(
             ydot0=current_ydot0,
             T_half=current_half_period,
             trajectory=solution.y,
-            monodromy=monodromy_matrix,            
+            monodromy=monodromy_matrix,
         )
 
         family.append(orbit_data)
@@ -1481,7 +1401,7 @@ def compute_lyapunov_family(
         # ==========================================================
         # Bifurcation detection
         # ==========================================================
-        if (distance_to_unity < 0.05 and bifurcation_orbit is None):
+        if distance_to_unity < 0.05 and bifurcation_orbit is None:
             if verbose:
                 print(
                     f"\n  *** BIFURCATION DETECTED (distance criterion): "
@@ -1489,7 +1409,7 @@ def compute_lyapunov_family(
                     f"distance = {distance_to_unity:.6f} ***\n"
                 )
             bifurcation_orbit = orbit_data
-        if (previous_beta is not None and bifurcation_orbit is None):
+        if previous_beta is not None and bifurcation_orbit is None:
             if previous_beta * beta_z_deg < 0.0:
                 if verbose:
                     print(
@@ -1502,35 +1422,25 @@ def compute_lyapunov_family(
         previous_beta = beta_z_deg
 
         if stop_at_bifurcation and bifurcation_orbit is not None:
-            if verbose: print("Stopping continuation at the bifurcation point.")
+            if verbose:
+                print("Stopping continuation at the bifurcation point.")
             break
 
         # ==========================================================
         # Family continuation limits
         # ==========================================================
-        minimum_moon_distance = np.min(
-            np.sqrt(
-                (solution.y[0] - moon_x) ** 2 +
-                solution.y[1] ** 2
-            )
-        )
+        minimum_moon_distance = np.min(np.sqrt((solution.y[0] - moon_x) ** 2 + solution.y[1] ** 2))
         if verbose:
             print(f"Minimum distance to the Moon: {minimum_moon_distance:.6f}")
 
         if minimum_moon_distance < 0.02:
             if verbose:
-                print(
-                f"Orbit {orbit_index + 1} reached the lunar vicinity. "
-                f"Stopping continuation."
-            )
+                print(f"Orbit {orbit_index + 1} reached the lunar vicinity. Stopping continuation.")
             break
 
         if y_amplitude > 0.3:
             if verbose:
-                print(
-                    f"Maximum y-amplitude ({y_amplitude:.4f}) exceeded the "
-                    "continuation limit."
-                )
+                print(f"Maximum y-amplitude ({y_amplitude:.4f}) exceeded the continuation limit.")
             break
 
         # ==========================================================
@@ -1559,25 +1469,19 @@ def compute_lyapunov_family(
         half_period_stm = stm_solution.y[6:, -1].reshape(6, 6)
 
         if abs(half_period_stm[1, 4]) > 1e-14:
-            predicted_ydot0 = (
-                -half_period_stm[1, 0]
-                * x0_step
-                / half_period_stm[1, 4]
-            )
+            predicted_ydot0 = -half_period_stm[1, 0] * x0_step / half_period_stm[1, 4]
         else:
             predicted_ydot0 = 0.0
 
         predicted_x0 = current_x0 + x0_step
         predicted_ydot0 += current_ydot0
 
-        corrected_x0, corrected_ydot0, corrected_half_period, _ = (
-            differential_corrector(
-                x0=predicted_x0,
-                ydot0=predicted_ydot0,
-                mu=mu,
-                period_guess=full_period,
-                verbose=verbose,
-            )
+        corrected_x0, corrected_ydot0, corrected_half_period, _ = differential_corrector(
+            x0=predicted_x0,
+            ydot0=predicted_ydot0,
+            mu=mu,
+            period_guess=full_period,
+            verbose=verbose,
         )
 
         if corrected_x0 is None:
@@ -1592,9 +1496,11 @@ def compute_lyapunov_family(
         current_ydot0 = corrected_ydot0
         current_half_period = corrected_half_period
 
-    if verbose: print(f"{'─' * 60}")
+    if verbose:
+        print(f"{'─' * 60}")
 
     return family, bifurcation_orbit
+
 
 def build_halo_seed(
     bifurcation_orbit: OrbitData,
@@ -1607,7 +1513,7 @@ def build_halo_seed(
     The seed is generated by perturbing a Lyapunov orbit using the vertical
     component of the corresponding linearized eigenvector.
 
-    
+
     Returns
     -------
     tuple of float
@@ -1622,12 +1528,8 @@ def build_halo_seed(
     # ==========================================================
 
     if monodromy is None or monodromy.shape != (6, 6):
-
         if verbose:
-            print(
-                "[Warning] Invalid monodromy matrix at "
-                "the bifurcation point."
-            )
+            print("[Warning] Invalid monodromy matrix at the bifurcation point.")
 
         return (
             bifurcation_orbit.x0,
@@ -1651,13 +1553,9 @@ def build_halo_seed(
     candidates = []
 
     for i, eigenvalue in enumerate(eigenvalues):
-
         eigenvector = eigenvectors[:, i]
 
-        vertical_component = np.sqrt(
-            np.abs(eigenvector[2]) ** 2
-            + np.abs(eigenvector[5]) ** 2
-        )
+        vertical_component = np.sqrt(np.abs(eigenvector[2]) ** 2 + np.abs(eigenvector[5]) ** 2)
 
         eigenvalue_distance = np.abs(eigenvalue - 1.0)
 
@@ -1677,27 +1575,18 @@ def build_halo_seed(
     selected_index = None
 
     for _, _, index in candidates:
-
         eigenvector = eigenvectors[:, index]
 
-        vertical_norm = np.sqrt(
-            np.abs(eigenvector[2]) ** 2
-            + np.abs(eigenvector[5]) ** 2
-        )
+        vertical_norm = np.sqrt(np.abs(eigenvector[2]) ** 2 + np.abs(eigenvector[5]) ** 2)
 
         if vertical_norm > 1e-10:
-
             vertical_eigenvector = eigenvector
             selected_index = index
             break
 
     if vertical_eigenvector is None:
-
         if verbose:
-            print(
-                "[Warning] Vertical-mode eigenvector not found "
-                "at the bifurcation point."
-            )
+            print("[Warning] Vertical-mode eigenvector not found at the bifurcation point.")
 
         return (
             bifurcation_orbit.x0,
@@ -1712,7 +1601,6 @@ def build_halo_seed(
     vertical_eigenvector = np.real(vertical_eigenvector)
 
     if verbose:
-
         print("\nVertical-mode eigenvector (real part):")
 
         labels = [
@@ -1724,119 +1612,70 @@ def build_halo_seed(
             "zdot",
         ]
 
-        for index, (label, value) in enumerate(
-            zip(labels, vertical_eigenvector)
-        ):
+        for index, (label, value) in enumerate(zip(labels, vertical_eigenvector)):
+            print(f"  [{index}] {label:4s} = {value:+.6f}")
 
-            print(
-                f"  [{index}] "
-                f"{label:4s} = {value:+.6f}"
-            )
+        print(f"\nSelected eigenvalue : {eigenvalues[selected_index]:+.8f}")
 
-        print(
-            f"\nSelected eigenvalue : "
-            f"{eigenvalues[selected_index]:+.8f}"
-        )
+        print(f"Vertical position component : {vertical_eigenvector[2]:+.6f}")
 
-        print(
-            f"Vertical position component : "
-            f"{vertical_eigenvector[2]:+.6f}"
-        )
-
-        print(
-            f"Vertical velocity component : "
-            f"{vertical_eigenvector[5]:+.6f}"
-        )
+        print(f"Vertical velocity component : {vertical_eigenvector[5]:+.6f}")
 
     # ==========================================================
     # Normalize using vertical components only
     # ==========================================================
 
-    vertical_norm = np.sqrt(
-        vertical_eigenvector[2] ** 2
-        + vertical_eigenvector[5] ** 2
-    )
+    vertical_norm = np.sqrt(vertical_eigenvector[2] ** 2 + vertical_eigenvector[5] ** 2)
 
     if vertical_norm < 1e-10:
-
         if verbose:
-            print(
-                "[Warning] Vertical eigenvector has negligible "
-                "out-of-plane components."
-            )
+            print("[Warning] Vertical eigenvector has negligible out-of-plane components.")
 
         vertical_norm = 1.0
 
-    perturbation_scale = (
-        vertical_perturbation / vertical_norm
-    )
+    perturbation_scale = vertical_perturbation / vertical_norm
 
     # ==========================================================
     # Construct Halo initial guess
     # ==========================================================
 
-    x0_seed = (
-        bifurcation_orbit.x0
-        + perturbation_scale
-        * vertical_eigenvector[0]
-    )
+    x0_seed = bifurcation_orbit.x0 + perturbation_scale * vertical_eigenvector[0]
 
-    z0_seed = (
-        perturbation_scale
-        * vertical_eigenvector[2]
-    )
+    z0_seed = perturbation_scale * vertical_eigenvector[2]
 
-    ydot0_seed = (
-        bifurcation_orbit.ydot0
-        + perturbation_scale
-        * vertical_eigenvector[4]
-    )
+    ydot0_seed = bifurcation_orbit.ydot0 + perturbation_scale * vertical_eigenvector[4]
 
     # ==========================================================
     # Diagnostics
     # ==========================================================
 
     if verbose:
+        print(f"\nVertical perturbation = {vertical_perturbation:.2e}")
 
-        print(
-            f"\nVertical perturbation = "
-            f"{vertical_perturbation:.2e}"
-        )
-
-        print(
-            f"Scaling factor        = "
-            f"{perturbation_scale:.6f}"
-        )
+        print(f"Scaling factor        = {perturbation_scale:.6f}")
 
         print("\nHalo initial guess:")
 
-        print(
-            f"  x0    = {x0_seed:.10f} "
-            f"(Δ = "
-            f"{perturbation_scale * vertical_eigenvector[0]:+.4e})"
-        )
+        print(f"  x0    = {x0_seed:.10f} (Δ = {perturbation_scale * vertical_eigenvector[0]:+.4e})")
+
+        print(f"  z0    = {z0_seed:+.10f}")
 
         print(
-            f"  z0    = {z0_seed:+.10f}"
-        )
-
-        print(
-            f"  ydot0 = {ydot0_seed:.10f} "
-            f"(Δ = "
-            f"{perturbation_scale * vertical_eigenvector[4]:+.4e})"
+            f"  ydot0 = {ydot0_seed:.10f} (Δ = {perturbation_scale * vertical_eigenvector[4]:+.4e})"
         )
 
     return x0_seed, z0_seed, ydot0_seed
 
+
 def build_halo_orbit(
     state_vector: np.ndarray,
-    tangent_vector: Optional[np.ndarray],
+    tangent_vector: np.ndarray | None,
     mu: float,
 ) -> OrbitData:
     """
     Build a corrected halo orbit and compute its associated orbit data.
 
-    
+
     Returns
     -------
     OrbitData
@@ -1878,16 +1717,13 @@ def build_halo_orbit(
         monodromy=full_period.Phi_final,
         trajectory=residual.trajectory,
         u=state_vector.copy(),
-        tangent=(
-            None
-            if tangent_vector is None
-            else tangent_vector.copy()
-        ),
+        tangent=(None if tangent_vector is None else tangent_vector.copy()),
         stability_indices=stability_index,
         perilune_km=perilune_km,
         apolune_km=apolune_km,
         period_days=2.0 * state_vector[3] * TU_DAYS,
     )
+
 
 def compute_halo_family(
     initial_state: np.ndarray,
@@ -1900,18 +1736,18 @@ def compute_halo_family(
     max_steps: int = 20000,
     target_newton_iterations: int = 4,
     tol: float = 1e-11,
-    orientation_hint: Optional[float] = None,
-    target_perilune_km: Optional[float] = None,
+    orientation_hint: float | None = None,
+    target_perilune_km: float | None = None,
     verbose: bool = True,
     verbose_every: int = 25,
-) -> List[OrbitData]:
+) -> list[OrbitData]:
     """
     Compute a family of halo periodic orbits.
 
     The family is generated by continuing corrected halo-orbit solutions
     across the selected continuation parameter.
 
-    
+
     Returns
     -------
     list of OrbitData
@@ -1943,21 +1779,15 @@ def compute_halo_family(
     current_tangent = tangent_vector
     step_size = initial_step_size
 
-    step_budget = (
-        max_steps
-        if target_perilune_km is not None
-        else min(n_steps, max_steps)
-    )
+    step_budget = max_steps if target_perilune_km is not None else min(n_steps, max_steps)
 
     accepted_steps = 0
 
     while accepted_steps < step_budget:
-
         converged = False
         continuation_step = None
 
         while step_size >= minimum_step_size:
-
             predicted_state = predictor(
                 current_state,
                 current_tangent,
@@ -1996,14 +1826,10 @@ def compute_halo_family(
         family.append(orbit)
 
         near_target = (
-            target_perilune_km is not None
-            and orbit.perilune_km < 1.5 * target_perilune_km
+            target_perilune_km is not None and orbit.perilune_km < 1.5 * target_perilune_km
         )
 
-        if verbose and (
-            accepted_steps % verbose_every == 0
-            or near_target
-        ):
+        if verbose and (accepted_steps % verbose_every == 0 or near_target):
             print(
                 f"[step {accepted_steps:4d}] "
                 f"iters={continuation_step.iterations:2d}  "
@@ -2031,10 +1857,7 @@ def compute_halo_family(
 
         accepted_steps += 1
 
-        if (
-            target_perilune_km is not None
-            and orbit.perilune_km <= target_perilune_km
-        ):
+        if target_perilune_km is not None and orbit.perilune_km <= target_perilune_km:
             if verbose:
                 print(
                     f"[step {accepted_steps:4d}] Target perilune reached "

@@ -1,19 +1,24 @@
 import numpy as np
+
 from .solver_utilities import OdeResult
+
 # =====  Coefficients for RK45 Initialization =====
 # c: Coefficients for time steps advancement
-c = [0, 1/4, 3/8, 12/13, 1, 1/2]
+c = [0, 1 / 4, 3 / 8, 12 / 13, 1, 1 / 2]
 # a: Coefficients for calculating k values based on previous k values
-a = [[],
-    [1/4],
-    [3/32, 9/32],
-    [1932/2197, -7200/2197, 7296/2197],
-    [439/216, -8, 3680/513, -845/4104],
-    [-8/27, 2, -3544/2565, 1859/4104, -11/40]]    
+a = [
+    [],
+    [1 / 4],
+    [3 / 32, 9 / 32],
+    [1932 / 2197, -7200 / 2197, 7296 / 2197],
+    [439 / 216, -8, 3680 / 513, -845 / 4104],
+    [-8 / 27, 2, -3544 / 2565, 1859 / 4104, -11 / 40],
+]
 # b: 4th order solution coefficients
-b = [25/216, 0, 1408/2565, 2197/4104, -1/5, 0]
+b = [25 / 216, 0, 1408 / 2565, 2197 / 4104, -1 / 5, 0]
 # b_star: 5th order solution coefficients
-b_star = [16/135, 0, 6656/12825, 28561/56430, -9/50, 2/55]    
+b_star = [16 / 135, 0, 6656 / 12825, 28561 / 56430, -9 / 50, 2 / 55]
+
 
 def rk45(
     fun,
@@ -85,26 +90,26 @@ def rk45(
         If adaptive integration reduces the step size below the minimum
         allowed value while the estimated error remains above tolerance.
     """
-    
+
     # ===== Initialize variables =====
     # Time setup
     t0, tf = t_span
     # Initial setup
     t = t0
-    h = h0    
+    h = h0
     Y = np.array(Y0, dtype=float)
     # Results setup
     ts = [t0]
     Ys = [Y.copy()]
     nfev = 0
     message = ""
-    status = 0    
+    status = 0
     # Error control parameters
     safety = 0.9
-    p = 5.0   # order
+    p = 5.0  # order
     accepted_steps = 0
     rejected_steps = 0
-    
+
     # ===== Event handling setup =====
     terminated_by_event = False
 
@@ -124,18 +129,15 @@ def rk45(
         g_prev = None
         t_events = []
         y_events = []
+
     def handle_events(t, Y, t_prev, Y_prev):
         if events is None:
             return False, None
 
         for i, ev in enumerate(events):
-
             g_new = ev(t, Y, *args)
 
-            crossed = (
-                (g_prev[i] < 0 and g_new >= 0) or
-                (g_prev[i] > 0 and g_new <= 0)
-            )
+            crossed = (g_prev[i] < 0 and g_new >= 0) or (g_prev[i] > 0 and g_new <= 0)
 
             direction = getattr(ev, "direction", 0)
 
@@ -145,17 +147,15 @@ def rk45(
                 crossed &= g_new < g_prev[i]
 
             if crossed:
-
                 alpha = abs(g_prev[i]) / (abs(g_prev[i]) + abs(g_new))
 
-                t_event = t_prev + alpha*(t - t_prev)
-                y_event = Y_prev + alpha*(Y - Y_prev)
+                t_event = t_prev + alpha * (t - t_prev)
+                y_event = Y_prev + alpha * (Y - Y_prev)
 
                 t_events[i].append(t_event)
                 y_events[i].append(y_event.copy())
 
                 if getattr(ev, "terminal", False):
-
                     return True, i
 
             g_prev[i] = g_new
@@ -165,7 +165,7 @@ def rk45(
     # ===== Main integration loop =====
     iter_count = 0
     while t < tf and iter_count < max_iter:
-        if t + h > tf: # Adjust final step size to not exceed tf
+        if t + h > tf:  # Adjust final step size to not exceed tf
             h = tf - t
 
         # ----- Store previous step values for event handling -----
@@ -173,7 +173,7 @@ def rk45(
         Y_prev = Y.copy()
 
         # ----- Calculate k values -----
-        k = np.zeros((6, len(Y))) # k1 to k6
+        k = np.zeros((6, len(Y)))  # k1 to k6
         k[0] = fun(t, Y, *args)
         nfev += 1
         for i in range(1, 6):
@@ -181,19 +181,17 @@ def rk45(
             for j in range(i):
                 Yi += h * a[i][j] * k[j]
 
-            k[i] = fun(t + c[i]*h, Yi, *args)
+            k[i] = fun(t + c[i] * h, Yi, *args)
             nfev += 1
 
         # ----- Calculate 4th and 5th order solutions -----
         Y4 = Y + h * np.dot(b, k)
         Y5 = Y + h * np.dot(b_star, k)
 
-        if h_adaptative: # Adaptive step size control
+        if h_adaptative:  # Adaptive step size control
             # ----- Estimate error for adaptive step size -----
             scale = atol + rtol * np.maximum(np.abs(Y), np.abs(Y5))
-            err = np.sqrt(
-                np.mean(((Y5 - Y4) / scale)**2)
-            )
+            err = np.sqrt(np.mean(((Y5 - Y4) / scale) ** 2))
 
             # ----- Step control based on error -----
             if err <= 1.0:
@@ -206,7 +204,7 @@ def rk45(
                 accepted_steps += 1
                 if verbose:
                     print("----- Step Accepted -----")
-                    print("Iteration %d: t = %.6f, h = %.6f, err = %.6e" % (iter_count, t, h, err))
+                    print(f"Iteration {iter_count:d}: t = {t:.6f}, h = {h:.6f}, err = {err:.6e}")
                     print(Y)
                     print("-------------------------")
 
@@ -214,7 +212,7 @@ def rk45(
                 if err == 0:
                     factor = 2.0
                 else:
-                    factor = safety * err**(-1/p)
+                    factor = safety * err ** (-1 / p)
 
                 h *= np.clip(factor, 0.2, 5.0)
 
@@ -226,10 +224,10 @@ def rk45(
                     accepted_steps += 1
                     success = True
                     break
-                
+
             else:
                 # Reject
-                factor = safety * err**(-1/p)
+                factor = safety * err ** (-1 / p)
                 h *= np.clip(factor, 0.1, 0.5)
                 rejected_steps += 1
 
@@ -238,8 +236,8 @@ def rk45(
             if h <= h_min and err > 1.0:
                 raise RuntimeError("Step size underflow: integration failed")
 
-        else: # Fixed step size
-            # ----- Always accept step -----            
+        else:  # Fixed step size
+            # ----- Always accept step -----
             t += h
             Y = Y5
             ts.append(t)
@@ -257,10 +255,10 @@ def rk45(
 
         # Next iteration
         iter_count += 1
-    
+
     # ===== Format results with a similar structure to SciPy's ODE solvers for compability =====
     if terminated_by_event:
-        pass # already handled in the loop                        
+        pass  # already handled in the loop
 
     elif iter_count >= max_iter and t < tf:
         success = False
@@ -271,7 +269,6 @@ def rk45(
         success = True
         status = 0
         message = "Integration successful."
-    
 
     # ===== Return results =====
     result = OdeResult()
@@ -281,8 +278,8 @@ def rk45(
     result.status = status
     result.message = message
     result.nfev = nfev
-    result.njev = 0 # Not implemented
-    result.nlu = 0 # Not implemented
+    result.njev = 0  # Not implemented
+    result.nlu = 0  # Not implemented
     result.t_events = [np.array(te) for te in t_events]
     result.y_events = [np.array(ye) for ye in y_events]
     result.accepted_steps = accepted_steps

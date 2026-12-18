@@ -1,14 +1,13 @@
-import numpy as np
-
 import csv
 import json
 import os
 import shutil
 import time
-
 from dataclasses import dataclass
-
 from typing import TYPE_CHECKING
+
+import numpy as np
+
 if TYPE_CHECKING:
     from argos.general.dataclasses import SpacecraftData
 
@@ -80,6 +79,7 @@ def _shrink_string_array(arr: np.ndarray) -> np.ndarray:
     max_len = int(np.strings.str_len(arr).max())
     return arr.astype(f"<U{max(1, max_len)}")
 
+
 @dataclass
 class SimulationHistoryMetadata:
     """
@@ -104,13 +104,15 @@ class SimulationHistoryMetadata:
         Mapping between spacecraft names and their assigned target
         spacecraft names.
     """
-    data_file_path: str    
+
+    data_file_path: str
     unique_id: int
     spacecraft_names: list[str]
     chunk_size: dict
     chunk_count: dict
     csv_folder_path: str = ""
     targets_info: dict = None
+
 
 @dataclass
 class TransitionEventInfo:
@@ -140,6 +142,7 @@ class TransitionEventInfo:
     dt_master : float
         Master simulation time step active at the transition [s].
     """
+
     time: float
     tick: int
     from_phase: str
@@ -151,6 +154,7 @@ class TransitionEventInfo:
     dt_control: float
     dt_propagation: float
     dt_master: float
+
 
 class SimulationHistory:
     """
@@ -175,21 +179,24 @@ class SimulationHistory:
         chunk directory (``data_file_path``) after CSV export succeeds.
         Defaults to False.
     """
-    def __init__(self,
-                 chunk_size: int,
-                 data_file_path: str,
-                 auto_convert_to_csv:bool,
-                 csv_folder_path: str = "sim_data",
-                 cleanup_tmp: bool = False,
-                 verbose: bool = False):        
-        
-        self.chunk_size = chunk_size                
+
+    def __init__(
+        self,
+        chunk_size: int,
+        data_file_path: str,
+        auto_convert_to_csv: bool,
+        csv_folder_path: str = "sim_data",
+        cleanup_tmp: bool = False,
+        verbose: bool = False,
+    ):
+
+        self.chunk_size = chunk_size
         self.auto_convert_to_csv = auto_convert_to_csv
         self.csv_folder_path = csv_folder_path
         self.cleanup_tmp = cleanup_tmp
         self.verbose = verbose
         self.spacecraft_names = []  # List to hold the names of spacecrafts in the simulation
-        
+
         self.unique_id = int(time.time() * 1000)  # Unique ID based on current time in milliseconds
 
         # Create Main directory
@@ -200,7 +207,7 @@ class SimulationHistory:
         self.data_file_path = main_path
 
         # Create a dictionary to hold the history for each spacecraft
-        spacecraft_histories = {}        
+        spacecraft_histories = {}
 
         self.spacecrafts_history = spacecraft_histories
 
@@ -219,20 +226,24 @@ class SimulationHistory:
             If history for the spacecraft already exists.
         """
         if spacecraft_name in self.spacecrafts_history:
-            raise ValueError(f"Spacecraft '{spacecraft_name}' already exists in simulation history.")
+            raise ValueError(
+                f"Spacecraft '{spacecraft_name}' already exists in simulation history."
+            )
 
         spacecraft_history = SpacecraftHistory(
             spacecraft_name=spacecraft_name,
             chunk_size=self.chunk_size,
-            data_file_path=self.data_file_path
+            data_file_path=self.data_file_path,
         )
 
         self.spacecrafts_history[spacecraft_name] = spacecraft_history
         self.spacecraft_names.append(spacecraft_name)
 
         if self.verbose:
-            print(f"[INFO] Spacecraft '{spacecraft_name}' history initialized. Data will be saved in '{self.data_file_path}'.")
-        
+            print(
+                f"[INFO] Spacecraft '{spacecraft_name}' history initialized. Data will be saved in '{self.data_file_path}'."
+            )
+
     def record_spacecraft(self, spacecraft_name: str, data: "SpacecraftData"):
         """
         Record the current spacecraft data in its simulation history.
@@ -353,7 +364,7 @@ class SimulationHistory:
         """
         for spacecraft_history in self.spacecrafts_history.values():
             spacecraft_history.flush()
-                                
+
         targets_dict = {}
 
         for spacecraft_name, spacecraft_history in self.spacecrafts_history.items():
@@ -363,47 +374,56 @@ class SimulationHistory:
             data_file_path=self.data_file_path,
             unique_id=self.unique_id,
             spacecraft_names=self.spacecraft_names,
-            chunk_size= {name: history.chunk_size for name, history in self.spacecrafts_history.items()},
-            chunk_count={name: history.chunk_index for name, history in self.spacecrafts_history.items()},
-            targets_info=targets_dict
+            chunk_size={
+                name: history.chunk_size for name, history in self.spacecrafts_history.items()
+            },
+            chunk_count={
+                name: history.chunk_index for name, history in self.spacecrafts_history.items()
+            },
+            targets_info=targets_dict,
         )
 
         metadata_file_path = os.path.join(self.data_file_path, "simulation_history_metadata.json")
-        with open(metadata_file_path, 'w') as f:
+        with open(metadata_file_path, "w") as f:
             json.dump(metadata.__dict__, f, indent=4)
 
         # Create transition events file
         for spacecraft_name, spacecraft_history in self.spacecrafts_history.items():
-            events_file_path = os.path.join(self.data_file_path, f"{spacecraft_name}_transition_events.json")
+            events_file_path = os.path.join(
+                self.data_file_path, f"{spacecraft_name}_transition_events.json"
+            )
             events_data = [event.__dict__ for event in spacecraft_history.events]
-            with open(events_file_path, 'w') as f:
+            with open(events_file_path, "w") as f:
                 json.dump(events_data, f, indent=4)
 
-        if self.auto_convert_to_csv :
+        if self.auto_convert_to_csv:
             metadata.csv_folder_path = self.csv_folder_path
 
             save_simulation_history_csv(metadata_file_path, self.csv_folder_path)
 
             # Save the metadata file in the CSV folder as well
-            csv_metadata_file_path = os.path.join(self.csv_folder_path, f"simulation_{self.unique_id}", "simulation_history_metadata.json")
+            csv_metadata_file_path = os.path.join(
+                self.csv_folder_path,
+                f"simulation_{self.unique_id}",
+                "simulation_history_metadata.json",
+            )
             os.makedirs(os.path.dirname(csv_metadata_file_path), exist_ok=True)
-            with open(csv_metadata_file_path, 'w') as f:
+            with open(csv_metadata_file_path, "w") as f:
                 json.dump(metadata.__dict__, f, indent=4)
 
             # Save transition events files in the CSV folder as well
             for spacecraft_name, spacecraft_history in self.spacecrafts_history.items():
-
                 events_file_path = os.path.join(
                     self.csv_folder_path,
                     f"simulation_{self.unique_id}",
-                    f"{spacecraft_name}_transition_events.json"
+                    f"{spacecraft_name}_transition_events.json",
                 )
 
                 os.makedirs(os.path.dirname(events_file_path), exist_ok=True)
 
                 events_data = [event.__dict__ for event in spacecraft_history.events]
 
-                with open(events_file_path, 'w') as f:
+                with open(events_file_path, "w") as f:
                     json.dump(events_data, f, indent=4)
 
             if self.cleanup_tmp and os.path.exists(self.data_file_path):
@@ -429,6 +449,7 @@ class SpacecraftHistory:
     data_file_path : str
         Directory where history chunk files are stored.
     """
+
     def __init__(
         self,
         spacecraft_name: str,
@@ -611,7 +632,7 @@ class SpacecraftHistory:
         After a successful flush, the chunk index is incremented and the
         in-memory record index is reset.
         """
-        #print(f"[DEBUG] Flushing history for spacecraft '{self.spacecraft_name}' to disk. Chunk index: {self.chunk_index}")
+        # print(f"[DEBUG] Flushing history for spacecraft '{self.spacecraft_name}' to disk. Chunk index: {self.chunk_index}")
 
         if self.index == 0:
             return  # Nothing to flush
@@ -620,18 +641,15 @@ class SpacecraftHistory:
             self._buf.replicate_rest_from_row0(self.index)
 
         filename = os.path.join(
-           self.data_file_path,
-             f"{self.spacecraft_name}_history_chunk_{self.chunk_index}.npz"
+            self.data_file_path, f"{self.spacecraft_name}_history_chunk_{self.chunk_index}.npz"
         )
 
         n = self.index
         np.savez(
             filename,
-
             # Time
             t=self.t[:n],
             tick=self.tick[:n],
-
             # True state
             true_position=self.true_position[:n],
             true_velocity=self.true_velocity[:n],
@@ -641,7 +659,6 @@ class SpacecraftHistory:
             true_angular_acceleration=self.true_angular_acceleration[:n],
             true_translational_frame=self.true_state_translational_frame.to_shrunk_array(n),
             true_rotational_frame=self.true_state_rotational_frame.to_shrunk_array(n),
-
             # Estimated spacecraft state
             estimated_sc_position=self.estimated_sc_position[:n],
             estimated_sc_velocity=self.estimated_sc_velocity[:n],
@@ -649,9 +666,10 @@ class SpacecraftHistory:
             estimated_sc_attitude=self.estimated_sc_attitude[:n],
             estimated_sc_angular_velocity=self.estimated_sc_angular_velocity[:n],
             estimated_sc_angular_acceleration=self.estimated_sc_angular_acceleration[:n],
-            estimated_sc_translational_frame=self.estimated_sc_translational_frame.to_shrunk_array(n),
+            estimated_sc_translational_frame=self.estimated_sc_translational_frame.to_shrunk_array(
+                n
+            ),
             estimated_sc_rotational_frame=self.estimated_sc_rotational_frame.to_shrunk_array(n),
-
             # Estimated target state
             estimated_target_position=self.estimated_target_position[:n],
             estimated_target_velocity=self.estimated_target_velocity[:n],
@@ -659,9 +677,12 @@ class SpacecraftHistory:
             estimated_target_attitude=self.estimated_target_attitude[:n],
             estimated_target_angular_velocity=self.estimated_target_angular_velocity[:n],
             estimated_target_angular_acceleration=self.estimated_target_angular_acceleration[:n],
-            estimated_target_translational_frame=self.estimated_target_translational_frame.to_shrunk_array(n),
-            estimated_target_rotational_frame=self.estimated_target_rotational_frame.to_shrunk_array(n),
-
+            estimated_target_translational_frame=self.estimated_target_translational_frame.to_shrunk_array(
+                n
+            ),
+            estimated_target_rotational_frame=self.estimated_target_rotational_frame.to_shrunk_array(
+                n
+            ),
             # Guidance
             guidance_position=self.guidance_position[:n],
             guidance_velocity=self.guidance_velocity[:n],
@@ -671,23 +692,22 @@ class SpacecraftHistory:
             guidance_angular_acceleration=self.guidance_angular_acceleration[:n],
             guidance_translational_frame=self.guidance_translational_frame.to_shrunk_array(n),
             guidance_rotational_frame=self.guidance_rotational_frame.to_shrunk_array(n),
-
             # Control
             control_force=self.control_force[:n],
             control_torque=self.control_torque[:n],
             control_frame=self.control_frame.to_shrunk_array(n),
-
             # Exerted
             current_force_exerted=self.current_force_exerted[:n],
             current_torque_exerted=self.current_torque_exerted[:n],
-            exerted_data_frame=self.exerted_data_frame.to_shrunk_array(n)
+            exerted_data_frame=self.exerted_data_frame.to_shrunk_array(n),
         )
 
         self.chunk_index += 1
         self.index = 0
         self.set_to_zero_all_arrays()
 
-        #print(f"[DEBUG] History for spacecraft '{self.spacecraft_name}' flushed to '{filename}'.")
+        # print(f"[DEBUG] History for spacecraft '{self.spacecraft_name}' flushed to '{filename}'.")
+
 
 def save_simulation_history_csv(
     metadata_file: str,
@@ -727,7 +747,6 @@ def save_simulation_history_csv(
 
     with open(
         metadata_file,
-        "r",
         encoding="utf-8",
     ) as file:
         metadata = json.load(file)
@@ -758,7 +777,6 @@ def save_simulation_history_csv(
     variables = [
         "t",
         "tick",
-
         # True state
         "true_position",
         "true_velocity",
@@ -768,7 +786,6 @@ def save_simulation_history_csv(
         "true_angular_acceleration",
         "true_translational_frame",
         "true_rotational_frame",
-
         # Estimated spacecraft state
         "estimated_sc_position",
         "estimated_sc_velocity",
@@ -778,7 +795,6 @@ def save_simulation_history_csv(
         "estimated_sc_angular_acceleration",
         "estimated_sc_translational_frame",
         "estimated_sc_rotational_frame",
-
         # Estimated target state
         "estimated_target_position",
         "estimated_target_velocity",
@@ -788,7 +804,6 @@ def save_simulation_history_csv(
         "estimated_target_angular_acceleration",
         "estimated_target_translational_frame",
         "estimated_target_rotational_frame",
-
         # Guidance
         "guidance_position",
         "guidance_velocity",
@@ -798,12 +813,10 @@ def save_simulation_history_csv(
         "guidance_angular_acceleration",
         "guidance_translational_frame",
         "guidance_rotational_frame",
-
         # Control
         "control_force",
         "control_torque",
         "control_frame",
-
         # Exerted forces and torques
         "current_force_exerted",
         "current_torque_exerted",
@@ -815,7 +828,6 @@ def save_simulation_history_csv(
     # ==========================================================================
 
     for spacecraft_name in spacecraft_names:
-
         output_file = os.path.join(
             output_directory,
             f"{spacecraft_name}.csv",
@@ -830,23 +842,19 @@ def save_simulation_history_csv(
         # ======================================================================
 
         for chunk_index in range(number_of_chunks):
-
             chunk_file = os.path.join(
                 data_file_path,
                 f"{spacecraft_name}_history_chunk_{chunk_index}.npz",
             )
 
             if not os.path.exists(chunk_file):
-                raise FileNotFoundError(
-                    f"History chunk not found: '{chunk_file}'"
-                )
+                raise FileNotFoundError(f"History chunk not found: '{chunk_file}'")
 
             # ==================================================================
             # Load current chunk
             # ==================================================================
 
             with np.load(chunk_file) as chunk:
-
                 arrays = []
                 columns = []
 
@@ -855,7 +863,6 @@ def save_simulation_history_csv(
                 # ==============================================================
 
                 for variable in variables:
-
                     if variable not in chunk:
                         continue
 
@@ -866,7 +873,6 @@ def save_simulation_history_csv(
                     # ----------------------------------------------------------
 
                     if data.ndim == 1:
-
                         variable_columns = [variable]
 
                     # ----------------------------------------------------------
@@ -874,16 +880,12 @@ def save_simulation_history_csv(
                     # ----------------------------------------------------------
 
                     else:
-
                         data = data.reshape(
                             data.shape[0],
                             -1,
                         )
 
-                        variable_columns = [
-                            f"{variable}_{i}"
-                            for i in range(data.shape[1])
-                        ]
+                        variable_columns = [f"{variable}_{i}" for i in range(data.shape[1])]
 
                     arrays.append(data)
                     columns.extend(variable_columns)
@@ -902,10 +904,7 @@ def save_simulation_history_csv(
                 number_of_records = len(arrays[0])
 
                 if any(len(array) != number_of_records for array in arrays):
-                    raise ValueError(
-                        f"Inconsistent record counts in chunk "
-                        f"'{chunk_file}'."
-                    )
+                    raise ValueError(f"Inconsistent record counts in chunk '{chunk_file}'.")
 
                 # ==============================================================
                 # Write CSV (vectorized via pandas when available, csv fallback)
@@ -941,18 +940,15 @@ def save_simulation_history_csv(
                         newline="",
                         encoding="utf-8",
                     ) as file:
-
                         writer = csv.writer(file)
 
                         if first_chunk:
                             writer.writerow(columns)
 
                         for row_index in range(number_of_records):
-
                             row = []
 
                             for array in arrays:
-
                                 values = array[row_index]
 
                                 if np.ndim(values) == 0:

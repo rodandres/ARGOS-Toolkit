@@ -1,6 +1,5 @@
-import numpy as np
-from dataclasses import dataclass, field
-from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
 
 @dataclass(frozen=True)
 class Frame:
@@ -20,6 +19,7 @@ class Frame:
     epoch : str or None
         Epoch associated with the frame definition, if applicable.
     """
+
     name: str
     inertial: bool
     origin: str

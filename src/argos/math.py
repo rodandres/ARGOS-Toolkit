@@ -1,7 +1,6 @@
 import math
 
 import numpy as np
-
 from scipy.spatial.transform import Rotation
 
 
@@ -170,10 +169,7 @@ def quaternion_error(
     target_rotation = Rotation.from_quat(target_quaternion)
     actual_rotation = Rotation.from_quat(actual_quaternion)
 
-    error_rotation = (
-        target_rotation.inv()
-        * actual_rotation
-    )
+    error_rotation = target_rotation.inv() * actual_rotation
 
     return error_rotation.as_quat()
 

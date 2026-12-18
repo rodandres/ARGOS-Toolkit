@@ -1,28 +1,21 @@
 import math
-from argos.propagators.propagator_base import TranslationalPropagatorBase, RotationalPropagatorBase
-import numpy as np
 from time import perf_counter
-from argos.solvers.solvers_base import solve, CPP_RK45_STATS
-from argos.propagators.dynamic_models import (
-    quaternion_dynamics,
-    cr3bp,
-    rel2bp,
-    newton
-)
+from typing import TYPE_CHECKING
 
-from argos.frames.frames import ECI_frame, CR3BP_ROTATING_frame, NONE_frame
-from argos.frames.frames_base import Frame
+import numpy as np
 
 from argos import _cpp
+from argos.frames.frames import CR3BP_ROTATING_frame, ECI_frame, NONE_frame
+from argos.frames.frames_base import Frame
+from argos.propagators.dynamic_models import cr3bp, newton, quaternion_dynamics, rel2bp
+from argos.propagators.propagator_base import RotationalPropagatorBase, TranslationalPropagatorBase
+from argos.solvers.solvers_base import CPP_RK45_STATS, solve
 
-from typing import TYPE_CHECKING, Self
 if TYPE_CHECKING:
     from argos.core.spacecraft import Spacecraft
-    from argos.general.dataclasses import SimulationData
     from argos.environments.environment_base import EnvironmentBase
+    from argos.general.dataclasses import SimulationData
 
-from argos.general.dataclasses import PerturbationData
-from argos.general_tools import compare_frames
 
 _ZERO_VEC3 = np.zeros(3, dtype=np.float64)
 _ZERO_VEC3.flags.writeable = False
@@ -61,6 +54,7 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         Reference frame in which rotational dynamics are propagated.
         Defaults to ``ECI_frame``.
     """
+
     def __init__(self, integration_method: str = "CPP_RK45", propagation_frame: Frame = ECI_frame):
         super().__init__(integration_method)
 
@@ -94,10 +88,7 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         if isinstance(frame, Frame):
             return
         else:
-            raise TypeError(
-                f"Invalid propagation frame: {frame}. "
-                f"Expected a Frame object."
-            )
+            raise TypeError(f"Invalid propagation frame: {frame}. Expected a Frame object.")
 
     def evaluate_dynamics(
         self,
@@ -117,7 +108,6 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         """
 
         if self.using_cpp:
-
             state_end = np.ascontiguousarray(
                 state_end,
                 dtype=np.float64,
@@ -136,7 +126,6 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
             return derivative
 
         else:
-
             derivative = self.dynamic_model(
                 t_end,
                 state_end,
@@ -149,11 +138,11 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         return derivative
 
     def propagate(
-            self,
-            spacecraft: Spacecraft,
-            simulation_data: SimulationData,
-            environment: EnvironmentBase,
-        ):
+        self,
+        spacecraft: Spacecraft,
+        simulation_data: SimulationData,
+        environment: EnvironmentBase,
+    ):
         """
         Propagate the spacecraft rotational state over the current
         propagation interval.
@@ -356,11 +345,7 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
             print("\nNo propagation calls were recorded.")
             return
 
-        timings = {
-            key: value
-            for key, value in self.profile.items()
-            if key != "calls"
-        }
+        timings = {key: value for key, value in self.profile.items() if key != "calls"}
 
         total = sum(timings.values())
 
@@ -372,44 +357,20 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         print(f"Calls: {calls}")
         print()
 
-        print(
-            f"{'Stage':<25}"
-            f"{'Time [s]':>12}"
-            f"{'Percent':>12}"
-            f"{'Per call [ms]':>16}"
-        )
+        print(f"{'Stage':<25}{'Time [s]':>12}{'Percent':>12}{'Per call [ms]':>16}")
 
         print("-" * 72)
 
         for key, value in timings.items():
+            percentage = 100.0 * value / total if total > 0.0 else 0.0
 
-            percentage = (
-                100.0 * value / total
-                if total > 0.0
-                else 0.0
-            )
+            per_call = 1000.0 * value / calls if calls > 0 else 0.0
 
-            per_call = (
-                1000.0 * value / calls
-                if calls > 0
-                else 0.0
-            )
-
-            print(
-                f"{key:<25}"
-                f"{value:>12.6f}"
-                f"{percentage:>11.2f}%"
-                f"{per_call:>16.6f}"
-            )
+            print(f"{key:<25}{value:>12.6f}{percentage:>11.2f}%{per_call:>16.6f}")
 
         print("-" * 72)
 
-        print(
-            f"{'TOTAL':<25}"
-            f"{total:>12.6f}"
-            f"{100.0:>11.2f}%"
-            f"{1000.0 * total / calls:>16.6f}"
-        )
+        print(f"{'TOTAL':<25}{total:>12.6f}{100.0:>11.2f}%{1000.0 * total / calls:>16.6f}")
 
         print("=" * 72)
 
@@ -424,6 +385,7 @@ class NativeRotationalPropagator(RotationalPropagatorBase):
         """
         # Implement any initialization logic needed for the native rotational propagator
         pass
+
 
 SUPPORTED_DYNAMICS = ["REL2BP", "CR3BP", "NEWTON"]
 
@@ -454,7 +416,7 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         self,
         orbital_model: str | None = None,
         integration_method: str = "CPP_RK45",
-        propagation_frame: str | None = None
+        propagation_frame: str | None = None,
     ):
         super().__init__(integration_method)
 
@@ -471,8 +433,7 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         if propagation_frame is not None:
             if not isinstance(propagation_frame, Frame):
                 raise TypeError(
-                    f"Invalid propagation frame: {propagation_frame}. "
-                    f"Expected a Frame object."
+                    f"Invalid propagation frame: {propagation_frame}. Expected a Frame object."
                 )
             self.propagation_frame = propagation_frame
         self._set_dynamics()
@@ -513,17 +474,13 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             If the selected dynamics model is not supported.
         """
 
-        if (
-            orbital_model not in SUPPORTED_DYNAMICS
-            and orbital_model is not None
-        ):
+        if orbital_model not in SUPPORTED_DYNAMICS and orbital_model is not None:
             raise ValueError(
                 f"Unsupported dynamics model: {orbital_model}. "
                 f"Supported models are: {SUPPORTED_DYNAMICS}"
             )
 
         if orbital_model == "REL2BP":
-
             self.orbital_model = rel2bp
 
             if self.using_cpp:
@@ -539,7 +496,6 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             self.propagation_frame = ECI_frame
 
         elif orbital_model == "CR3BP":
-
             self.orbital_model = cr3bp
 
             if self.using_cpp:
@@ -548,9 +504,7 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             # Earth-Moon CR3BP parameters
             mu = 1.215e-2
             length_factor = 384400.0e3
-            time_factor = (
-                27.321661 / (2.0 * np.pi) * 24 * 3600
-            )
+            time_factor = 27.321661 / (2.0 * np.pi) * 24 * 3600
 
             self.orbital_model_arguments = (
                 mu,
@@ -570,7 +524,7 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             self._cpp_length_factor = 1.0
             self._cpp_time_factor = 1.0
             self.propagation_frame = NONE_frame
-            
+
     def _set_dynamics(self):
 
         if self.using_cpp:
@@ -599,21 +553,15 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         """
 
         if self.using_cpp:
-
             if self.orbital_model == "CR3BP":
-
-                mu, length_factor, time_factor = (
-                    self.orbital_model_arguments
-                )
+                mu, length_factor, time_factor = self.orbital_model_arguments
 
             elif self.orbital_model == "REL2BP":
-
                 mu = self.orbital_model_arguments[0]
                 length_factor = 1.0
                 time_factor = 1.0
 
             else:
-
                 mu = 0.0
                 length_factor = 1.0
                 time_factor = 1.0
@@ -639,7 +587,6 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             return derivative
 
         else:
-
             derivative = self.dynamic_model(
                 t_end,
                 state_end,
@@ -857,11 +804,7 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
             print("\nNo propagation calls were recorded.")
             return
 
-        timings = {
-            key: value
-            for key, value in self.profile.items()
-            if key != "calls"
-        }
+        timings = {key: value for key, value in self.profile.items() if key != "calls"}
 
         total = sum(timings.values())
 
@@ -873,43 +816,19 @@ class NativeTranslationalPropagator(TranslationalPropagatorBase):
         print(f"Calls: {calls}")
         print()
 
-        print(
-            f"{'Stage':<25}"
-            f"{'Time [s]':>12}"
-            f"{'Percent':>12}"
-            f"{'Per call [ms]':>16}"
-        )
+        print(f"{'Stage':<25}{'Time [s]':>12}{'Percent':>12}{'Per call [ms]':>16}")
 
         print("-" * 72)
 
         for key, value in timings.items():
+            percentage = 100.0 * value / total if total > 0.0 else 0.0
 
-            percentage = (
-                100.0 * value / total
-                if total > 0.0
-                else 0.0
-            )
+            per_call = 1000.0 * value / calls if calls > 0 else 0.0
 
-            per_call = (
-                1000.0 * value / calls
-                if calls > 0
-                else 0.0
-            )
-
-            print(
-                f"{key:<25}"
-                f"{value:>12.6f}"
-                f"{percentage:>11.2f}%"
-                f"{per_call:>16.6f}"
-            )
+            print(f"{key:<25}{value:>12.6f}{percentage:>11.2f}%{per_call:>16.6f}")
 
         print("-" * 72)
 
-        print(
-            f"{'TOTAL':<25}"
-            f"{total:>12.6f}"
-            f"{100.0:>11.2f}%"
-            f"{1000.0 * total / calls:>16.6f}"
-        )
+        print(f"{'TOTAL':<25}{total:>12.6f}{100.0:>11.2f}%{1000.0 * total / calls:>16.6f}")
 
         print("=" * 72)

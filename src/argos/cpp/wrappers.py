@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Iterable, Sequence
 
 import numpy as np
 
@@ -22,7 +22,6 @@ from argos.general.dataclasses import (
 )
 from argos.guidance.guidance_base import GuidanceBase
 from argos.navigation.navigation_base import NavigationBase
-
 
 _KNOWN_FRAMES: dict[str, Frame] = {
     BODY_frame.name: BODY_frame,
@@ -340,9 +339,7 @@ class CppControlAllocator(ControlAllocatorBase):
 
     def _check_initialization(self):
         if not isinstance(self._cpp_impl, _cpp.CppControlAllocatorBase):
-            raise TypeError(
-                "cpp_impl must be an instance of argos._cpp.CppControlAllocatorBase."
-            )
+            raise TypeError("cpp_impl must be an instance of argos._cpp.CppControlAllocatorBase.")
 
     @classmethod
     def from_library(
@@ -396,10 +393,7 @@ class CppControlAllocator(ControlAllocatorBase):
     def allocate(self, control_output: ControlOutput):
         actuators = self.actuators
         act_len = len(actuators) if actuators is not None else 0
-        if (
-            self._synced_actuators_ref is not actuators
-            or self._synced_actuators_len != act_len
-        ):
+        if self._synced_actuators_ref is not actuators or self._synced_actuators_len != act_len:
             self._cpp_impl.set_actuators_from_python(actuators)
             self._synced_actuators_ref = actuators
             self._synced_actuators_len = act_len

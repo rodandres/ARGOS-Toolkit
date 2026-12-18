@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.animation import FuncAnimation
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
-import numpy as np
 
 from argos.math import euler_from_quaternion, quaternion_error, quaternion_to_DCM
 from argos.visualization.style import (
@@ -85,8 +85,17 @@ def plot_frames(
     axis_names = ["X", "Y", "Z"]
     for idx, color in enumerate(["r", "g", "b"]):
         ax.quiver(*origin, *basis[:, idx], color=color, linestyle="dashed", alpha=0.3)
-        ax.quiver(*origin, *basis1[:, idx], color=color, linewidth=2, label=f"Initial {axis_names[idx]}")
-        ax.quiver(*origin, *basis2[:, idx], color=color, linestyle="dotted", linewidth=2, label=f"Target {axis_names[idx]}")
+        ax.quiver(
+            *origin, *basis1[:, idx], color=color, linewidth=2, label=f"Initial {axis_names[idx]}"
+        )
+        ax.quiver(
+            *origin,
+            *basis2[:, idx],
+            color=color,
+            linestyle="dotted",
+            linewidth=2,
+            label=f"Target {axis_names[idx]}",
+        )
 
     title = (
         "Attitude Comparison\n"
@@ -373,7 +382,14 @@ def plot_torques(
             ylabel="Torque [N·m]",
         )
         ax.plot(t, tau_control[:, idx], color=colors[idx], label=f"Control {labels[idx]}")
-        ax.plot(t, tau_applied[:, idx], linestyle="--", color=colors[idx], alpha=0.8, label=f"Applied {labels[idx]}")
+        ax.plot(
+            t,
+            tau_applied[:, idx],
+            linestyle="--",
+            color=colors[idx],
+            alpha=0.8,
+            label=f"Applied {labels[idx]}",
+        )
         ax.legend(loc="best", fontsize=8)
 
     fig.tight_layout()
@@ -412,7 +428,9 @@ def animate_attitude(
     """
     t = np.asarray(results["time"], dtype=float)
     q_hist = _normalize_quaternions(results["q"])
-    r_desired = quaternion_to_DCM(_normalize_quaternions(q_desired)) if q_desired is not None else None
+    r_desired = (
+        quaternion_to_DCM(_normalize_quaternions(q_desired)) if q_desired is not None else None
+    )
 
     fig = plt.figure(figsize=(8, 8))
     style_figure(fig)

@@ -1,14 +1,15 @@
 import os
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from argos.general.dataclasses import StateVariables
 
-from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from argos.general.data_save import SimulationHistory
     from argos.frames.frames_base import Frame
+    from argos.general.data_save import SimulationHistory
+
 
 def _as_3d_array(value: float | np.ndarray, name: str) -> np.ndarray:
     """
@@ -40,13 +41,8 @@ def _as_3d_array(value: float | np.ndarray, name: str) -> np.ndarray:
     if arr.shape == (3,):
         return arr.copy()
 
-    raise ValueError(
-        f"{name} Shall be a scalar or a 3D numpy vector, "
-        f"but received {arr.shape}"
-    )
+    raise ValueError(f"{name} Shall be a scalar or a 3D numpy vector, but received {arr.shape}")
 
-import copy
-import numpy as np
 
 # NOTE: The quaternion interpolation shall be change to linear interpolation (LERP) for simplicity.
 
@@ -315,54 +311,51 @@ import numpy as np
 
 #     return result
 
+
 def interpolate_attitude(attitude_0, attitude_1, alpha):
-        """
-        Interpolate attitude between two quaternions using SLERP.
+    """
+    Interpolate attitude between two quaternions using SLERP.
 
-        Parameters
-        ----------
-        attitude_0 : array-like
-            Initial quaternion.
-        attitude_1 : array-like
-            Final quaternion.
-        alpha : float
-            Interpolation parameter in [0, 1].
+    Parameters
+    ----------
+    attitude_0 : array-like
+        Initial quaternion.
+    attitude_1 : array-like
+        Final quaternion.
+    alpha : float
+        Interpolation parameter in [0, 1].
 
-        Returns
-        -------
-        np.ndarray
-            Interpolated quaternion.
-        """
+    Returns
+    -------
+    np.ndarray
+        Interpolated quaternion.
+    """
 
-        q0 = np.asarray(attitude_0)
-        q1 = np.asarray(attitude_1)
+    q0 = np.asarray(attitude_0)
+    q1 = np.asarray(attitude_1)
 
-        rotations = Rotation.from_quat([q0, q1])
+    rotations = Rotation.from_quat([q0, q1])
 
-        slerp = Slerp(
-            times=[0.0, 1.0],
-            rotations=rotations
-        )
+    slerp = Slerp(times=[0.0, 1.0], rotations=rotations)
 
-        interpolated_rotation = slerp([alpha])
+    interpolated_rotation = slerp([alpha])
 
-        return interpolated_rotation.as_quat()[0]
+    return interpolated_rotation.as_quat()[0]
+
 
 def interpolate_state(state_0, state_1, alpha):
     return StateVariables(
         position=(1 - alpha) * state_0.position + alpha * state_1.position,
         velocity=(1 - alpha) * state_0.velocity + alpha * state_1.velocity,
         acceleration=(1 - alpha) * state_0.acceleration + alpha * state_1.acceleration,
-        attitude=interpolate_attitude(
-            state_0.attitude,
-            state_1.attitude,
-            alpha
-        ),
+        attitude=interpolate_attitude(state_0.attitude, state_1.attitude, alpha),
         angular_velocity=(1 - alpha) * state_0.angular_velocity + alpha * state_1.angular_velocity,
-        angular_acceleration=(1 - alpha) * state_0.angular_acceleration + alpha * state_1.angular_acceleration,
+        angular_acceleration=(1 - alpha) * state_0.angular_acceleration
+        + alpha * state_1.angular_acceleration,
         translational_frame=state_0.translational_frame,
         rotational_frame=state_0.rotational_frame,
     )
+
 
 def _normalize_frame_value(frame_value):
     """Normalize a serialized frame value from memory or NPZ to a consistent type."""
@@ -461,9 +454,7 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
     TIME_TOL = 1e-9  # absolute tolerance [s]; rtol deliberately 0
 
     if spacecraft_name not in history.spacecraft_names:
-        raise ValueError(
-            f"Spacecraft '{spacecraft_name}' not found in history."
-        )
+        raise ValueError(f"Spacecraft '{spacecraft_name}' not found in history.")
 
     spacecraft_history = history.spacecrafts_history[spacecraft_name]
     current_chunk_index = spacecraft_history.chunk_index
@@ -472,9 +463,7 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
     n_current = current_index + (1 if has_pending else 0)
 
     if current_chunk_index == 0 and n_current == 0:
-        raise ValueError(
-            f"No history available for spacecraft '{spacecraft_name}'."
-        )
+        raise ValueError(f"No history available for spacecraft '{spacecraft_name}'.")
 
     def _chunk_path(chunk_idx: int) -> str:
         return os.path.join(
@@ -527,7 +516,9 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
             )
 
         next_t0 = t_min_cur
-        next_state_loader = lambda: _extract_state_from_memory(spacecraft_history, 0)
+
+        def next_state_loader():
+            return _extract_state_from_memory(spacecraft_history, 0)
 
     # 2. Walk backward across flushed NPZ chunks 0 .. current_chunk_index - 1
     for search_chunk_index in range(current_chunk_index - 1, -1, -1):
@@ -560,12 +551,14 @@ def get_state_at(history: SimulationHistory, spacecraft_name: str, t: float, opt
 
             # t < t_min_k - TIME_TOL: remember chunk k's first sample and keep walking backward
             next_t0 = t_min_k
-            next_state_loader = lambda cf=chunk_file: load_data_from_chunk(cf, 0)[1]
+
+            def next_state_loader(cf=chunk_file):
+                return load_data_from_chunk(cf, 0)[1]
 
     raise ValueError(
-        f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: "
-        f"no earlier samples available."
+        f"Cannot interpolate spacecraft '{spacecraft_name}' at t={t}: no earlier samples available."
     )
+
 
 def compare_frames(frame1: Frame, frame2: Frame) -> bool:
     """
@@ -583,10 +576,7 @@ def compare_frames(frame1: Frame, frame2: Frame) -> bool:
     bool
         True if the frames are equal, False otherwise.
     """
-    if frame1== frame2:
+    if frame1 == frame2:
         return True
     else:
-        raise ValueError(
-            f"Frames are not equal: {frame1.name} != {frame2.name}"
-        )
-        
+        raise ValueError(f"Frames are not equal: {frame1.name} != {frame2.name}")

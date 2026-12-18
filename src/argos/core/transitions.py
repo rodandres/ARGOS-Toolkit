@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Iterable, Sequence
 
 import numpy as np
 
 from argos import _cpp
-
 
 _VALID_COMPARISONS = ("<", "<=", ">", ">=")
 
@@ -18,8 +17,7 @@ _VALID_COMPARISONS = ("<", "<=", ">", ">=")
 def _validate_comparison(comparison: str) -> str:
     if comparison not in _VALID_COMPARISONS:
         raise ValueError(
-            f"Unsupported comparison operator '{comparison}'. "
-            f"Expected one of {_VALID_COMPARISONS}."
+            f"Unsupported comparison operator '{comparison}'. Expected one of {_VALID_COMPARISONS}."
         )
     return comparison
 
@@ -632,9 +630,7 @@ class CppTransitionCondition(TransitionConditionBase):
     ) -> CppTransitionCondition:
         merged = dict(params) if params is not None else {}
         merged.update(param_kwargs)
-        impl = _cpp.load_transition_plugin(
-            str(Path(library_path).expanduser().resolve()), merged
-        )
+        impl = _cpp.load_transition_plugin(str(Path(library_path).expanduser().resolve()), merged)
         return cls(impl)
 
     @classmethod

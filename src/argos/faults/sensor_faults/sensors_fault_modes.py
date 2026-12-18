@@ -1,5 +1,7 @@
 import copy
+
 from argos.faults.fault_base import FaultMode
+
 
 class SensorStuck(FaultMode):
     """
@@ -9,6 +11,7 @@ class SensorStuck(FaultMode):
     subsequently returned for all following applications until the fault is
     deactivated.
     """
+
     def __init__(self):
         super().__init__()
         self.stuck_value = None
@@ -46,7 +49,7 @@ class SensorStuck(FaultMode):
             Copy of the stored sensor value.
         """
 
-        if self.stuck_value is None:            
-            self.stuck_value = copy.deepcopy(value)        
+        if self.stuck_value is None:
+            self.stuck_value = copy.deepcopy(value)
 
         return copy.deepcopy(self.stuck_value)

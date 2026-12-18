@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.optimize import fsolve
 
+
 def jacobi_constant(state: np.ndarray, mu: float) -> float:
     """
     Compute the Jacobi constant for a state in the CR3BP.
@@ -23,11 +24,12 @@ def jacobi_constant(state: np.ndarray, mu: float) -> float:
     """
 
     x, y, z, xd, yd, zd = state
-    r1 = np.sqrt((x + mu)**2 + y**2 + z**2)
-    r2 = np.sqrt((x - (1 - mu))**2 + y**2 + z**2)
+    r1 = np.sqrt((x + mu) ** 2 + y**2 + z**2)
+    r2 = np.sqrt((x - (1 - mu)) ** 2 + y**2 + z**2)
     omega = 0.5 * (x**2 + y**2) + (1 - mu) / r1 + mu / r2
     v_square = xd**2 + yd**2 + zd**2
     return 2 * omega - v_square
+
 
 def effective_potential(x: float, y: float, mu: float) -> float:
     """
@@ -47,11 +49,12 @@ def effective_potential(x: float, y: float, mu: float) -> float:
     float
         Effective potential.
     """
-    r1 = np.sqrt((x + mu)**2 + y**2)
-    r2 = np.sqrt((x - (1 - mu))**2 + y**2)
+    r1 = np.sqrt((x + mu) ** 2 + y**2)
+    r2 = np.sqrt((x - (1 - mu)) ** 2 + y**2)
 
-    omega = 1/2 * (x**2 + y**2) + ((1 - mu) / r1) + (mu / r2)
+    omega = 1 / 2 * (x**2 + y**2) + ((1 - mu) / r1) + (mu / r2)
     return omega
+
 
 def cr3bp(t: float, state: np.ndarray, mu: float) -> np.ndarray:
     """
@@ -78,18 +81,19 @@ def cr3bp(t: float, state: np.ndarray, mu: float) -> np.ndarray:
         ``state``.
     """
     x, y, z, x_dot, y_dot, z_dot = state
-    r1 = np.sqrt((x + mu)**2 + y**2 + z**2)
-    r2 = np.sqrt((x - (1 - mu))**2 + y**2 + z**2)    
+    r1 = np.sqrt((x + mu) ** 2 + y**2 + z**2)
+    r2 = np.sqrt((x - (1 - mu)) ** 2 + y**2 + z**2)
 
     omega_x = x - ((1 - mu) * (x + mu) / r1**3) - (mu * (x - (1 - mu)) / r2**3)
     omega_y = y - ((1 - mu) * y / r1**3) - (mu * y / r2**3)
-    omega_z = - (1 - mu) * (z / r1**3) - (mu * (z / r2**3))
-    
+    omega_z = -(1 - mu) * (z / r1**3) - (mu * (z / r2**3))
+
     x_ddot = 2 * y_dot + omega_x
     y_ddot = -2 * x_dot + omega_y
     z_ddot = omega_z
 
     return np.array([x_dot, y_dot, z_dot, x_ddot, y_ddot, z_ddot])
+
 
 def cr3bp_with_stm(t: float, state_stm: np.ndarray, mu: float) -> np.ndarray:
     """
@@ -119,10 +123,11 @@ def cr3bp_with_stm(t: float, state_stm: np.ndarray, mu: float) -> np.ndarray:
     stm = state_stm[6:].reshape(6, 6)
 
     state_dot = cr3bp(t, state, mu)
-    jacobian = cr3bp_jacobian(*state[:3], mu) # jacobiano 6x6
-    stm_dot = jacobian @ stm # Φ̇ = A·Φ
+    jacobian = cr3bp_jacobian(*state[:3], mu)  # jacobiano 6x6
+    stm_dot = jacobian @ stm  # Φ̇ = A·Φ
 
     return np.concatenate([state_dot, stm_dot.flatten()])
+
 
 def lagrange_eq(x: float, mu: float) -> float:
     """
@@ -147,6 +152,7 @@ def lagrange_eq(x: float, mu: float) -> float:
     r2 = abs(x - (1 - mu))
     return x - (1 - mu) * (x + mu) / r1**3 - mu * (x - (1 - mu)) / r2**3
 
+
 def find_L_points(mu: float) -> tuple:
     """
     Compute the locations of the three collinear Lagrange points.
@@ -168,6 +174,7 @@ def find_L_points(mu: float) -> tuple:
     L2 = fsolve(lagrange_eq, 1.5, args=(mu))[0]
     L3 = fsolve(lagrange_eq, -1.5, args=(mu))[0]
     return L1, L2, L3
+
 
 def eigenvalues_on_L_points(mu: float) -> tuple:
     """
@@ -197,11 +204,8 @@ def eigenvalues_on_L_points(mu: float) -> tuple:
     eigvals_L2, eigvecs_L2 = np.linalg.eig(jacobian_L2)
     eigvals_L3, eigvecs_L3 = np.linalg.eig(jacobian_L3)
 
-    return (
-        (eigvals_L1, eigvecs_L1),
-        (eigvals_L2, eigvecs_L2),
-        (eigvals_L3, eigvecs_L3)
-    )
+    return ((eigvals_L1, eigvecs_L1), (eigvals_L2, eigvecs_L2), (eigvals_L3, eigvecs_L3))
+
 
 def pseudopotential_second_derivatives(x: float, y: float, z: float, mu: float):
     """
@@ -224,40 +228,32 @@ def pseudopotential_second_derivatives(x: float, y: float, z: float, mu: float):
         Second derivatives of the effective potential in the order
         ``(omega_xx, omega_yy, omega_zz, omega_xy, omega_xz, omega_yz)``.
     """
-    r1 = np.sqrt((x + mu)**2 + y**2 + z**2)
-    r2 = np.sqrt((x - (1 - mu))**2 + y**2 + z**2)    
+    r1 = np.sqrt((x + mu) ** 2 + y**2 + z**2)
+    r2 = np.sqrt((x - (1 - mu)) ** 2 + y**2 + z**2)
 
-    omega_xx = 1 \
-        - ((1 - mu) * (1/r1**3 - 3*(x + mu)**2 / r1**5)) \
-        - (mu * (1/r2**3 - 3*(x - (1 - mu))**2 / r2**5))
-
-    omega_yy = 1 \
-        - ((1 - mu) * (1/r1**3 - 3*y**2 / r1**5)) \
-        - (mu * (1/r2**3 - 3*y**2 / r2**5))
-
-    omega_zz = \
-        - (1 - mu) * (1/r1**3 - 3*z**2 / r1**5) \
-        - mu * (1/r2**3 - 3*z**2 / r2**5)
-
-    omega_xy = 3 * (
-        (1 - mu) * (x + mu) * y / r1**5 +
-        mu * (x - (1 - mu)) * y / r2**5
+    omega_xx = (
+        1
+        - ((1 - mu) * (1 / r1**3 - 3 * (x + mu) ** 2 / r1**5))
+        - (mu * (1 / r2**3 - 3 * (x - (1 - mu)) ** 2 / r2**5))
     )
 
-    omega_xz = 3 * (
-        (1 - mu) * (x + mu) * z / r1**5 +
-        mu * (x - (1 - mu)) * z / r2**5
+    omega_yy = (
+        1 - ((1 - mu) * (1 / r1**3 - 3 * y**2 / r1**5)) - (mu * (1 / r2**3 - 3 * y**2 / r2**5))
     )
 
-    omega_yz = 3 * (
-        (1 - mu) * y * z / r1**5 +
-        mu * y * z / r2**5
-    )
+    omega_zz = -(1 - mu) * (1 / r1**3 - 3 * z**2 / r1**5) - mu * (1 / r2**3 - 3 * z**2 / r2**5)
+
+    omega_xy = 3 * ((1 - mu) * (x + mu) * y / r1**5 + mu * (x - (1 - mu)) * y / r2**5)
+
+    omega_xz = 3 * ((1 - mu) * (x + mu) * z / r1**5 + mu * (x - (1 - mu)) * z / r2**5)
+
+    omega_yz = 3 * ((1 - mu) * y * z / r1**5 + mu * y * z / r2**5)
 
     return omega_xx, omega_yy, omega_zz, omega_xy, omega_xz, omega_yz
 
+
 def cr3bp_jacobian(x: float, y: float, z: float, mu: float) -> np.ndarray:
-    """"
+    """ "
     Compute the Jacobian matrix of the CR3BP equations of motion.
 
     The Jacobian represents the linearized dynamics around the specified
@@ -279,9 +275,11 @@ def cr3bp_jacobian(x: float, y: float, z: float, mu: float) -> np.ndarray:
     np.ndarray, shape (6, 6)
         Jacobian matrix of the CR3BP equations of motion.
     """
-    omega_xx, omega_yy, omega_zz, omega_xy, omega_xz, omega_yz = pseudopotential_second_derivatives(x, y, z, mu)        
+    omega_xx, omega_yy, omega_zz, omega_xy, omega_xz, omega_yz = pseudopotential_second_derivatives(
+        x, y, z, mu
+    )
 
-    jacobian = np.zeros((6,6))
+    jacobian = np.zeros((6, 6))
 
     jacobian[0, 3] = 1.0
     jacobian[1, 4] = 1.0

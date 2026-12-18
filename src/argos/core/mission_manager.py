@@ -1,17 +1,10 @@
-import numpy as np
 from collections.abc import Callable
-from dataclasses import dataclass
-
 from typing import TYPE_CHECKING
+
+import numpy as np
+
 from argos import _cpp
 from argos.core.transitions import (
-    AllOfTransition,
-    AnyOfTransition,
-    CppTransitionCondition,
-    PhaseDurationTransition,
-    RelativeDistanceTransition,
-    RelativeVelocityTransition,
-    TimeTransition,
     TransitionConditionBase,
 )
 from argos.general.dataclasses import MissionPhase
@@ -35,6 +28,7 @@ class MissionManager:
         Execution backend for FSM evaluation and maneuver scheduling.
         Defaults to ``"cpp"``.
     """
+
     def __init__(
         self,
         initial_phase: MissionPhase,
@@ -53,9 +47,7 @@ class MissionManager:
         self.transitions = {}  # Dictionary to hold transitions between phases
 
         self.impulsive_maneuvers = []  # List of ImpulsiveManeuver instances
-        self._cpp_mm = (
-            _cpp.CppMissionManager(initial_phase.name) if self.backend == "cpp" else None
-        )
+        self._cpp_mm = _cpp.CppMissionManager(initial_phase.name) if self.backend == "cpp" else None
         self._maneuver_executed_cache: list[bool] = []
 
     def _check_phase(self, phase: MissionPhase):
@@ -95,17 +87,18 @@ class MissionManager:
             raise ValueError("Control law must be specified if dt_control is provided.")
 
         if translational_model is None and rotational_model is None:
-            raise ValueError("At least one of translational_model or rotational_model must be specified for the phase.")
+            raise ValueError(
+                "At least one of translational_model or rotational_model must be specified for the phase."
+            )
 
         if (
-            (translational_model is not None or rotational_model is not None)
-            and phase.dt_propagation is None
-        ):
+            translational_model is not None or rotational_model is not None
+        ) and phase.dt_propagation is None:
             raise ValueError(
                 "dt_propagation must be provided if either translational_model "
                 "or rotational_model is specified."
             )
-        
+
     def add_phases(self, phase: MissionPhase | list[MissionPhase]):
         """
         Add one or more mission phases to the mission manager.
@@ -117,9 +110,9 @@ class MissionManager:
         """
 
         if isinstance(phase, list):
-            for p in phase:                
+            for p in phase:
                 self.__add_phase(p)
-        else:            
+        else:
             self.__add_phase(phase)
 
     def __add_phase(self, phase: MissionPhase):
@@ -173,7 +166,7 @@ class MissionManager:
 
         if target_phase.name not in self.phases:
             raise ValueError(f"Target phase '{target_phase.name}' does not exist.")
-        
+
         if transition_name is None:
             transition_name = f"{from_phase.name}_to_{target_phase.name}"
 
@@ -185,14 +178,10 @@ class MissionManager:
             )
 
         if not callable(condition):
-            raise TypeError(
-                "condition must be callable."
-            )
+            raise TypeError("condition must be callable.")
 
         if on_transition is not None and not callable(on_transition):
-            raise TypeError(
-                "on_transition must be callable or None."
-            )
+            raise TypeError("on_transition must be callable or None.")
 
         phase_transitions[transition_name] = {
             "target_phase": target_phase,
@@ -229,7 +218,7 @@ class MissionManager:
         ------
         TypeError
             If `maneuver` is not an instance of ImpulsiveManeuver.
-        """        
+        """
 
         if not isinstance(maneuver, ImpulsiveManeuver):
             raise TypeError("maneuver must be an instance of ImpulsiveManeuver.")
@@ -297,7 +286,10 @@ class MissionManager:
         for phase_transitions in self.transitions.values():
             for transition in phase_transitions.values():
                 cond = transition["condition"]
-                if isinstance(cond, TransitionConditionBase) and getattr(cond, "_cpp_impl", None) is None:
+                if (
+                    isinstance(cond, TransitionConditionBase)
+                    and getattr(cond, "_cpp_impl", None) is None
+                ):
                     cond.reset()
 
     def _resolve_current_time(self, simulation_data, spacecraft) -> float:
@@ -355,7 +347,6 @@ class MissionManager:
                 f"Transitioned from '{from_phase}' "
                 f"to '{self.current_phase.name}' "
                 f"via '{transition_name}'."
-                f"Propagation time 3 {self.current_phase.dt_propagation} seconds."
             )
 
         return True, info

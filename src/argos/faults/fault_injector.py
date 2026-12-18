@@ -10,6 +10,7 @@ class FaultInjector:
 
     Faults are applied sequentially in the order in which they were added.
     """
+
     def __init__(self):
         self.faults = []
         self._on_change_callbacks: list = []
@@ -42,7 +43,7 @@ class FaultInjector:
         ----------
         fault : FaultMode
             Fault mode to add to the injector.
-        """        
+        """
         self.faults.append(fault)
         self._notify_change()
 
@@ -68,8 +69,8 @@ class FaultInjector:
             Fault mode to activate.
         """
         if fault not in self.faults:
-            raise ValueError("Fault mode not registered with the injector.")        
-        if not fault.active:            
+            raise ValueError("Fault mode not registered with the injector.")
+        if not fault.active:
             fault.activate()
         self._notify_change()
 
@@ -103,7 +104,7 @@ class FaultInjector:
         -------
         object
             Value after all registered fault modes have been applied.
-        """                
+        """
         if not self.faults:
             return value
 

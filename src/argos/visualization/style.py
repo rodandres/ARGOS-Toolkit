@@ -10,12 +10,9 @@ from pathlib import Path
 from typing import Any
 
 import matplotlib.pyplot as plt
-from matplotlib import colors
 from matplotlib.figure import Figure
 
-DEFAULT_OUTPUT_DIR = Path(
-    "/run/media/afra/F4C64AC9C64A8C34/repos/RPOD_NRHO/outputs"
-)
+DEFAULT_OUTPUT_DIR = Path("/run/media/afra/F4C64AC9C64A8C34/repos/RPOD_NRHO/outputs")
 
 FIGURE_BG = "#0b1020"
 AXES_BG = "#111a33"
@@ -48,6 +45,7 @@ plt.rcParams.update(
     }
 )
 
+
 def style_figure(fig: Figure) -> None:
     """
     Apply the shared figure background style.
@@ -58,6 +56,7 @@ def style_figure(fig: Figure) -> None:
         Figure to style.
     """
     fig.patch.set_facecolor(FIGURE_BG)
+
 
 def style_axes(
     ax: Any,
@@ -152,8 +151,10 @@ def style_3d_axes(
 
 def can_show_plots() -> bool:
     """Return True if the active Matplotlib backend supports interactive display."""
-    return not plt.get_backend().lower().startswith(
-        ("agg", "pdf", "ps", "svg", "cairo", "pgf", "template")
+    return (
+        not plt.get_backend()
+        .lower()
+        .startswith(("agg", "pdf", "ps", "svg", "cairo", "pgf", "template"))
     )
 
 

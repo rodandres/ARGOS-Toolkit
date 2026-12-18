@@ -7,7 +7,6 @@ from numpy.typing import NDArray
 
 from argos.frames.frames_base import Frame
 
-
 RotationMatrix = NDArray[np.float64]
 TranslationVector = NDArray[np.float64]
 TransformMatrix = NDArray[np.float64]
@@ -193,9 +192,9 @@ class TransformsManager:
         """
 
         if translation_provider is None:
-            translation_provider = (
-                lambda: np.zeros(3, dtype=float)
-            )
+
+            def translation_provider():
+                return np.zeros(3, dtype=float)
 
         self._register(
             source_frame=source_frame,
@@ -253,8 +252,7 @@ class TransformsManager:
 
         if source_frame is target_frame:
             raise ValueError(
-                "Source and target frames must be different when "
-                "registering a transformation."
+                "Source and target frames must be different when registering a transformation."
             )
 
         source_id = id(source_frame)
@@ -288,7 +286,7 @@ class TransformsManager:
         self._static_rot_cache.pop(key, None)
         self._dynamic_rot_cache.pop(key, None)
         self._path_cache.clear()
-    
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -309,9 +307,7 @@ class TransformsManager:
         vector = np.asarray(vector, dtype=float)
 
         if vector.shape != (3,):
-            raise ValueError(
-                f"Vector must have shape (3,), got {vector.shape}."
-            )
+            raise ValueError(f"Vector must have shape (3,), got {vector.shape}.")
 
         if source_frame is target_frame:
             return vector.copy()
@@ -338,9 +334,7 @@ class TransformsManager:
         point = np.asarray(point, dtype=float)
 
         if point.shape != (3,):
-            raise ValueError(
-                f"Point must have shape (3,), got {point.shape}."
-            )
+            raise ValueError(f"Point must have shape (3,), got {point.shape}.")
 
         if source_frame is target_frame:
             return point.copy()
@@ -350,10 +344,7 @@ class TransformsManager:
             target_frame,
         )
 
-        return (
-            transform[:3, :3] @ point
-            + transform[:3, 3]
-        )
+        return transform[:3, :3] @ point + transform[:3, 3]
 
     def get_rotation_matrix(
         self,
@@ -470,7 +461,6 @@ class TransformsManager:
         result = np.eye(4, dtype=float)
 
         for source, target in path:
-
             transform = self._get_direct_transform(
                 source,
                 target,
@@ -525,8 +515,7 @@ class TransformsManager:
             return self._evaluate_registered_rotation(inverse_key).T
 
         raise ValueError(
-            f"No direct transformation exists from "
-            f"'{source_frame.name}' to '{target_frame.name}'."
+            f"No direct transformation exists from '{source_frame.name}' to '{target_frame.name}'."
         )
 
     def _evaluate_registered_rotation(
@@ -545,11 +534,7 @@ class TransformsManager:
             validate,
         ) = self._transforms[key]
 
-        rot_cache = (
-            self._static_rot_cache
-            if is_static
-            else self._dynamic_rot_cache
-        )
+        rot_cache = self._static_rot_cache if is_static else self._dynamic_rot_cache
 
         if key not in rot_cache:
             raw_rotation = rotation_provider()
@@ -584,7 +569,6 @@ class TransformsManager:
         )
 
         if inverse_key in self._transforms:
-
             transform = self._evaluate_registered(inverse_key)
 
             rotation = transform[:3, :3]
@@ -600,8 +584,7 @@ class TransformsManager:
             return inverse
 
         raise ValueError(
-            f"No direct transformation exists from "
-            f"'{source_frame.name}' to '{target_frame.name}'."
+            f"No direct transformation exists from '{source_frame.name}' to '{target_frame.name}'."
         )
 
     def _evaluate_registered(
@@ -621,14 +604,9 @@ class TransformsManager:
             validate,
         ) = self._transforms[key]
 
-        cache = (
-            self._static_cache
-            if is_static
-            else self._dynamic_cache
-        )
+        cache = self._static_cache if is_static else self._dynamic_cache
 
         if key not in cache:
-
             rotation = self._evaluate_registered_rotation(key)
 
             raw_translation = translation_provider()
@@ -669,7 +647,6 @@ class TransformsManager:
         visited = {id(source_frame)}
 
         while queue:
-
             current_frame, path = queue.popleft()
 
             if current_frame is target_frame:
@@ -686,7 +663,6 @@ class TransformsManager:
                 _,
                 _,
             ) in self._transforms.values():
-
                 if id(registered_source) == current_id:
                     next_frame = registered_target
 
@@ -728,15 +704,10 @@ class TransformsManager:
         matrix = np.asarray(matrix, dtype=float)
 
         if matrix.shape != (3, 3):
-            raise ValueError(
-                f"Rotation matrix must have shape (3, 3), "
-                f"got {matrix.shape}."
-            )
+            raise ValueError(f"Rotation matrix must have shape (3, 3), got {matrix.shape}.")
 
         if not np.all(np.isfinite(matrix)):
-            raise ValueError(
-                "Rotation matrix contains NaN or infinite values."
-            )
+            raise ValueError("Rotation matrix contains NaN or infinite values.")
 
         if not np.allclose(
             matrix.T @ matrix,
@@ -744,9 +715,7 @@ class TransformsManager:
             atol=self.atol,
             rtol=0.0,
         ):
-            raise ValueError(
-                "Rotation matrix is not orthogonal."
-            )
+            raise ValueError("Rotation matrix is not orthogonal.")
 
         if not np.isclose(
             np.linalg.det(matrix),
@@ -754,9 +723,7 @@ class TransformsManager:
             atol=self.atol,
             rtol=0.0,
         ):
-            raise ValueError(
-                "Rotation matrix determinant must be +1."
-            )
+            raise ValueError("Rotation matrix determinant must be +1.")
 
         return matrix.copy()
 
@@ -774,14 +741,9 @@ class TransformsManager:
         )
 
         if translation.shape != (3,):
-            raise ValueError(
-                f"Translation must have shape (3,), "
-                f"got {translation.shape}."
-            )
+            raise ValueError(f"Translation must have shape (3,), got {translation.shape}.")
 
         if not np.all(np.isfinite(translation)):
-            raise ValueError(
-                "Translation contains NaN or infinite values."
-            )
+            raise ValueError("Translation contains NaN or infinite values.")
 
         return translation.copy()

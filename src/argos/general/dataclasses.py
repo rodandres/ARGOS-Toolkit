@@ -1,19 +1,22 @@
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
-
-from typing import TYPE_CHECKING
 
 from argos.general.data_save import SimulationHistory
 
 if TYPE_CHECKING:
-    from argos.controllers.controller_base import ControllerBase, ControlAllocatorBase
+    from argos.controllers.controller_base import ControlAllocatorBase, ControllerBase
+    from argos.frames.frames_base import Frame
     from argos.guidance.guidance_base import GuidanceBase
     from argos.navigation.navigation_base import NavigationBase
-    from argos.propagators.propagator_base import TranslationalPropagatorBase, RotationalPropagatorBase
-    from argos.frames.frames_base import Frame
+    from argos.propagators.propagator_base import (
+        RotationalPropagatorBase,
+        TranslationalPropagatorBase,
+    )
 
 from argos.frames.frames import BODY_frame, NONE_frame
+
 
 @dataclass(slots=True)
 class SensorErrorModelConfig:
@@ -33,29 +36,54 @@ class SensorErrorModelConfig:
     quantization_bits : int, optional
         Bit depth used for measurement quantization.
     """
+
     bias: np.ndarray | float | None = None
     noise_std: np.ndarray | float | None = None
     random_walk_std: np.ndarray | float | None = None
     saturation_limit: np.ndarray | float | None = None
     quantization_bits: int | None = None
 
+
 @dataclass(slots=True)
 class AbsoluteSensorErrorModelConfig:
-    sc_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_attitude_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_angular_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    sc_angular_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    sc_position_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    sc_velocity_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    sc_acceleration_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    sc_attitude_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    sc_angular_velocity_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    sc_angular_acceleration_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
 
-    target_position_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    target_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    target_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    target_attitude_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    target_angular_velocity_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
-    target_angular_acceleration_error_model_config: SensorErrorModelConfig = field(default_factory=SensorErrorModelConfig)
+    target_position_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    target_velocity_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    target_acceleration_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    target_attitude_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    target_angular_velocity_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
+    target_angular_acceleration_error_model_config: SensorErrorModelConfig = field(
+        default_factory=SensorErrorModelConfig
+    )
 
-    
 
 @dataclass(slots=True)
 class MissionPhase:
@@ -90,7 +118,7 @@ class MissionPhase:
     dt_propagation : float, optional
         Propagation time step used during the phase [s].
     """
-    
+
     name: str
 
     rotational_model: RotationalPropagatorBase | None = None
@@ -107,6 +135,7 @@ class MissionPhase:
     dt_control: float | None = None
 
     dt_propagation: float | None = None  # Optional propagation time step for this phase
+
 
 @dataclass(slots=True)
 class SimulationData:
@@ -130,17 +159,19 @@ class SimulationData:
     simulation_history : SimulationHistory, optional
         Simulation history manager used to record simulation data.
     """
+
     max_sim_time: float
 
     spacecrafts: list
 
     dt_master: float = field(default=0.1)
 
-    t: float =  field(default=0.0)
+    t: float = field(default=0.0)
     tick: int = field(default=0)
     verbose: bool = False
-    
+
     simulation_history: SimulationHistory = None
+
 
 @dataclass(slots=True)
 class StateVariables:
@@ -210,9 +241,11 @@ class NavigationOutput:
     target_state : StateVariables
         Estimated state of the target spacecraft.
     """
+
     spacecraft_state: StateVariables = field(default_factory=StateVariables)
     target_state: StateVariables = field(default_factory=StateVariables)
     frame: Frame = field(default=NONE_frame)
+
 
 @dataclass(slots=True)
 class GuidanceOutput:
@@ -224,8 +257,10 @@ class GuidanceOutput:
     state : StateVariables
         Desired spacecraft state.
     """
-    state: StateVariables = field(default_factory=StateVariables)    
+
+    state: StateVariables = field(default_factory=StateVariables)
     frame: Frame = field(default=NONE_frame)
+
 
 @dataclass(slots=True)
 class ControlOutput:
@@ -239,9 +274,11 @@ class ControlOutput:
     torque : np.ndarray, shape (3,)
         Commanded torque vector [N·m].
     """
+
     force: np.ndarray = field(default_factory=lambda: np.zeros(3))
     torque: np.ndarray = field(default_factory=lambda: np.zeros(3))
     frame: Frame = field(default=BODY_frame)
+
 
 @dataclass(slots=True)
 class ActuatorOutput:
@@ -255,9 +292,11 @@ class ActuatorOutput:
     torque : np.ndarray, shape (3,)
         Torque generated by the actuator [N·m].
     """
+
     force: np.ndarray = field(default_factory=lambda: np.zeros(3))
     torque: np.ndarray = field(default_factory=lambda: np.zeros(3))
     frame: Frame = field(default=BODY_frame)  # Frame in which the actuator output is expressed
+
 
 @dataclass(slots=True)
 class PerturbationData:
@@ -271,9 +310,11 @@ class PerturbationData:
     torque : np.ndarray, shape (3,)
         Perturbation torque acting on the spacecraft [N·m].
     """
+
     force: np.ndarray = field(default_factory=lambda: np.zeros(3))
     torque: np.ndarray = field(default_factory=lambda: np.zeros(3))
     frame: Frame = field(default=NONE_frame)  # Frame in which the perturbation data is expressed
+
 
 @dataclass(slots=True)
 class ExertedData:
@@ -287,9 +328,11 @@ class ExertedData:
     torque : np.ndarray, shape (3,)
         Torque currently exerted on the spacecraft [N·m].
     """
+
     force: np.ndarray = field(default_factory=lambda: np.zeros(3))
     torque: np.ndarray = field(default_factory=lambda: np.zeros(3))
     frame: Frame = field(default=BODY_frame)  # Frame in which the exerted data is expressed
+
 
 @dataclass(slots=True)
 class SpacecraftData:
@@ -323,6 +366,7 @@ class SpacecraftData:
     target_name : str, optional
         Name of the reference spacecraft, if one is assigned.
     """
+
     t: float = 0.0
     tick: int = 0
     current_master_dt: float = 0.1  # Time step for the current master simulation
@@ -331,15 +375,15 @@ class SpacecraftData:
     current_propagation_dt: float = 0.1
 
     # Spacraft state variables in inertial frame (same as the inertial frame of the simulation)
-    true_state: StateVariables = field(default_factory=StateVariables)    
-    
+    true_state: StateVariables = field(default_factory=StateVariables)
+
     navigation_data: NavigationOutput = field(default_factory=NavigationOutput)
     guidance_data: GuidanceOutput = field(default_factory=GuidanceOutput)
     control_data: ControlOutput = field(default_factory=ControlOutput)
 
     # Current force and torque exerted on the spacecraft
-    #current_force_exerted: np.ndarray = field(default_factory=lambda: np.zeros(3))
-    #current_torque_exerted: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    # current_force_exerted: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    # current_torque_exerted: np.ndarray = field(default_factory=lambda: np.zeros(3))
     exerted_data: ExertedData = field(default_factory=ExertedData)
 
     perturbation_data: PerturbationData = field(default_factory=PerturbationData)

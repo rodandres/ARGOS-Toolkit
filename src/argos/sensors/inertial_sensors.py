@@ -1,14 +1,22 @@
 import warnings
-import numpy as np
-from argos.sensors.sensor_base import SensorBase
-from argos.general_tools import _as_3d_array
-
-from argos.sensors.error_models import *
-from argos.frames.frames import BODY_frame, NONE_frame
-
 from typing import TYPE_CHECKING
+
+import numpy as np
+
+from argos.frames.frames import BODY_frame, NONE_frame
+from argos.general_tools import _as_3d_array
+from argos.sensors.error_models import (
+    Bias,
+    Quantization,
+    RandomWalk,
+    Saturation,
+    WhiteNoise,
+)
+from argos.sensors.sensor_base import SensorBase
+
 if TYPE_CHECKING:
-    from argos.general.dataclasses import SimulationData, SpacecraftData    
+    pass
+
 
 class Accelerometer(SensorBase):
     """
@@ -47,26 +55,29 @@ class Accelerometer(SensorBase):
     verbose : bool, optional
         If True, print sensor information during initialization.
     """
-    def __init__(self,
-                 position: np.ndarray | float = 0.0,
-                 rotation: np.ndarray | float = 0.0,
-                 bias: np.ndarray | float = 0.0,                 
-                 noise_std: np.ndarray | float = 0.0,
-                 random_walk_std: np.ndarray | float = 0.0,
-                 sample_rate_freq: float = 100.0,
-                 saturation_limit: np.ndarray | float = np.inf,
-                 quantization_bits: int | None = 16,
-                 name: str = None,
-                 verbose: bool = False):
-                
+
+    def __init__(
+        self,
+        position: np.ndarray | float = 0.0,
+        rotation: np.ndarray | float = 0.0,
+        bias: np.ndarray | float = 0.0,
+        noise_std: np.ndarray | float = 0.0,
+        random_walk_std: np.ndarray | float = 0.0,
+        sample_rate_freq: float = 100.0,
+        saturation_limit: np.ndarray | float = np.inf,
+        quantization_bits: int | None = 16,
+        name: str = None,
+        verbose: bool = False,
+    ):
+
         error_models = (
             Bias(_as_3d_array(bias, "bias")),
             WhiteNoise(_as_3d_array(noise_std, "noise_std")),
             RandomWalk(_as_3d_array(random_walk_std, "random_walk_std")),
             Saturation(_as_3d_array(saturation_limit, "saturation_limit")),
             Quantization(_as_3d_array(saturation_limit, "saturation_limit"), quantization_bits),
-            )
-        
+        )
+
         super().__init__(
             type="Accelerometer",
             position=position,
@@ -74,7 +85,8 @@ class Accelerometer(SensorBase):
             sample_rate_freq=sample_rate_freq,
             error_models=error_models,
             name=name,
-            verbose=verbose)        
+            verbose=verbose,
+        )
 
     def compute_specific_accel(self) -> np.ndarray:
         """
@@ -87,7 +99,7 @@ class Accelerometer(SensorBase):
         -------
         np.ndarray, shape (3,)
             Specific acceleration [m/s²].
-        """        
+        """
 
         exerted_data = self.spacecraft_data.exerted_data
         exerted_force = exerted_data.force
@@ -98,23 +110,30 @@ class Accelerometer(SensorBase):
         perturbation_frame = perturbation_data.frame
 
         # Transform to body frame:
-        exerted_force_body_frame = self.spacecraft_transform_manager.transform_vector(exerted_force, exerted_frame, BODY_frame)
-        perturbation_force_body_frame = self.spacecraft_transform_manager.transform_vector(perturbation_force, perturbation_frame, BODY_frame)
-        
+        exerted_force_body_frame = self.spacecraft_transform_manager.transform_vector(
+            exerted_force, exerted_frame, BODY_frame
+        )
+        perturbation_force_body_frame = self.spacecraft_transform_manager.transform_vector(
+            perturbation_force, perturbation_frame, BODY_frame
+        )
+
         # Compute specific acceleration in the body frame
         sc_mass = self.parent_spacecraft.mass
 
         if sc_mass <= 0:
             warnings.warn(
                 f"Spacecraft mass is non-positive ({sc_mass} kg). "
-                "Specific acceleration will be set to zero."
+                "Specific acceleration will be set to zero.",
+                stacklevel=2,
             )
             return np.zeros(3)
 
-        specific_accel_in_body = (exerted_force_body_frame + perturbation_force_body_frame) / sc_mass
-        
+        specific_accel_in_body = (
+            exerted_force_body_frame + perturbation_force_body_frame
+        ) / sc_mass
+
         return specific_accel_in_body
-           
+
     def get_ideal_measurement(
         self,
     ) -> np.ndarray:
@@ -134,19 +153,32 @@ class Accelerometer(SensorBase):
 
         if rotational_propagation_frame != NONE_frame:
             # Transform specific acceleration from the propagation frame to the body frame
-            omega_body = self.spacecraft_transform_manager.transform_vector(self.spacecraft_data.true_state.angular_velocity, rotational_propagation_frame, BODY_frame)
-            alpha_body = self.spacecraft_transform_manager.transform_vector(self.spacecraft_data.true_state.angular_acceleration, rotational_propagation_frame, BODY_frame)
+            omega_body = self.spacecraft_transform_manager.transform_vector(
+                self.spacecraft_data.true_state.angular_velocity,
+                rotational_propagation_frame,
+                BODY_frame,
+            )
+            alpha_body = self.spacecraft_transform_manager.transform_vector(
+                self.spacecraft_data.true_state.angular_acceleration,
+                rotational_propagation_frame,
+                BODY_frame,
+            )
 
             tangential_accel_body = np.cross(alpha_body, self.position)
             centripetal_accel_body = np.cross(omega_body, np.cross(omega_body, self.position))
 
-            specific_accel_in_body_from_propagation = specific_accel_in_body + tangential_accel_body + centripetal_accel_body
+            specific_accel_in_body_from_propagation = (
+                specific_accel_in_body + tangential_accel_body + centripetal_accel_body
+            )
         else:
             specific_accel_in_body_from_propagation = specific_accel_in_body
 
-        corrected_accel = self.spacecraft_transform_manager.transform_vector(specific_accel_in_body_from_propagation, BODY_frame, self.frame)
-        
+        corrected_accel = self.spacecraft_transform_manager.transform_vector(
+            specific_accel_in_body_from_propagation, BODY_frame, self.frame
+        )
+
         return corrected_accel
+
 
 class Gyroscope(SensorBase):
     """
@@ -179,17 +211,20 @@ class Gyroscope(SensorBase):
     verbose : bool, optional
         If True, print sensor information during initialization.
     """
-    def __init__(self,
-                 position: np.ndarray | float = 0.0,
-                 rotation: np.ndarray | float = 0.0,
-                 bias: np.ndarray | float = 0.0,                 
-                 noise_std: np.ndarray | float = 0.0,
-                 random_walk_std: np.ndarray | float = 0.0,
-                 sample_rate_freq: float = 100.0,
-                 saturation_limit: np.ndarray | float = np.inf,
-                 quantization_bits: int = 16,
-                 name: str = None,
-                 verbose: bool = False):                
+
+    def __init__(
+        self,
+        position: np.ndarray | float = 0.0,
+        rotation: np.ndarray | float = 0.0,
+        bias: np.ndarray | float = 0.0,
+        noise_std: np.ndarray | float = 0.0,
+        random_walk_std: np.ndarray | float = 0.0,
+        sample_rate_freq: float = 100.0,
+        saturation_limit: np.ndarray | float = np.inf,
+        quantization_bits: int = 16,
+        name: str = None,
+        verbose: bool = False,
+    ):
 
         error_models = (
             Bias(_as_3d_array(bias, "bias")),
@@ -197,8 +232,8 @@ class Gyroscope(SensorBase):
             RandomWalk(_as_3d_array(random_walk_std, "random_walk_std")),
             Saturation(_as_3d_array(saturation_limit, "saturation_limit")),
             Quantization(_as_3d_array(saturation_limit, "saturation_limit"), quantization_bits),
-            )
-        
+        )
+
         super().__init__(
             type="Gyroscope",
             position=position,
@@ -206,13 +241,12 @@ class Gyroscope(SensorBase):
             sample_rate_freq=sample_rate_freq,
             error_models=error_models,
             name=name,
-            verbose=verbose)
+            verbose=verbose,
+        )
 
-    def get_ideal_measurement(
-        self        
-    ) -> np.ndarray:
+    def get_ideal_measurement(self) -> np.ndarray:
         """
-        Compute the ideal gyroscope measurement.        
+        Compute the ideal gyroscope measurement.
 
         Returns
         -------

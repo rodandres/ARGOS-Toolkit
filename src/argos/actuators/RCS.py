@@ -1,29 +1,26 @@
 import warnings
+
 import numpy as np
+
 from argos.actuators.actuators_base import ActuatorBase
 from argos.general.dataclasses import ActuatorOutput
-
 
 _ZERO_VEC = np.zeros(3, dtype=float)
 _ZERO_VEC.setflags(write=False)
 
 
 class RCSThruster(ActuatorBase):
-
     def __init__(
         self,
         nominal_thrust: float,
         position: np.ndarray | None = None,
         direction: np.ndarray | None = None,
-        
-        command_mode: str = "PWM",        
+        command_mode: str = "PWM",
         modulation_window: float = 0.5,
         minimum_on_time: float = 0.01,
         activation_threshold: float = 0.0,
-
         override_torque_value: float | None = None,
-
-        name: str = None
+        name: str = None,
     ):
         """
         Model a spacecraft reaction control system (RCS) thruster.
@@ -58,7 +55,7 @@ class RCSThruster(ActuatorBase):
         name : str, optional
             Thruster identifier.
         """
-        
+
         super().__init__(name=name)
 
         self.nominal_thrust = nominal_thrust
@@ -68,7 +65,9 @@ class RCSThruster(ActuatorBase):
             self.position = np.asarray(position, dtype=float)
 
         if direction is None:
-            self.direction = np.array([1.0, 0.0, 0.0], dtype=float)  # Default direction along the X-axis
+            self.direction = np.array(
+                [1.0, 0.0, 0.0], dtype=float
+            )  # Default direction along the X-axis
         else:
             self.direction = np.asarray(direction, dtype=float)
 
@@ -92,11 +91,17 @@ class RCSThruster(ActuatorBase):
 
         self._check_initialization()
 
-        self._nominal_force_vec = np.ascontiguousarray(self.nominal_thrust * self.direction, dtype=float)
+        self._nominal_force_vec = np.ascontiguousarray(
+            self.nominal_thrust * self.direction, dtype=float
+        )
         if self.override_torque:
-            self._nominal_torque_vec = np.ascontiguousarray(self.override_torque_value * self.direction, dtype=float)
+            self._nominal_torque_vec = np.ascontiguousarray(
+                self.override_torque_value * self.direction, dtype=float
+            )
         else:
-            self._nominal_torque_vec = np.ascontiguousarray(np.cross(self.position, self._nominal_force_vec), dtype=float)
+            self._nominal_torque_vec = np.ascontiguousarray(
+                np.cross(self.position, self._nominal_force_vec), dtype=float
+            )
 
         # ==========================================================
         # Internal actuator state
@@ -168,7 +173,7 @@ class RCSThruster(ActuatorBase):
                 raise ValueError("Override torque value must be positive.")
 
             if np.linalg.norm(self.direction) == 0:
-                raise ValueError("Direction vector cannot be zero when override torque is enabled.")            
+                raise ValueError("Direction vector cannot be zero when override torque is enabled.")
 
         if self.modulation_window <= 0:
             raise ValueError("Modulation window must be positive.")
@@ -186,10 +191,11 @@ class RCSThruster(ActuatorBase):
             raise ValueError("Minimum on time cannot be greater than modulation window.")
 
         if np.linalg.norm(self.direction) == 0:
-                    raise ValueError("Direction vector cannot be zero.")
+            raise ValueError("Direction vector cannot be zero.")
 
-
-    def set_command(self, desired_force: float): # Saves the value of force or torque command for later application.
+    def set_command(
+        self, desired_force: float
+    ):  # Saves the value of force or torque command for later application.
         """
         Set the commanded thrust force.
 
@@ -207,17 +213,24 @@ class RCSThruster(ActuatorBase):
         ValueError
             If `desired_force` is not a scalar value.
         """
-        if isinstance(desired_force, bool) or not isinstance(desired_force, (int, float, np.floating, np.integer)):
+        if isinstance(desired_force, bool) or not isinstance(
+            desired_force, (int, float, np.floating, np.integer)
+        ):
             if not np.isscalar(desired_force):
                 raise ValueError("Desired force must be a scalar value.")
 
         if desired_force < 0:
-            warnings.warn("Warning: Desired force is negative. Setting to zero. Check the control allocation logic.")
+            warnings.warn(
+                "Warning: Desired force is negative. Setting to zero. Check the control allocation logic.",
+                stacklevel=2,
+            )
             desired_force = 0.0
 
         self._compute_command(desired_force)
         if self._cpp_bank is not None:
-            self._cpp_bank.set_command(self._cpp_index, float(self.on_time), bool(self.command_active))
+            self._cpp_bank.set_command(
+                self._cpp_index, float(self.on_time), bool(self.command_active)
+            )
         else:
             self._command_time = None
 
@@ -339,5 +352,5 @@ class RCSThruster(ActuatorBase):
         print(f"Minimum On Time: {self.minimum_on_time} s")
         print(f"Activation Threshold: {self.activation_threshold} N")
         print("Override Torque Enabled: {}".format("Yes" if self.override_torque else "No"))
-        if self.override_torque:            
-            print(f"Override Torque Value: {self.override_torque_value} Nm")        
+        if self.override_torque:
+            print(f"Override Torque Value: {self.override_torque_value} Nm")

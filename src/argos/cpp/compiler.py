@@ -9,11 +9,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Iterable, Sequence
 
 import argos
-
 
 _PLUGIN_ABI_VERSION = 1
 
@@ -114,9 +113,7 @@ def _detect_compiler(compiler: str | None) -> str:
             return found
 
     candidates = (
-        ["cl", "clang++", "g++"]
-        if platform.system() == "Windows"
-        else ["g++", "clang++", "c++"]
+        ["cl", "clang++", "g++"] if platform.system() == "Windows" else ["g++", "clang++", "c++"]
     )
     for cand in candidates:
         found = shutil.which(cand)
@@ -251,9 +248,7 @@ def compile_plugin(
     inc_list = [str(sdk_include)] + [
         str(Path(p).expanduser().resolve()) for p in (include_dirs or ())
     ]
-    lib_dir_list = [
-        str(Path(p).expanduser().resolve()) for p in (library_dirs or ())
-    ]
+    lib_dir_list = [str(Path(p).expanduser().resolve()) for p in (library_dirs or ())]
     lib_list = list(libraries or ())
     cflags = list(extra_compile_args or ())
     ldflags = list(extra_link_args or ())

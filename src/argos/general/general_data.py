@@ -5,10 +5,10 @@ print_summary = False
 # ------------------------------------------------------------------------------
 # From Orion capsule, the following parameters are estimated for the Crew module
 # beeing consider as a truncated cone
-CM_base_radius = 2.5 # m
-CM_top_radius = 1.2 # m
-CM_height = 3.35 # m
-CM_mass = 10387 # kg
+CM_base_radius = 2.5  # m
+CM_top_radius = 1.2  # m
+CM_height = 3.35  # m
+CM_mass = 10387  # kg
 
 # Creating a model of the capsule in Fusion 360 with a mass x1000 lower,
 # the following parameters are obtained:
@@ -22,13 +22,13 @@ Iyy_CM_local = Iy_scaled * 1000
 Izz_CM_local = Iz_scaled * 1000
 
 # The SM is estimated to be cylinder with the following parameters:
-SM_radius = 2.5 # m
-SM_height = 4.79 # m
-SM_mass = 15600 # kg
+SM_radius = 2.5  # m
+SM_height = 4.79  # m
+SM_mass = 15600  # kg
 
 # Then the inertia is calculated:
-SM_Ix_local = (1/12) * SM_mass * (3 * SM_radius**2 + SM_height**2)
-SM_Iy_local = (1/12) * SM_mass * (3 * SM_radius**2 + SM_height**2)
+SM_Ix_local = (1 / 12) * SM_mass * (3 * SM_radius**2 + SM_height**2)
+SM_Iy_local = (1 / 12) * SM_mass * (3 * SM_radius**2 + SM_height**2)
 SM_Iz_local = 0.5 * SM_mass * SM_radius**2
 
 # To calculate the total inertia matrix, first the c.m of the SM is calculated
@@ -41,17 +41,9 @@ SM_cm_z = CM_height + (SM_height / 2)
 CM_cm_x = 0
 CM_cm_y = 0
 
-numerator = (
-    CM_base_radius**2
-    + 2 * CM_base_radius * CM_top_radius
-    + 3 * CM_top_radius**2
-)
+numerator = CM_base_radius**2 + 2 * CM_base_radius * CM_top_radius + 3 * CM_top_radius**2
 
-denominator = (
-    CM_base_radius**2
-    + CM_base_radius * CM_top_radius
-    + CM_top_radius**2
-)
+denominator = CM_base_radius**2 + CM_base_radius * CM_top_radius + CM_top_radius**2
 
 CM_cm_z = (CM_height / 4) * (numerator / denominator)
 
@@ -60,10 +52,7 @@ SM_cm_z_global = SM_cm_z
 # In a combine aproximation where the CM is on top of the SM
 cm_total_x = 0
 cm_total_y = 0
-cm_total_z = (
-    CM_mass * CM_cm_z_global +
-    SM_mass * SM_cm_z_global
-) / (CM_mass + SM_mass)
+cm_total_z = (CM_mass * CM_cm_z_global + SM_mass * SM_cm_z_global) / (CM_mass + SM_mass)
 
 # Calculate the inertias of the CM and SM with respect to the total c.m using the parallel axis theorem
 d_CM = CM_cm_z_global - cm_total_z
@@ -82,10 +71,10 @@ Ix_total = Ixx_CM + Ixx_SM
 Iy_total = Iyy_CM + Iyy_SM
 Iz_total = Izz_CM + Izz_SM
 
-#print("Total Inertia Matrix (kg*m^2):")
-#print(f"Ix: {Ix_total:.2f}")
-#print(f"Iy: {Iy_total:.2f}")
-#print(f"Iz: {Iz_total:.2f}")
+# print("Total Inertia Matrix (kg*m^2):")
+# print(f"Ix: {Ix_total:.2f}")
+# print(f"Iy: {Iy_total:.2f}")
+# print(f"Iz: {Iz_total:.2f}")
 
 # -------------------------------------------------------------------------------
 
@@ -93,7 +82,7 @@ Iz_total = Izz_CM + Izz_SM
 # In the CM there are 12 thruster with 73kg of thrust each
 # In the SM there are 24 thrusters with 23kg of thrust each
 
-# It is supposed that the same amount of thrusters is used for each axis, 
+# It is supposed that the same amount of thrusters is used for each axis,
 # where 6 axis are defined:
 # - +X, -X, +Y, -Y, +Z, -Z
 
@@ -119,11 +108,11 @@ Iz_total = Izz_CM + Izz_SM
 # 3 thrusters firing in each oposite axis: 3 * 23kg * 4 * 9.81m/s^2 * 4m = 21612.24 Nm
 # 4 thrusters firing in each oposite axis: 4 * 23kg * 4 * 9.81m/s^2 * 4m = 28832.64 Nm
 
-distance_to_cm = 4 # m
-thrust_1 = 73 * 9.81 # N
-thrust_2 = 23 * 9.81 # N
+distance_to_cm = 4  # m
+thrust_1 = 73 * 9.81  # N
+thrust_2 = 23 * 9.81  # N
 
-torque_case_1 = 1* 2 * thrust_1 * distance_to_cm
+torque_case_1 = 1 * 2 * thrust_1 * distance_to_cm
 torque_case_2 = 2 * 2 * thrust_1 * distance_to_cm
 
 torque_case_3 = 1 * 2 * thrust_2 * distance_to_cm
@@ -131,7 +120,9 @@ torque_case_4 = 2 * 2 * thrust_2 * distance_to_cm
 torque_case_5 = 3 * 2 * thrust_2 * distance_to_cm
 torque_case_6 = 4 * 2 * thrust_2 * distance_to_cm
 
-tau_levels_max = np.array([torque_case_1, torque_case_2, torque_case_3, torque_case_4, torque_case_5, torque_case_6])
+tau_levels_max = np.array(
+    [torque_case_1, torque_case_2, torque_case_3, torque_case_4, torque_case_5, torque_case_6]
+)
 tau_levels_min = -tau_levels_max
 tau_levels = np.sort(np.concatenate((tau_levels_min, [0], tau_levels_max)))
 

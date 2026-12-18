@@ -4,23 +4,22 @@
 
 import time
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from argos.core.spacecraft import Spacecraft
-from argos.general.dataclasses import SimulationData
 from argos.general.data_save import SimulationHistory
-
-from typing import TYPE_CHECKING
-
+from argos.general.dataclasses import SimulationData
 from argos.sensors.sensor_base import SensorBase
 
 if TYPE_CHECKING:
-    from argos.environments.environment_base import EnvironmentBase
-    from argos.actuators.actuators_base import ActuatorBase 
+    from argos.actuators.actuators_base import ActuatorBase
     from argos.core.mission_manager import MissionManager
-    from argos.general.data_save import TransitionEventInfo
+    from argos.environments.environment_base import EnvironmentBase
     from argos.faults.fault_base import FaultEvent
+    from argos.general.data_save import TransitionEventInfo
+
 
 class Simulation:
     """
@@ -59,12 +58,12 @@ class Simulation:
         csv_folder_path: str = None,
         cleanup_tmp: bool = False,
         verbose: bool = False,
-    ):   
+    ):
 
         simulation_data = SimulationData(
             max_sim_time=max_sim_time,
-            spacecrafts=[],            
-            )        
+            spacecrafts=[],
+        )
 
         self.simulation_data = simulation_data
 
@@ -81,13 +80,13 @@ class Simulation:
         self.verbose = verbose
 
         self.simulation_data.simulation_history = SimulationHistory(
-                                                    chunk_size=self.history_chunk_size,
-                                                    data_file_path=self.history_data_file_path,
-                                                    auto_convert_to_csv=self.auto_save_csv,
-                                                    csv_folder_path=self.csv_folder_path,
-                                                    cleanup_tmp=self.cleanup_tmp,
-                                                    verbose=self.verbose,
-                                                )
+            chunk_size=self.history_chunk_size,
+            data_file_path=self.history_data_file_path,
+            auto_convert_to_csv=self.auto_save_csv,
+            csv_folder_path=self.csv_folder_path,
+            cleanup_tmp=self.cleanup_tmp,
+            verbose=self.verbose,
+        )
 
     def show_info(self, detailed: bool = False):
         """
@@ -125,7 +124,8 @@ class Simulation:
                 dt_master = getattr(sc.spacecraft_data, "current_master_dt", np.nan)
                 dt_str = (
                     "N/A"
-                    if dt_master is None or (isinstance(dt_master, (float, np.floating)) and np.isnan(dt_master))
+                    if dt_master is None
+                    or (isinstance(dt_master, (float, np.floating)) and np.isnan(dt_master))
                     else f"{float(dt_master):.6g} s"
                 )
                 backend = (
@@ -144,19 +144,21 @@ class Simulation:
             for sc in spacecrafts:
                 sc.show_spacecraft_all_info()
 
-    def add_spacecraft(self,
-                       mass: float | None=None, # NOTE: Add the type of the mass               
-                       initial_position: np.ndarray | None=None, # NOTE: Add the type of the initial position
-                       initial_velocity: np.ndarray | None=None, # NOTE: Add the type of the initial
-                       initial_attitude: np.ndarray | None=None, # NOTE: Add the type of the initial attitude
-                       initial_angular_velocity: np.ndarray | None=None, # NOTE: Add the type of
-                       inertia_tensor: np.ndarray | None=None,
-                       actuators: list[ActuatorBase] | None=None, # NOTE: Add the type of the list
-                       sensors: list[SensorBase] | None=None, # NOTE: Add the type of the list
-                       mission_manager: MissionManager | None=None, # NOTE: Add the type of the mission manager
-                       target_name: str | None=None, # NOTE: Add the type of the target name
-                       name: str |None=None,
-                       verbose=False):
+    def add_spacecraft(
+        self,
+        mass: float | None = None,  # NOTE: Add the type of the mass
+        initial_position: np.ndarray | None = None,  # NOTE: Add the type of the initial position
+        initial_velocity: np.ndarray | None = None,  # NOTE: Add the type of the initial
+        initial_attitude: np.ndarray | None = None,  # NOTE: Add the type of the initial attitude
+        initial_angular_velocity: np.ndarray | None = None,  # NOTE: Add the type of
+        inertia_tensor: np.ndarray | None = None,
+        actuators: list[ActuatorBase] | None = None,  # NOTE: Add the type of the list
+        sensors: list[SensorBase] | None = None,  # NOTE: Add the type of the list
+        mission_manager: MissionManager | None = None,  # NOTE: Add the type of the mission manager
+        target_name: str | None = None,  # NOTE: Add the type of the target name
+        name: str | None = None,
+        verbose=False,
+    ):
         """
         Add a spacecraft to the simulation.
 
@@ -195,42 +197,54 @@ class Simulation:
         None
             The spacecraft is added directly to the simulation.
         """
-        
 
         if mass is None:
-            if verbose: print("Mass not provided. Using default mass of 0 kg.")
+            if verbose:
+                print("Mass not provided. Using default mass of 0 kg.")
             mass = 0.0  # Default mass
 
         if initial_position is None:
-            if verbose: print("Initial position not provided. Using default position of [0, 0, 0].")
+            if verbose:
+                print("Initial position not provided. Using default position of [0, 0, 0].")
             initial_position = np.zeros(3)  # Default position
 
         if initial_velocity is None:
-            if verbose: print("Initial velocity not provided. Using default velocity of [0, 0, 0].")
+            if verbose:
+                print("Initial velocity not provided. Using default velocity of [0, 0, 0].")
             initial_velocity = np.zeros(3)  # Default velocity
 
         if initial_attitude is None:
-            if verbose: print("Initial attitude not provided. Using default quaternion of [0, 0, 0, 1].")
+            if verbose:
+                print("Initial attitude not provided. Using default quaternion of [0, 0, 0, 1].")
             initial_attitude = np.array([0, 0, 0, 1])  # Default quaternion
 
         if initial_angular_velocity is None:
-            if verbose: print("Initial angular velocity not provided. Using default angular velocity of [0, 0, 0].")
+            if verbose:
+                print(
+                    "Initial angular velocity not provided. Using default angular velocity of [0, 0, 0]."
+                )
             initial_angular_velocity = np.zeros(3)  # Default angular velocity
 
         if inertia_tensor is None:
-            if verbose: print("Inertia tensor not provided. Using default inertia tensor of identity matrix.")
+            if verbose:
+                print(
+                    "Inertia tensor not provided. Using default inertia tensor of identity matrix."
+                )
             inertia_tensor = np.eye(3)  # Default inertia tensor
 
         if mission_manager is None:
-            if verbose: print("Mission manager not provided. Using default mission manager of None.")
+            if verbose:
+                print("Mission manager not provided. Using default mission manager of None.")
             mission_manager = None  # Default mission manager
 
         if name is None:
-            name = f"Spacecraft_{len(self.simulation_data.spacecrafts)+1}"        
-        
+            name = f"Spacecraft_{len(self.simulation_data.spacecrafts) + 1}"
+
         self.simulation_data.simulation_history.add_spacecraft_history(name)
 
-        initial_state = np.concatenate((initial_position, initial_velocity, initial_attitude, initial_angular_velocity))
+        initial_state = np.concatenate(
+            (initial_position, initial_velocity, initial_attitude, initial_angular_velocity)
+        )
 
         spacecraft = Spacecraft(
             name=name,
@@ -238,18 +252,19 @@ class Simulation:
             initial_state=initial_state,
             inertia_tensor=inertia_tensor,
             actuators=actuators,
-            sensors=sensors,            
-            mission_manager=mission_manager, 
+            sensors=sensors,
+            mission_manager=mission_manager,
             parent=self,
-            verbose=verbose
+            verbose=verbose,
         )
 
         self.simulation_data.spacecrafts.append(spacecraft)
 
-
         if target_name is not None:
             self.add_spacecraft_target(spacecraft_name=name, target_name=target_name)
-            self.simulation_data.simulation_history.record_target(spacecraft_name=name, target_name=target_name)
+            self.simulation_data.simulation_history.record_target(
+                spacecraft_name=name, target_name=target_name
+            )
 
         if self.verbose:
             print(f"Spacecraft '{name}' added to the simulation.")
@@ -268,7 +283,9 @@ class Simulation:
         for spacecraft in self.simulation_data.spacecrafts:
             if spacecraft.name == spacecraft_name:
                 spacecraft.change_target(target_name)
-                self.simulation_data.simulation_history.record_target(spacecraft_name=spacecraft_name, target_name=target_name)
+                self.simulation_data.simulation_history.record_target(
+                    spacecraft_name=spacecraft_name, target_name=target_name
+                )
                 if self.verbose:
                     print(f"Target '{target_name}' assigned to spacecraft '{spacecraft_name}'.")
                 return
@@ -293,12 +310,14 @@ class Simulation:
 
         raise ValueError(f"Spacecraft '{spacecraft_name}' not found.")
 
-    def _set_dt_master(self): # POSSIBLE BUG: dts must be with a minimum common multiple
+    def _set_dt_master(self):  # POSSIBLE BUG: dts must be with a minimum common multiple
         dts = []
         for spacecraft in self.simulation_data.spacecrafts:
             dt_nav, dt_guid, dt_control, dt_propagation = spacecraft.get_dts()
             if self.verbose:
-                print(f"Spacecraft '{spacecraft.name}' dt_nav: {dt_nav}, dt_guid: {dt_guid}, dt_control: {dt_control}")
+                print(
+                    f"Spacecraft '{spacecraft.name}' dt_nav: {dt_nav}, dt_guid: {dt_guid}, dt_control: {dt_control}"
+                )
             if not np.isnan(dt_nav):
                 dts.append(dt_nav)
             if not np.isnan(dt_guid):
@@ -326,17 +345,19 @@ class Simulation:
     def _init_simulation(self):
         if self.verbose:
             print("Initializing simulation...")
-        
-        self._set_dt_master()        
 
-        for spacecraft in self.simulation_data.spacecrafts:        
+        self._set_dt_master()
+
+        for spacecraft in self.simulation_data.spacecrafts:
             # Record initial states of all spacecrafts in the simulation history
             spacecraft.init_sensors_parameters(self.simulation_data)
 
             # Register faults in injectors
             spacecraft.fault_manager.set_faults()
 
-            sc_hist = self.simulation_data.simulation_history.spacecrafts_history.get(spacecraft.name)
+            sc_hist = self.simulation_data.simulation_history.spacecrafts_history.get(
+                spacecraft.name
+            )
             if sc_hist is not None and hasattr(sc_hist, "set_static_rest"):
                 is_passive = not (
                     spacecraft.has_sensors
@@ -450,7 +471,7 @@ class Simulation:
                         stepping.append(entry)
 
                 # 1. Record true state snapshot before propagation
-                for idx, sc, name, sc_data, sc_hist in stepping:
+                for idx, _sc, name, sc_data, sc_hist in stepping:
                     if propagated[idx]:
                         if sc_hist is not None:
                             sc_hist.record_true_state(sc_data)
@@ -504,7 +525,7 @@ class Simulation:
                         sc.compute_actuation(sim_data)
 
                 # 6. Record rest of data
-                for idx, sc, name, sc_data, sc_hist in stepping:
+                for idx, _sc, name, sc_data, sc_hist in stepping:
                     if propagated[idx]:
                         if sc_hist is not None:
                             sc_hist.record_rest_of_data(sc_data)
@@ -513,8 +534,14 @@ class Simulation:
 
                 # 7. Propagation
                 for idx, sc, _, _, _ in stepping:
-                    tr = sc.propagate_translational(sim_data, env) if sc.has_translational_model else False
-                    ro = sc.propagate_rotational(sim_data, env) if sc.has_rotational_model else False
+                    tr = (
+                        sc.propagate_translational(sim_data, env)
+                        if sc.has_translational_model
+                        else False
+                    )
+                    ro = (
+                        sc.propagate_rotational(sim_data, env) if sc.has_rotational_model else False
+                    )
                     propagated[idx] = bool(tr or ro)
 
                 # 8. Advance clocks
@@ -525,10 +552,12 @@ class Simulation:
             # -----------------------------------------------------
             # Profiled loop (direct per-module timing, no closures)
             # -----------------------------------------------------
-            profile_data = defaultdict(lambda: {
-                "total_time": 0.0,
-                "calls": 0,
-            })
+            profile_data = defaultdict(
+                lambda: {
+                    "total_time": 0.0,
+                    "calls": 0,
+                }
+            )
 
             p_hist_true = profile_data["history_recording_true_state"]
             p_mm = profile_data["mission_manager"]
@@ -562,7 +591,7 @@ class Simulation:
                         stepping.append(entry)
 
                 # 1. Record true state
-                for idx, sc, name, sc_data, sc_hist in stepping:
+                for idx, _sc, name, sc_data, sc_hist in stepping:
                     if propagated[idx]:
                         t0 = perf_counter()
                         if sc_hist is not None:
@@ -653,7 +682,7 @@ class Simulation:
                         p_act["calls"] += 1
 
                 # 6. Record rest of data
-                for idx, sc, name, sc_data, sc_hist in stepping:
+                for idx, _sc, name, sc_data, sc_hist in stepping:
                     if propagated[idx]:
                         t0 = perf_counter()
                         if sc_hist is not None:
@@ -711,31 +740,16 @@ class Simulation:
             print("=" * 70)
 
             print(f"\nWall-clock simulation time: {simulation_time:.6f} s")
-            print(
-                f"Simulated time: "
-                f"{self.simulation_data.max_sim_time:.6f} s"
-            )
+            print(f"Simulated time: {self.simulation_data.max_sim_time:.6f} s")
 
-            speed_ratio = (
-                self.simulation_data.max_sim_time /
-                simulation_time
-            )
+            speed_ratio = self.simulation_data.max_sim_time / simulation_time
 
-            print(
-                f"Simulation speed: "
-                f"{speed_ratio:.3f}x real-time"
-            )
+            print(f"Simulation speed: {speed_ratio:.3f}x real-time")
 
             print("\nModule timing:")
             print("-" * 70)
 
-            print(
-                f"{'Module':<30}"
-                f"{'Calls':>12}"
-                f"{'Total [s]':>15}"
-                f"{'Avg [ms]':>15}"
-                f"{'% total':>12}"
-            )
+            print(f"{'Module':<30}{'Calls':>12}{'Total [s]':>15}{'Avg [ms]':>15}{'% total':>12}")
 
             print("-" * 70)
 
@@ -747,27 +761,15 @@ class Simulation:
             ]
 
             # Sort by total execution time
-            module_items.sort(
-                key=lambda item: item[1]["total_time"],
-                reverse=True
-            )
+            module_items.sort(key=lambda item: item[1]["total_time"], reverse=True)
 
             for name, data in module_items:
-
                 total_time = data["total_time"]
                 calls = data["calls"]
 
-                avg_time = (
-                    total_time / calls
-                    if calls > 0
-                    else 0.0
-                )
+                avg_time = total_time / calls if calls > 0 else 0.0
 
-                percentage = (
-                    100.0 * total_time / simulation_time
-                    if simulation_time > 0
-                    else 0.0
-                )
+                percentage = 100.0 * total_time / simulation_time if simulation_time > 0 else 0.0
 
                 print(
                     f"{name:<30}"
@@ -783,23 +785,13 @@ class Simulation:
             # Profiling consistency check
             # -----------------------------------------------------
 
-            measured_module_time = sum(
-                data["total_time"]
-                for name, data in module_items
-            )
+            measured_module_time = sum(data["total_time"] for name, data in module_items)
 
-            print(
-                f"\nMeasured module time: "
-                f"{measured_module_time:.6f} s"
-            )
+            print(f"\nMeasured module time: {measured_module_time:.6f} s")
 
-            print(
-                f"Unaccounted time: "
-                f"{simulation_time - measured_module_time:.6f} s"
-            )
+            print(f"Unaccounted time: {simulation_time - measured_module_time:.6f} s")
 
             print("=" * 70)
-
 
             for sc in self.simulation_data.spacecrafts:
                 if sc.mission_manager.current_phase.translational_model is not None:
@@ -808,4 +800,3 @@ class Simulation:
                     sc.mission_manager.current_phase.rotational_model.print_profile()
 
         return metadata
-    
