@@ -304,12 +304,13 @@ def compile_plugin(
             ]
         else:
             opt_flags = ["-O3", "-DNDEBUG"] if build_type == "Release" else ["-O0", "-g"]
-            shared_flag = ["-dynamiclib"] if platform.system() == "Darwin" else ["-shared"]
+            system = platform.system()
+            shared_flag = ["-dynamiclib"] if system == "Darwin" else ["-shared"]
+            pic_flags = [] if system == "Windows" else ["-fPIC", "-fvisibility=hidden"]
             cmd = [
                 compiler_path,
                 "-std=c++17",
-                "-fPIC",
-                "-fvisibility=hidden",
+                *pic_flags,
                 *opt_flags,
                 *shared_flag,
                 *[f"-I{d}" for d in inc_list],
